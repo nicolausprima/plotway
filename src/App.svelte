@@ -1,0 +1,1925 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import {
+    cacheDatasetParquet,
+    cancelQuery,
+    executeViz,
+    exportData,
+    formatIpcError,
+    listDatasets,
+    loadDataset,
+    loadProject,
+    pickDataFile,
+    pickExportFile,
+    pickProjectOpenFile,
+    pickProjectSaveFile,
+    previewDataset,
+    queryTablePage,
+    removeDataset,
+    saveBinaryBase64,
+    saveProject,
+    saveTextFile,
+  } from "./lib/ipc";
+  import {
+    createEmptySpec,
+    type CalcFieldSpec,
+    type ChartType,
+    type DatasetMeta,
+    type FieldSchema,
+    type FilterSpec,
+    type NumberFormatKind,
+    type ProjectDashboard,
+    type ProjectFile,
+    type ShelfItem,
+    type TablePage,
+    type VizResult,
+    type VizSpec,
+  } from "./lib/types";
+  import { formatRowCount, makeRequestId, shelfOutputName } from "./lib/utils/format";
+  import {
+    beginPointerDrag,
+    registerDropHandler,
+    subscribePointerDrag,
+    type DragPayload,
+    type DropZoneId,
+    type PointerDragSnapshot,
+  } from "./lib/utils/dnd";
+  import ChartCanvas from "./components/ChartCanvas.svelte";
+  import DashboardGrid from "./components/DashboardGrid.svelte";
+  import DataPane from "./components/DataPane.svelte";
+  import FilterModal from "./components/FilterModal.svelte";
+  import Icon from "./components/Icon.svelte";
+  import ShelfBar from "./components/ShelfBar.svelte";
+  import CalcFieldModal from "./components/modals/CalcFieldModal.svelte";
+  import DbConnectModal from "./components/modals/DbConnectModal.svelte";
+  import JoinModal from "./components/modals/JoinModal.svelte";
+
+  interface SheetState {
+    id: string;
+    name: string;
+    spec: VizSpec;
+  }
+
+  let datasets = $state<DatasetMeta[]>([]);
+  let activeDatasetId = $state("");
+
+  // Multi-sheet + Dashboard state
+  let sheets = $state<SheetState[]>([
+    { id: "sheet_1", name: "Sheet 1", spec: createEmptySpec("") },
+  ]);
+  let activeTab = $state<string>("sheet_1"); // sheet id or "__dashboard__"
+  let crossFilter = $state<{ field: string; value: string } | null>(null);
+  let savedDashboard = $state<ProjectDashboard | undefined>(undefined);
+
+  const isDashboard = $derived(activeTab === "__dashboard__");
+  const activeSheet = $derived(
+    sheets.find((s) => s.id === activeTab) ?? sheets[0]
+  );
+
+  let spec = $state<VizSpec>(createEmptySpec(""));
+
+  // Undo/redo stacks
+  let undoStack = $state<VizSpec[]>([]);
+  let redoStack = $state<VizSpec[]>([]);
+
+  // Query state
+  let vizResult = $state<VizResult | null>(null);
+  let tablePage = $state<TablePage | null>(null);
+  let loading = $state(false);
+  let queryError = $state<{ message: string; detail?: string } | null>(null);
+  let activeRequestId = $state<string | null>(null);
+  let queryTimer: ReturnType<typeof setTimeout> | null = null;
+  let canvasRef = $state<{ exportChartUrl: (t: "png" | "svg") => string | null } | null>(null);
+
+  // UI & Modal state
+  let inspectorOpen = $state(true);
+  let isFullscreen = $state(false);
+  let exportMenuOpen = $state(false);
+  let tabMenu = $state<{ sheetId: string; x: number; y: number } | null>(null);
+  let appMenu = $state<{ x: number; y: number } | null>(null);
+  let filterModalField = $state<FieldSchema | null>(null);
+  let showCalcModal = $state(false);
+  let showJoinModal = $state(false);
+  let showDbModal = $state(false);
+  let toast = $state<string | null>(null);
+  let dragSnap = $state<PointerDragSnapshot>({
+    active: false,
+    payload: null,
+    x: 0,
+    y: 0,
+    hoverZone: null,
+  });
+  let sortField = $state("");
+  let sortDir = $state<"asc" | "desc">("desc");
+  let topN = $state("");
+
+  const activeDataset = $derived(
+    datasets.find((d) => d.id === activeDatasetId) ?? null
+  );
+
+  // Expose calculated fields inside DataPane view
+  const datasetsWithCalcs = $derived.by(() => {
+    const calcs = spec.calculated_fields ?? [];
+    if (calcs.length === 0) return datasets;
+    return datasets.map((ds) => {
+      if (ds.id !== activeDatasetId) return ds;
+      const existing = new Set(ds.fields.map((f) => f.name));
+      const extras: FieldSchema[] = calcs
+        .filter((c) => !existing.has(c.name))
+        .map((c) => ({
+          name: c.name,
+          logical_type: c.role === "measure" ? "float" : "string",
+          role: c.role,
+          nullable: true,
+        }));
+      return { ...ds, fields: [...ds.fields, ...extras] };
+    });
+  });
+
+  const availableSortFields = $derived.by(() => {
+    const items = [...spec.columns, ...spec.rows];
+    if (spec.marks.color) items.push(spec.marks.color);
+    if (spec.marks.size) items.push(spec.marks.size);
+    const agg =
+      spec.chart_type !== "table" ||
+      items.some((i) => i.role === "measure" && i.agg && i.agg !== "none");
+    return [...new Set(items.map((i) => shelfOutputName(i, agg)))];
+  });
+
+  const chartOptions: { id: ChartType; label: string }[] = [
+    { id: "auto", label: "Auto" },
+    { id: "column", label: "Column" },
+    { id: "bar", label: "Bar" },
+    { id: "bar_stacked", label: "Stacked" },
+    { id: "line", label: "Line" },
+    { id: "area", label: "Area" },
+    { id: "scatter", label: "Scatter" },
+    { id: "pie", label: "Pie" },
+    { id: "donut", label: "Donut" },
+    { id: "heatmap", label: "Heatmap" },
+    { id: "pivot", label: "Pivot" },
+    { id: "map", label: "Map" },
+    { id: "table", label: "Table" },
+    { id: "kpi", label: "KPI" },
+  ];
+
+  function cloneSpec(s: VizSpec): VizSpec {
+    return JSON.parse(JSON.stringify(s)) as VizSpec;
+  }
+
+  function showToast(msg: string) {
+    toast = msg;
+    setTimeout(() => {
+      if (toast === msg) toast = null;
+    }, 3000);
+  }
+
+  function syncActiveSheet(nextSpec: VizSpec) {
+    if (isDashboard) return;
+    sheets = sheets.map((s) =>
+      s.id === activeTab ? { ...s, spec: cloneSpec(nextSpec) } : s
+    );
+  }
+
+  function commitSpec(next: VizSpec, recordHistory = true) {
+    if (recordHistory) {
+      undoStack = [...undoStack.slice(-39), cloneSpec(spec)];
+      redoStack = [];
+    }
+    spec = next;
+    syncActiveSheet(next);
+    scheduleQuery();
+  }
+
+  function switchToSheet(id: string) {
+    if (id === "__dashboard__") {
+      activeTab = "__dashboard__";
+      return;
+    }
+    const target = sheets.find((s) => s.id === id);
+    if (!target) return;
+    activeTab = target.id;
+    spec = cloneSpec(target.spec);
+    if (target.spec.dataset_id) {
+      activeDatasetId = target.spec.dataset_id;
+    }
+    undoStack = [];
+    redoStack = [];
+    scheduleQuery(0);
+  }
+
+  function addSheet() {
+    const idx = sheets.length + 1;
+    const id = `sheet_${Date.now()}`;
+    const newSheet: SheetState = {
+      id,
+      name: `Sheet ${idx}`,
+      spec: createEmptySpec(activeDatasetId),
+    };
+    sheets = [...sheets, newSheet];
+    switchToSheet(id);
+  }
+
+  function removeSheet(id: string) {
+    tabMenu = null;
+    if (sheets.length <= 1) return;
+    sheets = sheets.filter((s) => s.id !== id);
+    if (activeTab === id) {
+      switchToSheet(sheets[0].id);
+    }
+  }
+
+  function duplicateSheet(id: string) {
+    tabMenu = null;
+    const src = sheets.find((s) => s.id === id);
+    if (!src) return;
+    const newId = `sheet_${Date.now()}`;
+    const copy: SheetState = {
+      id: newId,
+      name: `${src.name} (copy)`,
+      spec: cloneSpec(src.spec),
+    };
+    const idx = sheets.findIndex((s) => s.id === id);
+    const next = [...sheets];
+    next.splice(idx + 1, 0, copy);
+    sheets = next;
+    switchToSheet(newId);
+    showToast(`Duplicate created: ${copy.name}`);
+  }
+
+  function renameSheetPrompt(id: string) {
+    tabMenu = null;
+    const target = sheets.find((s) => s.id === id);
+    if (!target) return;
+    const nextName = window.prompt("New sheet name:", target.name);
+    if (nextName && nextName.trim()) {
+      sheets = sheets.map((s) =>
+        s.id === id ? { ...s, name: nextName.trim() } : s
+      );
+    }
+  }
+
+  function openTabMenu(e: MouseEvent, sheetId: string) {
+    e.preventDefault();
+    e.stopPropagation();
+    appMenu = null;
+    tabMenu = {
+      sheetId,
+      x: Math.min(e.clientX, window.innerWidth - 170),
+      y: Math.max(8, e.clientY - 110),
+    };
+  }
+
+  function openAppMenu(e: MouseEvent) {
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+      return;
+    }
+    e.preventDefault();
+    tabMenu = null;
+    appMenu = {
+      x: Math.min(e.clientX, window.innerWidth - 185),
+      y: Math.min(e.clientY, window.innerHeight - 155),
+    };
+  }
+
+  function undo() {
+    if (undoStack.length === 0) return;
+    const prev = undoStack[undoStack.length - 1];
+    undoStack = undoStack.slice(0, -1);
+    redoStack = [...redoStack, cloneSpec(spec)];
+    spec = prev;
+    syncActiveSheet(prev);
+    scheduleQuery();
+  }
+
+  function redo() {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    redoStack = redoStack.slice(0, -1);
+    undoStack = [...undoStack, cloneSpec(spec)];
+    spec = next;
+    syncActiveSheet(next);
+    scheduleQuery();
+  }
+
+  function scheduleQuery(delay = 110) {
+    if (isDashboard) return;
+    if (queryTimer) clearTimeout(queryTimer);
+    queryTimer = setTimeout(() => {
+      runQuery(0);
+    }, delay);
+  }
+
+  async function runQuery(tableOffset = 0) {
+    if (!activeDatasetId || isDashboard) {
+      vizResult = null;
+      tablePage = null;
+      return;
+    }
+
+    const hasShelfItems =
+      spec.columns.length > 0 ||
+      spec.rows.length > 0 ||
+      !!spec.marks.color ||
+      !!spec.marks.size ||
+      !!spec.marks.label;
+
+    if (!hasShelfItems) {
+      vizResult = null;
+      queryError = null;
+      if (spec.chart_type === "table") {
+        loading = true;
+        try {
+          tablePage = await previewDataset(activeDatasetId, tableOffset, 100);
+        } catch (err) {
+          queryError = formatIpcError(err);
+        } finally {
+          loading = false;
+        }
+      } else {
+        tablePage = null;
+      }
+      return;
+    }
+
+    if (activeRequestId) {
+      cancelQuery(activeRequestId).catch(() => {});
+    }
+
+    const reqId = makeRequestId();
+    activeRequestId = reqId;
+    loading = true;
+    queryError = null;
+
+    const effectiveSpec: VizSpec = {
+      ...cloneSpec(spec),
+      dataset_id: activeDatasetId,
+      sort: sortField ? [{ field: sortField, direction: sortDir }] : [],
+      limit: topN.trim() !== "" && Number(topN) > 0 ? Math.floor(Number(topN)) : undefined,
+    };
+
+    try {
+      if (effectiveSpec.chart_type === "table") {
+        const page = await queryTablePage(reqId, effectiveSpec, tableOffset, 100);
+        if (activeRequestId !== reqId) return;
+        tablePage = page;
+        vizResult = null;
+      } else {
+        const res = await executeViz(reqId, effectiveSpec);
+        if (activeRequestId !== reqId) return;
+        vizResult = res;
+        if (res.effective_chart === "table") {
+          tablePage = await queryTablePage(
+            reqId,
+            { ...effectiveSpec, chart_type: "table" },
+            tableOffset,
+            100
+          );
+        } else {
+          tablePage = null;
+        }
+      }
+    } catch (err) {
+      if (activeRequestId !== reqId) return;
+      const formatted = formatIpcError(err);
+      if (formatted.message.includes("dibatalkan") || formatted.message.toLowerCase().includes("cancelled")) return;
+      queryError = formatted;
+    } finally {
+      if (activeRequestId === reqId) {
+        loading = false;
+        activeRequestId = null;
+      }
+    }
+  }
+
+  async function handleCancel() {
+    if (!activeRequestId) return;
+    await cancelQuery(activeRequestId);
+    loading = false;
+    activeRequestId = null;
+    showToast("Query cancelled");
+  }
+
+  async function handleOpenDataFile() {
+    try {
+      const path = await pickDataFile();
+      if (!path) return;
+      loading = true;
+      queryError = null;
+      const meta = await loadDataset(path);
+      datasets = [...datasets.filter((d) => d.id !== meta.id), meta];
+      activeDatasetId = meta.id;
+      const next = createEmptySpec(meta.id);
+      commitSpec(next, false);
+      if (meta.source_format !== "parquet" && meta.row_count >= 250_000) {
+        showToast(
+          `Loaded ${formatRowCount(meta.row_count)} rows. Tip: open Export and select Cache to Parquet for instant reopen.`
+        );
+      } else {
+        showToast(`Loaded: ${meta.name} (${formatRowCount(meta.row_count)} rows)`);
+      }
+    } catch (err) {
+      queryError = formatIpcError(err);
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function handleRemoveDataset(id: string) {
+    try {
+      await removeDataset(id);
+      datasets = datasets.filter((d) => d.id !== id);
+      if (activeDatasetId === id) {
+        activeDatasetId = datasets[0]?.id ?? "";
+        vizResult = null;
+        tablePage = null;
+        commitSpec(createEmptySpec(activeDatasetId), false);
+      }
+    } catch (err) {
+      queryError = formatIpcError(err);
+    }
+  }
+
+  function handleSelectDataset(id: string) {
+    activeDatasetId = id;
+    sortField = "";
+    commitSpec(createEmptySpec(id), false);
+  }
+
+  async function handleSaveProject() {
+    try {
+      const path = await pickProjectSaveFile();
+      if (!path) return;
+      const project: ProjectFile = {
+        version: 1,
+        name: "Plotway workspace",
+        datasets: datasets
+          .filter((d) => d.source_format !== "join")
+          .map((d) => ({
+            id: d.id,
+            path: d.path,
+            format: d.source_format,
+          })),
+        sheets: sheets.map((s) => ({
+          id: s.id,
+          name: s.name,
+          spec: cloneSpec(s.spec),
+        })),
+        active_sheet_id: isDashboard ? sheets[0].id : activeTab,
+        dashboard: savedDashboard,
+      };
+      await saveProject(path, project);
+      showToast("Project .plotway saved");
+    } catch (err) {
+      queryError = formatIpcError(err);
+    }
+  }
+
+  async function handleLoadProject() {
+    try {
+      const path = await pickProjectOpenFile();
+      if (!path) return;
+      loading = true;
+      const proj = await loadProject(path);
+      const idMap = new Map<string, string>();
+      const loaded: DatasetMeta[] = [];
+      for (const ref of proj.datasets) {
+        const meta = await loadDataset(ref.path, ref.format);
+        idMap.set(ref.id, meta.id);
+        loaded.push(meta);
+      }
+      datasets = loaded;
+      const restoredSheets: SheetState[] = proj.sheets.map((s) => ({
+        id: s.id,
+        name: s.name,
+        spec: {
+          ...s.spec,
+          dataset_id: idMap.get(s.spec.dataset_id) ?? loaded[0]?.id ?? "",
+        },
+      }));
+      if (proj.dashboard) {
+        savedDashboard = proj.dashboard;
+      }
+      if (restoredSheets.length > 0) {
+        sheets = restoredSheets;
+        const target =
+          restoredSheets.find((s) => s.id === proj.active_sheet_id) ??
+          restoredSheets[0];
+        switchToSheet(target.id);
+      }
+      showToast(`Project opened (${restoredSheets.length} sheets)`);
+    } catch (err) {
+      queryError = formatIpcError(err);
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function handleExport(fmt: "csv" | "parquet" | "png" | "svg" | "pdf") {
+    exportMenuOpen = false;
+    if (fmt === "pdf") {
+      window.print();
+      return;
+    }
+    if (!activeDatasetId) return;
+    try {
+      const path = await pickExportFile(`${activeSheet.name}.${fmt}`, fmt);
+      if (!path) return;
+      if (fmt === "csv" || fmt === "parquet") {
+        await exportData(path, fmt, {
+          ...cloneSpec(spec),
+          dataset_id: activeDatasetId,
+        });
+      } else {
+        const url = canvasRef?.exportChartUrl(fmt);
+        if (!url) {
+          showToast("Image export is only available for chart views.");
+          return;
+        }
+        if (fmt === "svg") {
+          const decoded = url.startsWith("data:image/svg+xml")
+            ? decodeURIComponent(url.split(",")[1] ?? "")
+            : url;
+          await saveTextFile(path, decoded);
+        } else {
+          await saveBinaryBase64(path, url);
+        }
+      }
+      showToast(`Export ${fmt.toUpperCase()} completed`);
+    } catch (err) {
+      queryError = formatIpcError(err);
+    }
+  }
+
+  async function handleCacheParquet() {
+    if (!activeDatasetId) return;
+    loading = true;
+    try {
+      const meta = await cacheDatasetParquet(activeDatasetId);
+      datasets = datasets.map((d) => (d.id === meta.id ? meta : d));
+      showToast(`Parquet cache enabled: ${meta.name}`);
+    } catch (err) {
+      queryError = formatIpcError(err);
+    } finally {
+      loading = false;
+    }
+  }
+
+  function handleAddCalcField(calc: CalcFieldSpec) {
+    const next = cloneSpec(spec);
+    next.calculated_fields = [
+      ...(next.calculated_fields ?? []).filter((c) => c.name !== calc.name),
+      calc,
+    ];
+    commitSpec(next);
+    showToast(`Calculated field '${calc.name}' added`);
+  }
+
+  function handleJoined(meta: DatasetMeta) {
+    datasets = [...datasets, meta];
+    activeDatasetId = meta.id;
+    commitSpec(createEmptySpec(meta.id), false);
+    showToast(`Join created: ${meta.name} (${formatRowCount(meta.row_count)} rows)`);
+  }
+
+  function fieldToShelfItem(field: FieldSchema): ShelfItem {
+    return {
+      field: field.name,
+      role: field.role,
+      agg: field.role === "measure" ? "sum" : undefined,
+    };
+  }
+
+  function handleDragStartField(e: PointerEvent, field: FieldSchema) {
+    beginPointerDrag(e, { origin: "datapane", item: fieldToShelfItem(field) });
+  }
+
+  function handleStartDragShelfItem(
+    e: PointerEvent,
+    origin: "columns" | "rows",
+    index: number
+  ) {
+    beginPointerDrag(e, { origin, index, item: spec[origin][index] });
+  }
+
+  function removeFromOrigin(next: VizSpec, payload: DragPayload) {
+    if (payload.origin === "columns" && payload.index !== undefined) {
+      next.columns.splice(payload.index, 1);
+    } else if (payload.origin === "rows" && payload.index !== undefined) {
+      next.rows.splice(payload.index, 1);
+    } else if (payload.origin === "color") {
+      next.marks.color = undefined;
+    } else if (payload.origin === "size") {
+      next.marks.size = undefined;
+    } else if (payload.origin === "label") {
+      next.marks.label = undefined;
+    }
+  }
+
+  function handlePointerDrop(zone: DropZoneId, payload: DragPayload) {
+    if (zone === "filters") {
+      if (!activeDataset) return;
+      const ds = datasetsWithCalcs.find((d) => d.id === activeDatasetId);
+      const f = ds?.fields.find((x) => x.name === payload.item.field);
+      if (f) filterModalField = f;
+      return;
+    }
+
+    const next = cloneSpec(spec);
+    removeFromOrigin(next, payload);
+    if (zone === "columns" || zone === "rows") {
+      next[zone].push(payload.item);
+    } else {
+      next.marks[zone] = payload.item;
+    }
+    commitSpec(next);
+  }
+
+  function handleQuickAddField(field: FieldSchema) {
+    const next = cloneSpec(spec);
+    const item = fieldToShelfItem(field);
+    if (field.role === "dimension") next.columns.push(item);
+    else next.rows.push(item);
+    commitSpec(next);
+  }
+
+  function handleUpdateShelfItem(shelf: "columns" | "rows", idx: number, item: ShelfItem) {
+    const next = cloneSpec(spec);
+    next[shelf][idx] = item;
+    commitSpec(next);
+  }
+
+  function handleRemoveShelfItem(shelf: "columns" | "rows", idx: number) {
+    const next = cloneSpec(spec);
+    next[shelf].splice(idx, 1);
+    commitSpec(next);
+  }
+
+  function swapShelves() {
+    if (isDashboard) return;
+    const next = cloneSpec(spec);
+    const tmp = next.columns;
+    next.columns = next.rows;
+    next.rows = tmp;
+    commitSpec(next);
+    showToast("Columns ↔ Rows swapped");
+  }
+
+  function quickSort(dir: "asc" | "desc") {
+    if (isDashboard || availableSortFields.length === 0) return;
+    const preferred =
+      availableSortFields.find((f) => f.includes("(")) ?? availableSortFields[0];
+    sortField = preferred;
+    sortDir = dir;
+    scheduleQuery(0);
+    showToast(`Sort ${dir.toUpperCase()}: ${preferred}`);
+  }
+
+  function clearActiveSheet() {
+    if (isDashboard) return;
+    sortField = "";
+    topN = "";
+    commitSpec(createEmptySpec(activeDatasetId));
+    showToast("Sheet cleared");
+  }
+
+  function handleApplyFilter(filter: FilterSpec) {
+    const next = cloneSpec(spec);
+    next.filters = [...next.filters.filter((f) => f.field !== filter.field), filter];
+    commitSpec(next);
+  }
+
+  function handleRemoveFilter(idx: number) {
+    const next = cloneSpec(spec);
+    next.filters.splice(idx, 1);
+    commitSpec(next);
+  }
+
+  function filterSummary(f: FilterSpec): string {
+    if (f.kind === "in") return `${f.field} ${f.exclude ? "≠" : "="} ${f.values.length} values`;
+    if (f.kind === "range") return `${f.field}: ${f.min ?? "−∞"}..${f.max ?? "+∞"}`;
+    if (f.kind === "date_range") return `${f.field}: ${f.start ?? "…"}..${f.end ?? "…"}`;
+    return `${f.field} not null`;
+  }
+
+  function toggleFullscreen() {
+    if (!isFullscreen) {
+      activeTab = "__dashboard__";
+      isFullscreen = true;
+    } else {
+      isFullscreen = false;
+    }
+  }
+
+  function handleKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape" && isFullscreen) {
+      isFullscreen = false;
+      return;
+    }
+    if (e.key === "F11") {
+      e.preventDefault();
+      toggleFullscreen();
+      return;
+    }
+    if (!e.ctrlKey && !e.metaKey) return;
+    const key = e.key.toLowerCase();
+    if (key === "o") {
+      e.preventDefault();
+      handleOpenDataFile();
+    } else if (key === "s") {
+      e.preventDefault();
+      handleSaveProject();
+    } else if (key === "z" && !e.shiftKey) {
+      e.preventDefault();
+      undo();
+    } else if (key === "y" || (key === "z" && e.shiftKey)) {
+      e.preventDefault();
+      redo();
+    } else if (key === "r") {
+      e.preventDefault();
+      runQuery(0);
+    }
+  }
+
+  onMount(() => {
+    registerDropHandler(handlePointerDrop);
+    const unsub = subscribePointerDrag((snap) => {
+      dragSnap = snap;
+    });
+
+    (async () => {
+      try {
+        datasets = await listDatasets();
+        if (datasets.length > 0 && !activeDatasetId) {
+          activeDatasetId = datasets[0].id;
+          spec = createEmptySpec(activeDatasetId);
+          syncActiveSheet(spec);
+        }
+      } catch (err) {
+        queryError = formatIpcError(err);
+      }
+    })();
+
+    return () => unsub();
+  });
+</script>
+
+<svelte:window onkeydown={handleKeydown} oncontextmenu={openAppMenu} />
+
+<div class="shell" class:fullscreen={isFullscreen}>
+  <!-- Single Unified Toolbar (36px) -->
+  {#if !isFullscreen}
+  <header class="toolbar">
+    <div class="toolbar-group toolbar-scroll">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 256 256" aria-hidden="true">
+          <rect x="12" y="12" width="232" height="232" rx="48" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="10"/>
+          <rect x="46" y="64" width="110" height="36" rx="18" fill="#2563EB"/>
+          <rect x="166" y="64" width="44" height="36" rx="18" fill="#DBEAFE" stroke="#93C5FD" stroke-width="5"/>
+          <rect x="46" y="112" width="76" height="36" rx="18" fill="#16A34A"/>
+          <rect x="132" y="112" width="78" height="36" rx="18" fill="#18181B"/>
+          <rect x="46" y="160" width="164" height="36" rx="18" fill="#DCFCE7" stroke="#86EFAC" stroke-width="5"/>
+          <circle cx="70" cy="178" r="9" fill="#16A34A"/>
+        </svg>
+        <span class="brand-name">Plotway</span>
+      </div>
+      <span class="divider-v" aria-hidden="true"></span>
+      <button class="btn btn-primary btn-compact" type="button" onclick={handleOpenDataFile} title="Open data file (Ctrl+O)">
+        <Icon name="data" size={12} />
+        <span>Data</span>
+      </button>
+      <button class="btn btn-compact" type="button" onclick={() => (showDbModal = true)} title="Read-only database connection">
+        <Icon name="database" size={12} colored />
+        <span>DB</span>
+      </button>
+      <button class="btn btn-compact" type="button" disabled={datasets.length === 0} onclick={() => (showJoinModal = true)} title="Join datasets">
+        <Icon name="join" size={12} colored />
+        <span>Join</span>
+      </button>
+      <button class="btn btn-compact" type="button" disabled={!activeDataset} onclick={() => (showCalcModal = true)} title="Create calculated field">
+        <Icon name="fx" size={12} colored />
+        <span>fx</span>
+      </button>
+      <span class="divider-v" aria-hidden="true"></span>
+      <button class="btn btn-compact" type="button" onclick={handleLoadProject} title="Open .plotway project">
+        <Icon name="open" size={12} colored />
+        <span>Open</span>
+      </button>
+      <button class="btn btn-compact" type="button" onclick={handleSaveProject} disabled={!activeDataset} title="Save .plotway project (Ctrl+S)">
+        <Icon name="save" size={12} colored />
+        <span>Save</span>
+      </button>
+      <span class="divider-v" aria-hidden="true"></span>
+      <button
+        class="qb-btn"
+        type="button"
+        title="Refresh query (Ctrl+R)"
+        disabled={!activeDataset || isDashboard}
+        onclick={() => runQuery(0)}
+      >
+        <Icon name="refresh" size={12} colored />
+        <span>Refresh</span>
+      </button>
+      <button
+        class="qb-btn"
+        type="button"
+        title="Swap Columns ↔ Rows"
+        disabled={isDashboard || (spec.columns.length === 0 && spec.rows.length === 0)}
+        onclick={swapShelves}
+      >
+        <Icon name="join" size={12} colored />
+        <span>Swap</span>
+      </button>
+      <button
+        class="qb-btn"
+        type="button"
+        title="Sort descending (high → low)"
+        disabled={isDashboard || availableSortFields.length === 0}
+        onclick={() => quickSort("desc")}
+      >
+        <Icon name="column" size={12} colored />
+        <span>Desc</span>
+      </button>
+      <button
+        class="qb-btn"
+        type="button"
+        title="Sort ascending (low → high)"
+        disabled={isDashboard || availableSortFields.length === 0}
+        onclick={() => quickSort("asc")}
+      >
+        <Icon name="line" size={12} colored />
+        <span>Asc</span>
+      </button>
+      <button
+        class="qb-btn"
+        type="button"
+        title="Clear active sheet shelves & filters"
+        disabled={isDashboard || (spec.columns.length === 0 && spec.rows.length === 0 && spec.filters.length === 0)}
+        onclick={clearActiveSheet}
+      >
+        <span>Clear</span>
+      </button>
+      <button class="qb-btn" type="button" title="New sheet" onclick={addSheet}>
+        <Icon name="data" size={11} colored />
+        <span>Sheet</span>
+      </button>
+      <button
+        class="qb-btn"
+        class:active={isDashboard}
+        type="button"
+        title="Switch to / from Dashboard"
+        onclick={() => switchToSheet(isDashboard ? sheets[0].id : "__dashboard__")}
+      >
+        <Icon name="pivot" size={12} colored={!isDashboard} />
+        <span>Dashboard</span>
+      </button>
+    </div>
+
+    <div class="toolbar-group">
+      {#if toast}
+        <span class="toast">{toast}</span>
+      {/if}
+      <button class="btn btn-ghost btn-icon" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={undoStack.length === 0} onclick={undo}>
+        <Icon name="undo" size={14} />
+      </button>
+      <button class="btn btn-ghost btn-icon" type="button" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={redoStack.length === 0} onclick={redo}>
+        <Icon name="redo" size={14} />
+      </button>
+      <span class="divider-v" aria-hidden="true"></span>
+      <div class="export-wrap">
+        <button
+          class="btn btn-compact"
+          type="button"
+          disabled={!activeDataset}
+          onclick={() => (exportMenuOpen = !exportMenuOpen)}
+        >
+          <Icon name="export" size={12} colored />
+          <span>Export ▾</span>
+        </button>
+        {#if exportMenuOpen}
+          <div class="export-menu">
+            <button type="button" onclick={() => handleExport("csv")}>Export CSV</button>
+            <button type="button" onclick={() => handleExport("parquet")}>Export Parquet</button>
+            <button type="button" onclick={() => handleExport("png")}>Export PNG (Chart)</button>
+            <button type="button" onclick={() => handleExport("svg")}>Export SVG (Chart)</button>
+            <button type="button" onclick={() => handleExport("pdf")}>Export PDF (Print)</button>
+            <button type="button" onclick={handleCacheParquet}>Cache to Parquet</button>
+          </div>
+        {/if}
+      </div>
+      <button
+        class="btn btn-compact"
+        type="button"
+        title="Dashboard Full Screen mode (F11)"
+        onclick={toggleFullscreen}
+      >
+        <Icon name="fullscreen" size={12} />
+        <span>Full Screen</span>
+      </button>
+    </div>
+  </header>
+  {/if}
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+    {#if isDashboard}
+      <DashboardGrid
+        {sheets}
+        {savedDashboard}
+        onDashboardChange={(d) => (savedDashboard = d)}
+        {crossFilter}
+        fullscreen={isFullscreen}
+        onCrossFilter={(cf) => (crossFilter = cf)}
+        onOpenSheet={(id) => switchToSheet(id)}
+      />
+    {:else}
+      {#if !isFullscreen}
+      <DataPane
+        datasets={datasetsWithCalcs}
+        {activeDatasetId}
+        onSelectDataset={handleSelectDataset}
+        onOpenFile={handleOpenDataFile}
+        onRemoveDataset={handleRemoveDataset}
+        onQuickAddField={handleQuickAddField}
+        onDragStartField={handleDragStartField}
+      />
+      {/if}
+
+      <!-- Center: Shelves + Canvas -->
+      <main class="center">
+        {#if !isFullscreen}
+        <section class="shelves" aria-label="Shelf Area">
+          <ShelfBar
+            label="Columns"
+            shelfKey="columns"
+            items={spec.columns}
+            dataset={activeDataset}
+            dragOver={dragSnap.active && dragSnap.hoverZone === "columns"}
+            onUpdateItem={(idx, next) => handleUpdateShelfItem("columns", idx, next)}
+            onRemoveItem={(idx) => handleRemoveShelfItem("columns", idx)}
+            onStartDragItem={(e, idx) => handleStartDragShelfItem(e, "columns", idx)}
+          />
+          <ShelfBar
+            label="Rows"
+            shelfKey="rows"
+            items={spec.rows}
+            dataset={activeDataset}
+            dragOver={dragSnap.active && dragSnap.hoverZone === "rows"}
+            onUpdateItem={(idx, next) => handleUpdateShelfItem("rows", idx, next)}
+            onRemoveItem={(idx) => handleRemoveShelfItem("rows", idx)}
+            onStartDragItem={(e, idx) => handleStartDragShelfItem(e, "rows", idx)}
+          />
+        </section>
+        {/if}
+
+        <div class="canvas-area">
+          <!-- Narrow Marks / Filters Strip -->
+          {#if !isFullscreen}
+          <div class="marks-strip">
+            <div
+              class="strip-card"
+              class:drop-active={dragSnap.active && dragSnap.hoverZone === "filters"}
+              data-drop-zone="filters"
+              role="region"
+              aria-label="Filters"
+            >
+              <span class="panel-label">Filters</span>
+              {#if spec.filters.length === 0}
+                <p class="strip-empty">Drag field here</p>
+              {:else}
+                <div class="filter-list">
+                  {#each spec.filters as f, idx (`${f.field}-${idx}`)}
+                    <div class="filter-chip">
+                      <span class="filter-text" title={filterSummary(f)}>{filterSummary(f)}</span>
+                      <button class="chip-x" type="button" onclick={() => handleRemoveFilter(idx)} aria-label="Remove filter">×</button>
+                    </div>
+                  {/each}
+                </div>
+              {/if}
+            </div>
+
+            <div class="strip-card">
+              <span class="panel-label">Marks</span>
+              <div class="marks-grid">
+                {#each (["color", "size", "label"] as const) as mk (mk)}
+                  <div
+                    class="mark-slot"
+                    class:filled={!!spec.marks[mk]}
+                    class:drop-active={dragSnap.active && dragSnap.hoverZone === mk}
+                    data-drop-zone={mk}
+                    role="region"
+                    aria-label="{mk} mark"
+                  >
+                    <span class="mark-title">{mk}</span>
+                    {#if spec.marks[mk]}
+                      <div class="mark-val">
+                        <span class="mark-field" title={spec.marks[mk]?.field}>{spec.marks[mk]?.field}</span>
+                        <button
+                          class="chip-x"
+                          type="button"
+                          aria-label="Remove {mk}"
+                          onclick={() => {
+                            const next = cloneSpec(spec);
+                            next.marks[mk] = undefined;
+                            commitSpec(next);
+                          }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    {/if}
+                  </div>
+                {/each}
+              </div>
+            </div>
+          </div>
+          {/if}
+
+          <ChartCanvas
+            bind:this={canvasRef}
+            title={activeSheet.name}
+            editableTitle={true}
+            onTitleChange={(next) => {
+              sheets = sheets.map((s) =>
+                s.id === activeTab ? { ...s, name: next } : s
+              );
+            }}
+            onTitleStyleChange={(nextStyle) => {
+              const next = cloneSpec(spec);
+              next.options = { ...(next.options ?? {}), title_style: nextStyle };
+              commitSpec(next);
+            }}
+            {spec}
+            result={vizResult}
+            {tablePage}
+            {loading}
+            error={queryError}
+            onCancelQuery={handleCancel}
+            onTablePageChange={(offset) => runQuery(offset)}
+          />
+        </div>
+      </main>
+
+      <!-- Right Inspector / Chart Picker (240px collapsible) -->
+      {#if !isFullscreen}
+        {#if inspectorOpen}
+          <aside class="inspector" aria-label="Inspector">
+            <div class="pane-header">
+              <span class="panel-label">Chart Picker</span>
+              <button
+                class="btn btn-ghost btn-icon inspector-toggle-btn"
+                type="button"
+                title="Close Inspector"
+                aria-label="Close Inspector"
+                onclick={() => (inspectorOpen = false)}
+              >
+                <Icon name="panel" size={13} />
+              </button>
+            </div>
+
+          <div class="chart-grid">
+            {#each chartOptions as opt (opt.id)}
+              <button
+                class="chart-btn"
+                class:active={spec.chart_type === opt.id}
+                type="button"
+                onclick={() => commitSpec({ ...cloneSpec(spec), chart_type: opt.id })}
+                title={opt.label}
+              >
+                <Icon name={opt.id} size={15} colored={spec.chart_type !== opt.id} />
+                <span>{opt.label}</span>
+              </button>
+            {/each}
+          </div>
+
+          <div class="inspector-section">
+            <span class="panel-label">Sorting</span>
+            <div class="ctrl-group">
+              <select
+                class="input"
+                bind:value={sortField}
+                disabled={availableSortFields.length === 0}
+                onchange={() => scheduleQuery(0)}
+              >
+                <option value="">Default (unsorted)</option>
+                {#each availableSortFields as sf (sf)}
+                  <option value={sf}>{sf}</option>
+                {/each}
+              </select>
+              {#if sortField}
+                <select class="input" bind:value={sortDir} onchange={() => scheduleQuery(0)}>
+                  <option value="desc">Descending (high → low)</option>
+                  <option value="asc">Ascending (low → high)</option>
+                </select>
+              {/if}
+            </div>
+          </div>
+
+          <div class="inspector-section">
+            <span class="panel-label">Top-N / Limit</span>
+            <div class="ctrl-group">
+              <input
+                class="input tabular-nums"
+                type="number"
+                min="1"
+                max="10000"
+                placeholder="Default (10,000)"
+                bind:value={topN}
+                oninput={() => scheduleQuery(200)}
+              />
+            </div>
+          </div>
+
+          <div class="inspector-section">
+            <span class="panel-label">Number Format</span>
+            <div class="ctrl-group">
+              <select
+                class="input"
+                value={spec.options?.number_format ?? "default"}
+                onchange={(e) => {
+                  const val = (e.currentTarget as HTMLSelectElement).value as NumberFormatKind;
+                  const next = cloneSpec(spec);
+                  next.options = { ...(next.options ?? {}), number_format: val };
+                  commitSpec(next);
+                }}
+              >
+                <option value="default">Automatic</option>
+                <option value="number">Number (1,234.56)</option>
+                <option value="currency_idr">Rupiah (IDR)</option>
+                <option value="percent">Percent (%)</option>
+                <option value="compact">Compact (1.2M)</option>
+              </select>
+              <input
+                class="input tabular-nums"
+                type="number"
+                min="0"
+                max="4"
+                placeholder="Decimals (0-4)"
+                value={spec.options?.decimals ?? ""}
+                oninput={(e) => {
+                  const raw = (e.currentTarget as HTMLInputElement).value;
+                  const next = cloneSpec(spec);
+                  next.options = {
+                    ...(next.options ?? {}),
+                    decimals: raw === "" ? undefined : Math.max(0, Math.min(4, Number(raw))),
+                  };
+                  commitSpec(next);
+                }}
+              />
+            </div>
+          </div>
+        </aside>
+        {:else}
+          <div class="inspector-rail">
+            <button
+              class="btn btn-ghost btn-icon inspector-toggle-btn"
+              type="button"
+              title="Open Inspector"
+              aria-label="Open Inspector"
+              onclick={() => (inspectorOpen = true)}
+            >
+              <Icon name="panel" size={13} />
+            </button>
+          </div>
+        {/if}
+      {/if}
+    {/if}
+  </div>
+
+  <!-- Bottom Multi-Sheet Tabs + Dashboard + Status Bar (30px) -->
+  {#if !isFullscreen}
+  <footer class="statusbar">
+    <div class="tabs">
+      {#each sheets as sh (sh.id)}
+        <div
+          class="tab-wrap"
+          class:active={activeTab === sh.id}
+          role="group"
+          oncontextmenu={(e) => openTabMenu(e, sh.id)}
+        >
+          <button
+            class="tab"
+            type="button"
+            onclick={() => switchToSheet(sh.id)}
+            ondblclick={() => renameSheetPrompt(sh.id)}
+            title="Right-click for Rename / Duplicate / Delete"
+          >
+            {sh.name}
+          </button>
+          {#if sheets.length > 1}
+            <button
+              class="tab-x"
+              type="button"
+              title="Delete sheet"
+              onclick={() => removeSheet(sh.id)}
+            >
+              ×
+            </button>
+          {/if}
+        </div>
+      {/each}
+      <button class="tab tab-add" type="button" title="Add Sheet" onclick={addSheet} aria-label="Add Sheet">
+        <Icon name="data" size={12} />
+      </button>
+      <button
+        class="tab dash-tab"
+        class:active={isDashboard}
+        type="button"
+        onclick={() => switchToSheet("__dashboard__")}
+      >
+        Dashboard
+      </button>
+    </div>
+
+    <div class="status-meta tabular-nums">
+      {#if activeDataset}
+        <span>{formatRowCount(activeDataset.row_count)} rows</span>
+      {/if}
+      {#if vizResult && !isDashboard}
+        {#if activeDataset}<span class="dot" aria-hidden="true">·</span>{/if}
+        <span>{vizResult.effective_chart}</span>
+        <span class="dot" aria-hidden="true">·</span>
+        <span>{vizResult.elapsed_ms} ms</span>
+      {:else if tablePage && !isDashboard}
+        {#if activeDataset}<span class="dot" aria-hidden="true">·</span>{/if}
+        <span>{tablePage.elapsed_ms} ms</span>
+      {/if}
+    </div>
+  </footer>
+  {/if}
+</div>
+
+{#if filterModalField && activeDataset}
+  <FilterModal
+    datasetId={activeDataset.id}
+    field={filterModalField}
+    onApply={handleApplyFilter}
+    onClose={() => (filterModalField = null)}
+  />
+{/if}
+
+{#if showCalcModal && activeDataset}
+  <CalcFieldModal
+    datasetId={activeDataset.id}
+    onAdd={handleAddCalcField}
+    onClose={() => (showCalcModal = false)}
+  />
+{/if}
+
+{#if showJoinModal}
+  <JoinModal
+    {datasets}
+    onJoined={handleJoined}
+    onClose={() => (showJoinModal = false)}
+  />
+{/if}
+
+{#if showDbModal}
+  <DbConnectModal
+    onLoaded={handleJoined}
+    onClose={() => (showDbModal = false)}
+  />
+{/if}
+
+{#if tabMenu}
+  <button
+    class="ctx-backdrop"
+    type="button"
+    aria-label="Close tab menu"
+    onclick={() => (tabMenu = null)}
+  ></button>
+  <div class="tab-ctx-menu" role="menu" style="left:{tabMenu.x}px; top:{tabMenu.y}px;">
+    <button type="button" onclick={() => tabMenu && renameSheetPrompt(tabMenu.sheetId)}>
+      Rename Sheet
+    </button>
+    <button type="button" onclick={() => tabMenu && duplicateSheet(tabMenu.sheetId)}>
+      Duplicate Sheet
+    </button>
+    <div class="ctx-sep"></div>
+    <button
+      type="button"
+      class="danger"
+      disabled={sheets.length <= 1}
+      onclick={() => tabMenu && removeSheet(tabMenu.sheetId)}
+    >
+      Delete Sheet
+    </button>
+  </div>
+{/if}
+
+{#if appMenu}
+  <button
+    class="ctx-backdrop"
+    type="button"
+    aria-label="Close menu"
+    onclick={() => (appMenu = null)}
+  ></button>
+  <div class="tab-ctx-menu" role="menu" style="left:{appMenu.x}px; top:{appMenu.y}px;">
+    <button
+      type="button"
+      disabled={!activeDataset || isDashboard}
+      onclick={() => {
+        appMenu = null;
+        runQuery(0);
+      }}
+    >
+      <span>Refresh</span>
+      <span class="ctx-key">Ctrl+R</span>
+    </button>
+    <button
+      type="button"
+      disabled={!activeDataset}
+      onclick={() => {
+        appMenu = null;
+        handleSaveProject();
+      }}
+    >
+      <span>Save Project</span>
+      <span class="ctx-key">Ctrl+S</span>
+    </button>
+    <button
+      type="button"
+      onclick={() => {
+        appMenu = null;
+        handleExport("pdf");
+      }}
+    >
+      <span>Export PDF</span>
+      <span class="ctx-key">Ctrl+P</span>
+    </button>
+    <div class="ctx-sep"></div>
+    <button
+      type="button"
+      onclick={() => {
+        appMenu = null;
+        toggleFullscreen();
+      }}
+    >
+      <span>{isFullscreen ? "Exit Full Screen" : "Full Screen"}</span>
+      <span class="ctx-key">F11</span>
+    </button>
+  </div>
+{/if}
+
+{#if dragSnap.active && dragSnap.payload}
+  <div
+    class="drag-ghost pill"
+    class:pill-dim={dragSnap.payload.item.role === "dimension"}
+    class:pill-meas={dragSnap.payload.item.role === "measure"}
+    style="left:{dragSnap.x + 12}px; top:{dragSnap.y + 10}px;"
+  >
+    {dragSnap.payload.item.field}
+  </div>
+{/if}
+
+<style>
+  .shell {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    background: var(--bg-app);
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 36px;
+    padding: 0 8px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+    flex-shrink: 0;
+  }
+
+  .toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+
+  .toolbar-scroll {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .btn-compact {
+    height: 24px;
+    padding: 0 7px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+
+  .qb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 7px;
+    border: none;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--text-secondary);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .qb-btn:hover:not(:disabled) {
+    background: var(--bg-surface);
+    color: var(--text-primary);
+  }
+
+  .qb-btn.active {
+    background: var(--accent);
+    color: var(--text-inverse);
+  }
+
+  .qb-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 6px;
+  }
+
+  .brand-mark {
+    width: 20px;
+    height: 20px;
+    display: block;
+    flex-shrink: 0;
+  }
+
+  .brand-name {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+  }
+
+  .divider-v {
+    width: 1px;
+    height: 18px;
+    margin: 0 4px;
+    background: var(--border-subtle);
+  }
+
+  .toast {
+    padding: 3px 8px;
+    margin-right: 4px;
+    border-radius: var(--radius-xs);
+    background: var(--accent-soft);
+    color: var(--text-primary);
+    font-size: 11px;
+  }
+
+  .export-wrap {
+    position: relative;
+  }
+
+  .export-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    min-width: 165px;
+    padding: 4px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-floating);
+  }
+
+  .export-menu button {
+    padding: 5px 9px;
+    border: none;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    font-size: 12px;
+    text-align: left;
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+
+  .export-menu button:hover {
+    background: var(--bg-surface-subtle);
+  }
+
+  .workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .pane-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 32px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .center {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .shelves {
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+    flex-shrink: 0;
+  }
+
+  .canvas-area {
+    display: flex;
+    flex: 1;
+    gap: 12px;
+    padding: 12px;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .marks-strip {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 158px;
+    flex-shrink: 0;
+  }
+
+  .strip-card {
+    padding: 10px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+  }
+
+  .strip-card.drop-active {
+    border-color: var(--accent);
+    border-style: dashed;
+    background: var(--accent-soft);
+  }
+
+  .strip-empty {
+    margin: 8px 0 0;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .filter-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 8px;
+  }
+
+  .filter-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 3px 6px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--pill-filter-border);
+    background: var(--pill-filter-bg);
+    font-size: 11px;
+    color: var(--pill-filter-text);
+  }
+
+  .filter-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .marks-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 8px;
+  }
+
+  .mark-slot {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 2px;
+    min-height: 30px;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px dashed var(--border-default);
+    background: var(--bg-surface-subtle);
+    font-size: 11px;
+    line-height: 1;
+    color: var(--text-secondary);
+  }
+
+  .mark-slot.filled {
+    align-items: stretch;
+    text-align: left;
+    border-style: solid;
+    background: var(--bg-surface);
+  }
+
+  .mark-slot.drop-active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .mark-title {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+  }
+
+  .mark-val {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    color: var(--text-primary);
+    font-weight: 500;
+  }
+
+  .mark-field {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chip-x {
+    padding: 0 2px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .chip-x:hover {
+    color: var(--status-danger);
+  }
+
+  .inspector {
+    display: flex;
+    flex-direction: column;
+    width: var(--inspector-w);
+    background: var(--bg-surface);
+    border-left: 1px solid var(--border-subtle);
+    flex-shrink: 0;
+  }
+
+  .inspector-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 34px;
+    padding-top: 4px;
+    background: var(--bg-surface);
+    border-left: 1px solid var(--border-subtle);
+    flex-shrink: 0;
+  }
+
+  .inspector-toggle-btn {
+    width: 24px;
+    height: 24px;
+  }
+
+  .chart-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .chart-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 46px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .chart-btn:hover {
+    background: var(--bg-surface-subtle);
+    color: var(--text-primary);
+  }
+
+  .chart-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--text-inverse);
+  }
+
+  .inspector-section {
+    padding: 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--statusbar-h);
+    padding: 0 10px 0 0;
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-subtle);
+    flex-shrink: 0;
+  }
+
+  .tabs {
+    display: flex;
+    align-items: stretch;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    overflow-x: auto;
+  }
+
+  .tab-wrap {
+    display: inline-flex;
+    align-items: center;
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .tab-wrap.active {
+    background: var(--bg-app);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 10px;
+    border: none;
+    background: transparent;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .tab-wrap.active .tab,
+  .tab.active {
+    color: var(--text-primary);
+  }
+
+  .tab-x {
+    padding: 0 6px 0 0;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .tab-x:hover {
+    color: var(--status-danger);
+  }
+
+  .tab-add {
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .dash-tab {
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .dash-tab.active {
+    background: var(--bg-app);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  .status-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-left: 12px;
+    padding-right: 4px;
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .dot {
+    color: var(--border-strong);
+  }
+
+  .drag-ghost {
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+    box-shadow: var(--shadow-floating);
+    opacity: 0.94;
+  }
+
+  .ctx-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    border: none;
+    background: transparent;
+    padding: 0;
+  }
+
+  .tab-ctx-menu {
+    position: fixed;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    min-width: 156px;
+    padding: 4px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-floating);
+  }
+
+  .tab-ctx-menu button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 6px 10px;
+    border: none;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    font-size: 12px;
+    text-align: left;
+    color: var(--text-primary);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .ctx-key {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .tab-ctx-menu button:hover:not(:disabled) {
+    background: var(--bg-surface-subtle);
+  }
+
+  .tab-ctx-menu button.danger {
+    color: var(--status-danger);
+  }
+
+  .tab-ctx-menu button.danger:hover:not(:disabled) {
+    background: var(--status-danger-bg);
+  }
+
+  .tab-ctx-menu button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .ctx-sep {
+    height: 1px;
+    margin: 4px 2px;
+    background: var(--border-subtle);
+  }
+</style>

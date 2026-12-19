@@ -1,0 +1,73 @@
+:root {
+  /* Layer 1: Surfaces (Clean Light + Graphite Minimal) */
+  --bg-app: #f7f7f8;
+  --bg-surface: #ffffff;
+  --bg-surface-subtle: #f1f2f4;
+  --bg-surface-active: #e8eaed;
+
+  /* Borders (Flat Hairline) */
+  --border-subtle: #e5e7eb;
+  --border-default: #d1d5db;
+  --border-strong: #9ca3af;
+
+  /* Text */
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+  --text-inverse: #ffffff;
+
+  /* Primary Accent (Graphite Minimal) */
+  --accent: #18181b;
+  --accent-hover: #27272a;
+  --accent-active: #09090b;
+  --accent-soft: #f4f4f5;
+  --focus-ring: rgba(24, 24, 27, 0.22);
+
+  /* Layer 2: Semantic & Shelf Pills (Dimension vs Measure) */
+  --pill-dim-bg: #dbeafe;
+  --pill-dim-bg-hover: #bfdbfe;
+  --pill-dim-border: #93c5fd;
+  --pill-dim-text: #1e3a8a;
+  --pill-dim-icon: #2563eb;
+
+  --pill-meas-bg: #dcfce7;
+  --pill-meas-bg-hover: #bbf7d0;
+  --pill-meas-border: #86efac;
+  --pill-meas-text: #14532d;
+  --pill-meas-icon: #16a34a;
+
+  --pill-filter-bg: #f4f4f5;
+  --pill-filter-border: #a1a1aa;
+  --pill-filter-text: #18181b;
+
+  /* Status */
+  --status-success: #15803d;
+  --status-success-bg: #f0fdf4;
+  --status-warning: #b45309;
+  --status-warning-bg: #fffbeb;
+  --status-danger: #b91c1c;
+  --status-danger-bg: #fef2f2;
+  --status-info: #1d4ed8;
+  --status-info-bg: #eff6ff;
+
+  /* Typography */
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  /* Radii (Modern Soft) */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-pill: 9999px;
+
+  /* Elevation */
+  --shadow-flat: none;
+  --shadow-floating: 0 4px 16px rgba(24, 24, 27, 0.1), 0 0 0 1px var(--border-subtle);
+
+  /* Layout Shell Dimensions (Compact Pro Desktop) */
+  --toolbar-h: 40px;
+  --statusbar-h: 30px;
+  --datapane-w: 220px;
+  --inspector-w: 240px;
+  --shelf-min-h: 32px;
+}

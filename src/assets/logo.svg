@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>04 Pill Shelf</title>
+  <rect x="12" y="12" width="232" height="232" rx="48" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="6"/>
+  <rect x="46" y="64" width="110" height="36" rx="18" fill="#2563EB"/>
+  <rect x="166" y="64" width="44" height="36" rx="18" fill="#DBEAFE" stroke="#93C5FD" stroke-width="3"/>
+  <rect x="46" y="112" width="76" height="36" rx="18" fill="#16A34A"/>
+  <rect x="132" y="112" width="78" height="36" rx="18" fill="#18181B"/>
+  <rect x="46" y="160" width="164" height="36" rx="18" fill="#DCFCE7" stroke="#86EFAC" stroke-width="3"/>
+  <circle cx="70" cy="178" r="9" fill="#16A34A"/>
+</svg>

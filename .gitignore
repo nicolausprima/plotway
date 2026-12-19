@@ -1,0 +1,17 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/
+_temp_logos/
+*.csv
+*.xlsx
+*.xls
+*.parquet
+*.plotway
+*.db
+*.duckdb
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db

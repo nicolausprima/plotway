@@ -1,0 +1,203 @@
+import { invoke } from "@tauri-apps/api/core";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import type {
+  AppInfo,
+  DatasetMeta,
+  IpcError,
+  JoinKind,
+  ProjectFile,
+  TablePage,
+  VizResult,
+  VizSpec,
+} from "./types";
+
+function isTauri(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+export function formatIpcError(err: unknown): { message: string; detail?: string } {
+  if (typeof err === "object" && err !== null && "message" in err) {
+    const e = err as IpcError;
+    return { message: String(e.message), detail: e.detail };
+  }
+  return { message: err instanceof Error ? err.message : String(err) };
+}
+
+export async function getAppInfo(): Promise<AppInfo> {
+  if (!isTauri()) {
+    return {
+      name: "Plotway",
+      version: "0.1.0",
+      polars_version: "0.46",
+      os: "browser-preview",
+      supported_formats: ["csv", "json", "ndjson", "xlsx"],
+    };
+  }
+  return invoke<AppInfo>("get_app_info");
+}
+
+export async function pickDataFile(): Promise<string | null> {
+  if (!isTauri()) return null;
+  const selected = await open({
+    multiple: false,
+    filters: [
+      {
+        name: "Data Files",
+        extensions: ["csv", "tsv", "json", "ndjson", "jsonl", "xlsx", "xls"],
+      },
+    ],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickProjectOpenFile(): Promise<string | null> {
+  if (!isTauri()) return null;
+  const selected = await open({
+    multiple: false,
+    filters: [{ name: "Plotway Project", extensions: ["plotway", "tabrust", "json"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickProjectSaveFile(defaultName = "workspace.plotway"): Promise<string | null> {
+  if (!isTauri()) return null;
+  const selected = await save({
+    defaultPath: defaultName,
+    filters: [{ name: "Plotway Project", extensions: ["plotway"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function loadDataset(path: string, format?: string): Promise<DatasetMeta> {
+  return invoke<DatasetMeta>("load_dataset", { path, format });
+}
+
+export async function listDatasets(): Promise<DatasetMeta[]> {
+  if (!isTauri()) return [];
+  return invoke<DatasetMeta[]>("list_datasets");
+}
+
+export async function removeDataset(datasetId: string): Promise<boolean> {
+  return invoke<boolean>("remove_dataset", { datasetId });
+}
+
+export async function previewDataset(
+  datasetId: string,
+  offset = 0,
+  limit = 100
+): Promise<TablePage> {
+  return invoke<TablePage>("preview_dataset", { datasetId, offset, limit });
+}
+
+export async function cacheDatasetParquet(datasetId: string): Promise<DatasetMeta> {
+  return invoke<DatasetMeta>("cache_dataset_parquet", { datasetId });
+}
+
+export async function executeViz(requestId: string, spec: VizSpec): Promise<VizResult> {
+  return invoke<VizResult>("execute_viz", { requestId, spec });
+}
+
+export async function queryTablePage(
+  requestId: string,
+  spec: VizSpec,
+  offset: number,
+  limit: number
+): Promise<TablePage> {
+  return invoke<TablePage>("query_table_page", { requestId, spec, offset, limit });
+}
+
+export async function getFieldValues(
+  datasetId: string,
+  field: string,
+  search?: string,
+  limit = 200
+): Promise<string[]> {
+  return invoke<string[]>("get_field_values", { datasetId, field, search, limit });
+}
+
+export async function cancelQuery(requestId: string): Promise<boolean> {
+  return invoke<boolean>("cancel_query", { requestId });
+}
+
+export async function saveProject(path: string, project: ProjectFile): Promise<void> {
+  return invoke<void>("save_project", { path, project });
+}
+
+export async function loadProject(path: string): Promise<ProjectFile> {
+  return invoke<ProjectFile>("load_project", { path });
+}
+
+export async function pickExportFile(
+  defaultName: string,
+  extension: "csv" | "parquet" | "png" | "svg"
+): Promise<string | null> {
+  if (!isTauri()) return null;
+  const selected = await save({
+    defaultPath: defaultName,
+    filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function exportData(
+  path: string,
+  format: "csv" | "parquet",
+  spec: VizSpec
+): Promise<void> {
+  return invoke<void>("export_data", { path, format, spec });
+}
+
+export async function saveTextFile(path: string, content: string): Promise<void> {
+  return invoke<void>("save_text_file", { path, content });
+}
+
+export async function saveBinaryBase64(path: string, dataUrl: string): Promise<void> {
+  return invoke<void>("save_binary_base64", { path, dataUrl });
+}
+
+export async function validateCalcField(
+  datasetId: string,
+  name: string,
+  expression: string
+): Promise<void> {
+  return invoke<void>("validate_calc_field", { datasetId, name, expression });
+}
+
+export async function createJoinDataset(
+  leftId: string,
+  rightId: string,
+  leftKey: string,
+  rightKey: string,
+  kind: JoinKind,
+  name: string
+): Promise<DatasetMeta> {
+  return invoke<DatasetMeta>("create_join_dataset", {
+    leftId,
+    rightId,
+    leftKey,
+    rightKey,
+    kind,
+    name,
+  });
+}
+
+export async function getEnabledDbDrivers(): Promise<string[]> {
+  if (!isTauri()) return [];
+  return invoke<string[]>("get_enabled_db_drivers");
+}
+
+export async function testDbConnection(
+  driver: string,
+  connection: string,
+  sql: string
+): Promise<string> {
+  return invoke<string>("test_db_connection", { driver, connection, sql });
+}
+
+export async function loadDbQuery(
+  driver: string,
+  connection: string,
+  sql: string
+): Promise<DatasetMeta> {
+  return invoke<DatasetMeta>("load_db_query", { driver, connection, sql });
+}

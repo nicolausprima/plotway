@@ -1,0 +1,28 @@
+[package]
+name = "tabrust-connectors"
+version.workspace = true
+edition.workspace = true
+
+[features]
+default = ["excel"]
+excel = ["dep:calamine"]
+sqlite = ["dep:rusqlite"]
+duckdb = []
+postgres = []
+mysql = []
+
+[dependencies]
+tabrust-core = { path = "../tabrust-core" }
+polars = { version = "0.46", default-features = false, features = [
+    "lazy",
+    "csv",
+    "json",
+    "parquet",
+    "dtype-date",
+    "dtype-datetime",
+    "temporal",
+    "strings",
+] }
+calamine = { version = "0.28", optional = true }
+rusqlite = { version = "0.32", features = ["bundled"], optional = true }
+uuid = { version = "1", features = ["v4"] }
