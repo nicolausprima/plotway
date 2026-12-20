@@ -10,6 +10,7 @@
     listDatasets,
     loadDataset,
     loadProject,
+    openExternalUrl,
     pickDataFile,
     pickExportFile,
     pickProjectOpenFile,
@@ -949,7 +950,15 @@
     <div class="toolbar-group">
       {#if updateInfo}
         <div class="update-pill" title="New Plotway release available on GitHub">
-          <a href={updateInfo.url} target="_blank" rel="noopener noreferrer">
+          <a
+            href={updateInfo.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onclick={(e) => {
+              e.preventDefault();
+              if (updateInfo) openExternalUrl(updateInfo.url).catch(() => {});
+            }}
+          >
             Update v{updateInfo.version}
           </a>
           <button

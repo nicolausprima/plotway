@@ -5,7 +5,7 @@ pub mod project;
 pub mod query;
 
 use serde::Serialize;
-use tabrust_core::IpcError;
+use tabrust_core::{CoreError, IpcError};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct AppInfo {
@@ -27,5 +27,28 @@ pub fn get_app_info() -> Result<AppInfo, IpcError> {
             .iter()
             .map(|s| (*s).to_string())
             .collect(),
+    })
+}
+
+#[tauri::command]
+pub fn open_external_url(url: String) -> Result<(), IpcError> {
+    if !url.starts_with("https://github.com/nicolausprima/plotway/") {
+        return Err(IpcError::from(CoreError::validation(
+            "Only official Plotway GitHub URLs can be opened.",
+        )));
+    }
+
+    #[cfg(target_os = "windows")]
+    let status = std::process::Command::new("explorer").arg(&url).spawn();
+    #[cfg(target_os = "macos")]
+    let status = std::process::Command::new("open").arg(&url).spawn();
+    #[cfg(target_os = "linux")]
+    let status = std::process::Command::new("xdg-open").arg(&url).spawn();
+
+    status.map(|_| ()).map_err(|e| {
+        IpcError::from(CoreError::io(
+            "Failed to open external browser.",
+            Some(e.to_string()),
+        ))
     })
 }

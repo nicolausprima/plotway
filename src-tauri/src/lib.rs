@@ -10,6 +10,7 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_app_info,
+            commands::open_external_url,
             commands::data::load_dataset,
             commands::data::list_datasets,
             commands::data::remove_dataset,
