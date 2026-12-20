@@ -214,3 +214,11 @@ export async function loadDbQuery(
 ): Promise<DatasetMeta> {
   return invoke<DatasetMeta>("load_db_query", { driver, connection, sql });
 }
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!isTauri()) {
+    window.open(url, "_blank", "noopener,noreferrer");
+    return;
+  }
+  return invoke<void>("open_external_url", { url });
+}
