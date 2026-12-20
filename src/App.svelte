@@ -109,6 +109,9 @@
   let showJoinModal = $state(false);
   let showDbModal = $state(false);
   let showLegendModal = $state(false);
+  let renameTargetId = $state<string | null>(null);
+  let renameDraft = $state("");
+  let renameInputEl = $state<HTMLInputElement | null>(null);
   let toast = $state<string | null>(null);
   let updateInfo = $state<UpdateInfo | null>(null);
   let dragSnap = $state<PointerDragSnapshot>({
@@ -312,12 +315,26 @@
     tabMenu = null;
     const target = sheets.find((s) => s.id === id);
     if (!target) return;
-    const nextName = window.prompt("New sheet name:", target.name);
-    if (nextName && nextName.trim()) {
-      sheets = sheets.map((s) =>
-        s.id === id ? { ...s, name: nextName.trim() } : s
-      );
-    }
+    renameTargetId = id;
+    renameDraft = target.name;
+    queueMicrotask(() => {
+      renameInputEl?.focus();
+      renameInputEl?.select();
+    });
+  }
+
+  function submitRenameSheet() {
+    if (!renameTargetId) return;
+    const trimmed = renameDraft.trim();
+    if (!trimmed) return;
+    sheets = sheets.map((s) =>
+      s.id === renameTargetId ? { ...s, name: trimmed } : s
+    );
+    renameTargetId = null;
+  }
+
+  function cancelRenameSheet() {
+    renameTargetId = null;
   }
 
   function openTabMenu(e: MouseEvent, sheetId: string) {
@@ -830,6 +847,10 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape" && renameTargetId) {
+      cancelRenameSheet();
+      return;
+    }
     if (e.key === "Escape" && crossFilter) {
       crossFilter = null;
       return;
@@ -1546,6 +1567,53 @@
     onLoaded={handleJoined}
     onClose={() => (showDbModal = false)}
   />
+{/if}
+
+{#if renameTargetId}
+  <div
+    class="modal-backdrop"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) cancelRenameSheet();
+    }}
+  >
+    <div class="legend-modal" role="dialog" aria-label="Rename Sheet">
+      <form
+        onsubmit={(e) => {
+          e.preventDefault();
+          submitRenameSheet();
+        }}
+      >
+        <div class="legend-modal-hdr">
+          <h3>Rename Sheet</h3>
+          <button class="act-close" type="button" aria-label="Close" onclick={cancelRenameSheet}>×</button>
+        </div>
+        <div class="legend-modal-body">
+          <label class="legend-field">
+            <span class="legend-col-name">Sheet name</span>
+            <input
+              bind:this={renameInputEl}
+              class="input"
+              type="text"
+              maxlength="80"
+              placeholder="Enter sheet name"
+              bind:value={renameDraft}
+            />
+          </label>
+        </div>
+        <div class="legend-modal-ftr" style="gap: 8px;">
+          <button class="btn btn-sm" type="button" onclick={cancelRenameSheet}>Cancel</button>
+          <button
+            class="btn btn-sm btn-primary"
+            type="submit"
+            disabled={!renameDraft.trim()}
+          >
+            Save
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 {/if}
 
 {#if showLegendModal && vizResult}
