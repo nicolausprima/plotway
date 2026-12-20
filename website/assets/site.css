@@ -540,6 +540,8 @@ html {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
   box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03);
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
               border-color 240ms ease,
@@ -553,8 +555,9 @@ html {
 }
 
 .card-lg {
-  padding: clamp(28px, 4vw, 44px);
+  padding: clamp(20px, 4vw, 44px);
   border-radius: var(--radius-lg);
+  overflow: hidden;
 }
 
 .card-grid-2 {
@@ -595,6 +598,9 @@ html {
 /* Code Block + Copy Button */
 .code-box {
   position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 16px 76px 16px 18px;
   border-radius: var(--radius-sm);
   background: var(--color-surface);
@@ -604,6 +610,14 @@ html {
   line-height: 1.7;
   color: var(--color-ink);
   overflow-x: auto;
+}
+
+.code-box code {
+  display: block;
+  white-space: pre;
+  overflow-x: auto;
+  max-width: 100%;
+  font-size: 12.5px;
 }
 
 .copy-btn {
@@ -857,6 +871,26 @@ html {
 
   .footer-links {
     margin-left: 0;
+  }
+
+  .container {
+    padding-inline: 16px;
+  }
+
+  .code-box {
+    padding: 46px 14px 14px;
+  }
+
+  .split-left,
+  .split-right {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .split-card-row > div {
+    min-width: 0 !important;
+    max-width: 100% !important;
   }
 }
 
