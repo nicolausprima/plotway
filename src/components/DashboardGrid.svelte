@@ -565,12 +565,6 @@
           {:else}
             <span></span>
           {/if}
-          {#if crossFilter}
-            <div class="cf-pill">
-              <span>Cross-filter: {crossFilter.field} = {crossFilter.value}</span>
-              <button type="button" onclick={() => onCrossFilter(null)}>Clear</button>
-            </div>
-          {/if}
         </div>
       {/if}
 
@@ -578,6 +572,12 @@
         class="dash-canvas"
         class:floating={layoutMode === "floating"}
         class:tiled={layoutMode === "tiled"}
+        role="presentation"
+        onclick={(e) => {
+          if (e.target === e.currentTarget && crossFilter) {
+            onCrossFilter(null);
+          }
+        }}
       >
         {#each widgets as w (w.id)}
           {@const sh = w.kind === "sheet" ? getSheet(w.sheetId) : null}
@@ -642,7 +642,15 @@
                   error={null}
                   onCancelQuery={() => {}}
                   onTablePageChange={() => {}}
-                  onPointClick={(field, value) => onCrossFilter({ field, value })}
+                  {crossFilter}
+                  onClearCrossFilter={() => onCrossFilter(null)}
+                  onPointClick={(field, value) => {
+                    if (crossFilter && crossFilter.field === field && crossFilter.value === value) {
+                      onCrossFilter(null);
+                    } else {
+                      onCrossFilter({ field, value });
+                    }
+                  }}
                 />
               {:else if w.kind === "text"}
                 <textarea
@@ -959,30 +967,6 @@
 
   .dash-title-input:focus {
     outline: none;
-  }
-
-  .cf-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 3px 10px;
-    border-radius: var(--radius-pill);
-    background: var(--pill-dim-bg);
-    border: 1px solid var(--pill-dim-border);
-    color: var(--pill-dim-text);
-    font-size: 11.5px;
-    font-weight: 500;
-    white-space: nowrap;
-  }
-
-  .cf-pill button {
-    padding: 0;
-    border: none;
-    background: transparent;
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--pill-dim-text);
-    cursor: pointer;
   }
 
   .dash-canvas.tiled {
