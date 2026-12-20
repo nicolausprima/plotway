@@ -6,6 +6,7 @@
     executeViz,
     exportData,
     formatIpcError,
+    getAppInfo,
     listDatasets,
     loadDataset,
     loadProject,
@@ -47,6 +48,7 @@
     type DropZoneId,
     type PointerDragSnapshot,
   } from "./lib/utils/dnd";
+  import { checkForUpdate, type UpdateInfo } from "./lib/utils/updater";
   import ChartCanvas from "./components/ChartCanvas.svelte";
   import DashboardGrid from "./components/DashboardGrid.svelte";
   import DataPane from "./components/DataPane.svelte";
@@ -105,6 +107,7 @@
   let showJoinModal = $state(false);
   let showDbModal = $state(false);
   let toast = $state<string | null>(null);
+  let updateInfo = $state<UpdateInfo | null>(null);
   let dragSnap = $state<PointerDragSnapshot>({
     active: false,
     payload: null,
@@ -805,6 +808,8 @@
           spec = createEmptySpec(activeDatasetId);
           syncActiveSheet(spec);
         }
+        const info = await getAppInfo();
+        updateInfo = await checkForUpdate(info.version);
       } catch (err) {
         queryError = formatIpcError(err);
       }
@@ -926,6 +931,21 @@
     </div>
 
     <div class="toolbar-group">
+      {#if updateInfo}
+        <div class="update-pill" title="New Plotway release available on GitHub">
+          <a href={updateInfo.url} target="_blank" rel="noopener noreferrer">
+            Update v{updateInfo.version}
+          </a>
+          <button
+            class="update-x"
+            type="button"
+            aria-label="Dismiss update notification"
+            onclick={() => (updateInfo = null)}
+          >
+            ×
+          </button>
+        </div>
+      {/if}
       {#if toast}
         <span class="toast">{toast}</span>
       {/if}
@@ -1577,6 +1597,46 @@
     background: var(--accent-soft);
     color: var(--text-primary);
     font-size: 11px;
+  }
+
+  .update-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 7px 0 9px;
+    margin-right: 4px;
+    border-radius: var(--radius-pill);
+    border: 1px solid #86efac;
+    background: #dcfce7;
+    color: #14532d;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .update-pill a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .update-pill a:hover {
+    text-decoration: underline;
+  }
+
+  .update-x {
+    padding: 0 1px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.75;
+  }
+
+  .update-x:hover {
+    opacity: 1;
   }
 
   .export-wrap {
