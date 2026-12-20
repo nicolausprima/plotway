@@ -107,6 +107,7 @@ fn end_to_end_and_1m_csv_benchmark() {
             role: FieldRole::Dimension,
             agg: None,
             date_part: Some(DateGranularity::Month),
+            table_calc: None,
             alias: None,
         }],
         rows: vec![ShelfItem {
@@ -159,6 +160,7 @@ fn end_to_end_and_1m_csv_benchmark() {
                 role: FieldRole::Dimension,
                 agg: None,
                 date_part: None,
+                table_calc: None,
                 alias: None,
             }),
             ..Default::default()
