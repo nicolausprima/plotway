@@ -47,6 +47,8 @@ export function buildEChartsOption(result: VizResult, spec: VizSpec): EChartsOpt
   const numDecimals = spec.options?.decimals;
   const fmtAxis = (v: number) =>
     formatValueWithOptions(v, numFmtKind === "default" ? "compact" : numFmtKind, numDecimals);
+  const labelFor = (colName: string) =>
+    spec.options?.metric_labels?.[colName]?.trim() || colName;
   const dimCols = result.columns
     .map((c, i) => ({ c, i }))
     .filter((x) => x.c.role === "dimension");
@@ -55,6 +57,7 @@ export function buildEChartsOption(result: VizResult, spec: VizSpec): EChartsOpt
     .filter((x) => x.c.role === "measure");
 
   const base: EChartsOption = {
+    backgroundColor: "transparent",
     color: CHART_PALETTE,
     animationDuration: 220,
     textStyle: {
@@ -333,7 +336,7 @@ export function buildEChartsOption(result: VizResult, spec: VizSpec): EChartsOpt
   } else {
     for (const mCol of measCols) {
       series.push({
-        name: mCol.c.name,
+        name: labelFor(mCol.c.name),
         type: seriesType,
         stack: shouldStack ? "total" : undefined,
         smooth: seriesType === "line" ? 0.2 : undefined,

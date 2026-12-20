@@ -23,6 +23,7 @@ pub fn run() {
             commands::project::load_project,
             commands::export::export_data,
             commands::export::save_text_file,
+            commands::export::read_text_file,
             commands::export::save_binary_base64,
             commands::analytics::validate_calc_field,
             commands::analytics::create_join_dataset,

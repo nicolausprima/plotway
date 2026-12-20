@@ -80,6 +80,12 @@
     <path d="M9.5 2.5v11" />
   {:else if name === "fullscreen"}
     <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" stroke={cInk} />
+  {:else if name === "align_left"}
+    <path d="M2.5 4h11M2.5 8h7M2.5 12h9" />
+  {:else if name === "align_center"}
+    <path d="M2.5 4h11M4.5 8h7M3.5 12h9" />
+  {:else if name === "align_right"}
+    <path d="M2.5 4h11M6.5 8h7M4.5 12h9" />
   {:else if name === "auto"}
     <path d="M8 2l1.2 3.2L12.5 6.5 9.2 7.8 8 11 6.8 7.8 3.5 6.5l3.3-1.3L8 2Z" stroke={c1} fill={colored ? "#DBEAFE" : "none"} />
     <path d="M12.5 11.5l.6 1.5 1.4.5-1.4.6-.6 1.4-.5-1.4-1.5-.6 1.5-.5.5-1.5Z" stroke-width="1.2" stroke={c2} />
