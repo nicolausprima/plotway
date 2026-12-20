@@ -120,7 +120,7 @@
   });
   let sortField = $state("");
   let sortDir = $state<"asc" | "desc">("desc");
-  let topN = $state("");
+  let topN = $state<string | number>("");
 
   const activeDataset = $derived(
     datasets.find((d) => d.id === activeDatasetId) ?? null
@@ -198,6 +198,34 @@
     spec = next;
     syncActiveSheet(next);
     scheduleQuery();
+  }
+
+  function commitStyleSpec(next: VizSpec, recordHistory = true) {
+    if (recordHistory) {
+      undoStack = [...undoStack.slice(-39), cloneSpec(spec)];
+      redoStack = [];
+    }
+    spec = next;
+    syncActiveSheet(next);
+  }
+
+  function switchChartType(chartType: ChartType) {
+    const next = { ...cloneSpec(spec), chart_type: chartType };
+    const backendCharts = new Set<ChartType>(["table", "pivot", "heatmap"]);
+    const needsRequery =
+      !vizResult ||
+      backendCharts.has(spec.chart_type) ||
+      backendCharts.has(chartType) ||
+      (vizResult.effective_chart === "table" && chartType !== "table");
+
+    const current = vizResult;
+    if (needsRequery || chartType === "auto" || !current) {
+      commitSpec(next);
+      return;
+    }
+
+    commitStyleSpec(next);
+    vizResult = { ...current, effective_chart: chartType };
   }
 
   function switchToSheet(id: string) {
@@ -295,7 +323,7 @@
   function updateVizOption(patch: Partial<NonNullable<VizSpec["options"]>>) {
     const next = cloneSpec(spec);
     next.options = { ...(next.options ?? {}), ...patch };
-    commitSpec(next);
+    commitStyleSpec(next);
   }
 
   function undo() {
@@ -367,14 +395,19 @@
     loading = true;
     queryError = null;
 
-    const effectiveSpec: VizSpec = {
-      ...cloneSpec(spec),
-      dataset_id: activeDatasetId,
-      sort: sortField ? [{ field: sortField, direction: sortDir }] : [],
-      limit: topN.trim() !== "" && Number(topN) > 0 ? Math.floor(Number(topN)) : undefined,
-    };
-
     try {
+      const topNStr = String(topN ?? "").trim();
+      const topNNum = topNStr !== "" ? Number(topNStr) : NaN;
+      const limitVal =
+        Number.isFinite(topNNum) && topNNum > 0 ? Math.floor(topNNum) : undefined;
+
+      const effectiveSpec: VizSpec = {
+        ...cloneSpec(spec),
+        dataset_id: activeDatasetId,
+        sort: sortField ? [{ field: sortField, direction: sortDir }] : [],
+        limit: limitVal,
+      };
+
       if (effectiveSpec.chart_type === "table") {
         const page = await queryTablePage(reqId, effectiveSpec, tableOffset, 100);
         if (activeRequestId !== reqId) return;
@@ -1144,7 +1177,7 @@
             onTitleStyleChange={(nextStyle) => {
               const next = cloneSpec(spec);
               next.options = { ...(next.options ?? {}), title_style: nextStyle };
-              commitSpec(next);
+              commitStyleSpec(next);
             }}
             onMetricLabelChange={(colName, label) => {
               const next = cloneSpec(spec);
@@ -1152,7 +1185,7 @@
               if (label.trim()) labels[colName] = label;
               else delete labels[colName];
               next.options = { ...(next.options ?? {}), metric_labels: labels };
-              commitSpec(next, false);
+              commitStyleSpec(next, false);
             }}
             {spec}
             result={vizResult}
@@ -1188,7 +1221,7 @@
                 class="chart-btn"
                 class:active={spec.chart_type === opt.id}
                 type="button"
-                onclick={() => commitSpec({ ...cloneSpec(spec), chart_type: opt.id })}
+                onclick={() => switchChartType(opt.id)}
                 title={opt.label}
               >
                 <Icon name={opt.id} size={15} colored={spec.chart_type !== opt.id} />
@@ -1245,7 +1278,7 @@
                   const val = (e.currentTarget as HTMLSelectElement).value as NumberFormatKind;
                   const next = cloneSpec(spec);
                   next.options = { ...(next.options ?? {}), number_format: val };
-                  commitSpec(next);
+                  commitStyleSpec(next);
                 }}
               >
                 <option value="default">Automatic</option>
@@ -1268,7 +1301,7 @@
                     ...(next.options ?? {}),
                     decimals: raw === "" ? undefined : Math.max(0, Math.min(4, Number(raw))),
                   };
-                  commitSpec(next);
+                  commitStyleSpec(next);
                 }}
               />
             </div>
@@ -1359,7 +1392,7 @@
                   onclick={() => {
                     const next = cloneSpec(spec);
                     next.options = { ...(next.options ?? {}), background_color: hex };
-                    commitSpec(next);
+                    commitStyleSpec(next);
                   }}
                 ></button>
               {/each}
@@ -1374,7 +1407,7 @@
                     ...(next.options ?? {}),
                     background_color: (e.currentTarget as HTMLInputElement).value,
                   };
-                  commitSpec(next, false);
+                  commitStyleSpec(next, false);
                 }}
               />
             </div>
@@ -1521,7 +1554,7 @@
                 if (val.trim()) labels[col.name] = val;
                 else delete labels[col.name];
                 next.options = { ...(next.options ?? {}), metric_labels: labels };
-                commitSpec(next, false);
+                commitStyleSpec(next, false);
               }}
             />
           </label>
@@ -1884,6 +1917,7 @@
     height: 32px;
     padding: 0 12px;
     border-bottom: 1px solid var(--border-subtle);
+    flex-shrink: 0;
   }
 
   .center {
@@ -2039,6 +2073,10 @@
     display: flex;
     flex-direction: column;
     width: var(--inspector-w);
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
     background: var(--bg-surface);
     border-left: 1px solid var(--border-subtle);
     flex-shrink: 0;
