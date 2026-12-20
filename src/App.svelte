@@ -228,6 +228,27 @@
     vizResult = { ...current, effective_chart: chartType };
   }
 
+  function currentSortLimit() {
+    const topNStr = String(topN ?? "").trim();
+    const topNNum = topNStr !== "" ? Number(topNStr) : NaN;
+    const limitVal =
+      Number.isFinite(topNNum) && topNNum > 0 ? Math.floor(topNNum) : undefined;
+    return {
+      sort: sortField ? [{ field: sortField, direction: sortDir }] : [],
+      limit: limitVal,
+    };
+  }
+
+  function applySortLimit(delay = 0) {
+    const next = cloneSpec(spec);
+    const { sort, limit } = currentSortLimit();
+    next.sort = sort;
+    next.limit = limit;
+    spec = next;
+    syncActiveSheet(next);
+    scheduleQuery(delay);
+  }
+
   function switchToSheet(id: string) {
     if (id === "__dashboard__") {
       activeTab = "__dashboard__";
@@ -237,6 +258,9 @@
     if (!target) return;
     activeTab = target.id;
     spec = cloneSpec(target.spec);
+    sortField = target.spec.sort?.[0]?.field ?? "";
+    sortDir = target.spec.sort?.[0]?.direction ?? "desc";
+    topN = target.spec.limit !== undefined ? String(target.spec.limit) : "";
     if (target.spec.dataset_id) {
       activeDatasetId = target.spec.dataset_id;
     }
@@ -396,17 +420,16 @@
     queryError = null;
 
     try {
-      const topNStr = String(topN ?? "").trim();
-      const topNNum = topNStr !== "" ? Number(topNStr) : NaN;
-      const limitVal =
-        Number.isFinite(topNNum) && topNNum > 0 ? Math.floor(topNNum) : undefined;
+      const { sort, limit: limitVal } = currentSortLimit();
 
       const effectiveSpec: VizSpec = {
         ...cloneSpec(spec),
         dataset_id: activeDatasetId,
-        sort: sortField ? [{ field: sortField, direction: sortDir }] : [],
+        sort,
         limit: limitVal,
       };
+      spec = { ...spec, sort, limit: limitVal };
+      syncActiveSheet(spec);
 
       if (effectiveSpec.chart_type === "table") {
         const page = await queryTablePage(reqId, effectiveSpec, tableOffset, 100);
@@ -766,7 +789,7 @@
       availableSortFields.find((f) => f.includes("(")) ?? availableSortFields[0];
     sortField = preferred;
     sortDir = dir;
-    scheduleQuery(0);
+    applySortLimit(0);
     showToast(`Sort ${dir.toUpperCase()}: ${preferred}`);
   }
 
@@ -1237,7 +1260,7 @@
                 class="input"
                 bind:value={sortField}
                 disabled={availableSortFields.length === 0}
-                onchange={() => scheduleQuery(0)}
+                onchange={() => applySortLimit(0)}
               >
                 <option value="">Default (unsorted)</option>
                 {#each availableSortFields as sf (sf)}
@@ -1245,7 +1268,7 @@
                 {/each}
               </select>
               {#if sortField}
-                <select class="input" bind:value={sortDir} onchange={() => scheduleQuery(0)}>
+                <select class="input" bind:value={sortDir} onchange={() => applySortLimit(0)}>
                   <option value="desc">Descending (high → low)</option>
                   <option value="asc">Ascending (low → high)</option>
                 </select>
@@ -1263,7 +1286,7 @@
                 max="10000"
                 placeholder="Default (10,000)"
                 bind:value={topN}
-                oninput={() => scheduleQuery(200)}
+                oninput={() => applySortLimit(200)}
               />
             </div>
           </div>
