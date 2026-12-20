@@ -3,15 +3,9 @@
   const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/latest`;
   const REPO_API = `https://api.github.com/repos/${REPO}`;
 
-  // Scroll progress bar & header elevation
-  const bar = document.querySelector(".scroll-progress");
+  // Sticky header elevation
   const header = document.querySelector(".site-header");
   const updateScroll = () => {
-    const doc = document.documentElement;
-    const max = doc.scrollHeight - doc.clientHeight;
-    if (bar && max > 0) {
-      bar.style.width = `${Math.min(100, (window.scrollY / max) * 100)}%`;
-    }
     if (header) {
       header.classList.toggle("scrolled", window.scrollY > 12);
     }
@@ -96,15 +90,15 @@
       const text = code.innerText.trim();
       try {
         await navigator.clipboard.writeText(text);
-        btn.textContent = "Tersalin";
+        btn.textContent = "Copied";
         btn.classList.add("copied");
         setTimeout(() => {
-          btn.textContent = "Salin";
+          btn.textContent = "Copy";
           btn.classList.remove("copied");
         }, 1600);
       } catch {
-        btn.textContent = "Gagal";
-        setTimeout(() => (btn.textContent = "Salin"), 1600);
+        btn.textContent = "Failed";
+        setTimeout(() => (btn.textContent = "Copy"), 1600);
       }
     });
   });
@@ -155,7 +149,7 @@
         });
         if (asset && typeof asset.download_count === "number") {
           document.querySelectorAll("[data-gh-downloads]").forEach((el) => {
-            el.textContent = `${asset.download_count.toLocaleString("id-ID")} unduhan`;
+            el.textContent = `${asset.download_count.toLocaleString("en-US")} downloads`;
           });
         }
         if (asset?.name) {
@@ -169,7 +163,7 @@
         const repo = await repoRes.json();
         if (typeof repo.stargazers_count === "number") {
           document.querySelectorAll("[data-gh-stars]").forEach((el) => {
-            el.textContent = `${repo.stargazers_count.toLocaleString("id-ID")} stars`;
+            el.textContent = `${repo.stargazers_count.toLocaleString("en-US")} stars`;
           });
         }
       }

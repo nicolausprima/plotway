@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mulai Cepat &amp; Unduh · Plotway</title>
-  <meta name="description" content="Panduan unduh installer Windows x64 Plotway, build dari source, alur kerja 4 langkah, dan konvensi teknis proyek." />
+  <title>Quick Start &amp; Download · Plotway</title>
+  <meta name="description" content="Download the Plotway Windows installer or build from source. Learn the 4-step workflow from local file to interactive dashboard." />
   <meta name="theme-color" content="#253a31" />
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
   <link rel="preload" href="/design-systems/tilework/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -13,22 +13,20 @@
   <link rel="stylesheet" href="/assets/site.css" />
 </head>
 <body>
-  <div class="scroll-progress" aria-hidden="true"></div>
-
-  <header class="site-header" aria-label="Navigasi utama">
+  <header class="site-header" aria-label="Main navigation">
     <div class="container nav-inner">
-      <a class="brand-link" href="/" aria-label="Plotway beranda">
-        <img src="/assets/logo.svg" width="28" height="28" alt="Logo Plotway" />
+      <a class="brand-link" href="/" aria-label="Plotway home">
+        <img src="/assets/logo.svg" width="28" height="28" alt="Plotway logo" />
         <span>Plotway</span>
       </a>
 
-      <nav class="nav-links" id="nav-menu" aria-label="Menu halaman">
-        <a href="/#performa">Performa</a>
-        <a href="/#manfaat">Manfaat</a>
-        <a href="/#fitur">Fitur</a>
+      <nav class="nav-links" id="nav-menu" aria-label="Page menu">
+        <a href="/#performance">Performance</a>
+        <a href="/#why">Why Plotway</a>
+        <a href="/#features">Features</a>
         <a href="/#faq">FAQ</a>
-        <a class="active" href="/alur-konversi">Mulai Cepat</a>
-        <a href="/pelengkap">Arsitektur</a>
+        <a class="active" href="/alur-konversi">Quick Start</a>
+        <a href="/pelengkap">Architecture</a>
       </nav>
 
       <a
@@ -36,10 +34,10 @@
         data-gh-download
         href="https://github.com/nicolausprima/plotway/releases/download/v0.1.3/Plotway_0.1.3_x64-setup.exe"
       >
-        Unduh <span class="btn-meta" data-gh-version>v0.1.3</span>
+        Download <span class="btn-meta" data-gh-version>v0.1.3</span>
       </a>
 
-      <button class="nav-toggle" type="button" aria-label="Buka menu" aria-controls="nav-menu" aria-expanded="false">
+      <button class="nav-toggle" type="button" aria-label="Open menu" aria-controls="nav-menu" aria-expanded="false">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <path d="M4 7h16M4 12h16M4 17h16" />
         </svg>
@@ -48,61 +46,61 @@
   </header>
 
   <main>
-    <section class="section section-tight" aria-label="Pengantar alur konversi">
+    <section class="section section-tight" aria-label="Quick start intro">
       <div class="container reveal" style="max-width: 780px; margin-inline: auto; margin-left: max(0px, calc((100% - var(--page-max-width)) / 2)); display: flex; flex-direction: column; gap: 16px;">
         <p class="eyebrow">
           <span class="eyebrow-dot" aria-hidden="true"></span>
-          <span>Alur Kerja &amp; Instalasi · Rilis terbaru <span data-gh-version>v0.1.3</span></span>
+          <span>Getting Started · Latest release <span data-gh-version>v0.1.3</span></span>
         </p>
-        <h1 class="hero-title" style="font-size: clamp(36px, 5vw, 62px);">Empat langkah dari file ke grafik siap pakai.</h1>
-        <p class="hero-sub">Pasang installer Windows x64 resmi atau jalankan langsung dari source code, lengkap dengan status runtime dan pipeline internal Plotway.</p>
+        <h1 class="hero-title" style="font-size: clamp(36px, 5vw, 62px);">Four steps from raw file to finished chart.</h1>
+        <p class="hero-sub">Install the Windows x64 package or run from source, then drag your first dataset onto the canvas.</p>
       </div>
     </section>
 
-    <section class="section section-tight" style="padding-top: 0;" aria-label="Langkah alur konversi">
+    <section class="section section-tight" style="padding-top: 0;" aria-label="Workflow steps">
       <div class="container">
         <ol class="card-grid-4" style="list-style: none; margin: 0; padding: 0;">
           <li class="card reveal">
             <span class="row-num">01</span>
-            <h2 class="h3">Unduh atau build.</h2>
-            <p class="muted">Pasang <code data-gh-asset-name>Plotway_0.1.3_x64-setup.exe</code> (<span data-gh-size>10.16 MiB</span>) atau build sendiri lewat <code>npm run tauri build</code>.</p>
-            <span class="caption">Windows 10/11 x64 + WebView2</span>
+            <h2 class="h3">Install or build.</h2>
+            <p class="muted">Run <code data-gh-asset-name>Plotway_0.1.3_x64-setup.exe</code> (<span data-gh-size>10.16 MiB</span>) or build locally with <code>npm run tauri build</code>.</p>
+            <span class="caption">Windows 10/11 x64</span>
           </li>
           <li class="card reveal reveal-delay-1">
             <span class="row-num">02</span>
-            <h2 class="h3">Muat dataset lokal.</h2>
-            <p class="muted">Pilih CSV, TSV, JSON, NDJSON, Excel (.xlsx/.xls), Parquet, atau SQLite read-only. Skema Dimension &amp; Measure terdeteksi otomatis.</p>
-            <span class="caption">Preview cepat: 100 baris pertama</span>
+            <h2 class="h3">Open local data.</h2>
+            <p class="muted">Load CSV, TSV, JSON, NDJSON, Excel (.xlsx/.xls), Parquet, or read-only SQLite. Dimensions and measures are detected automatically.</p>
+            <span class="caption">Instant 100-row preview</span>
           </li>
           <li class="card reveal reveal-delay-2">
             <span class="row-num">03</span>
-            <h2 class="h3">Tarik ke shelf.</h2>
-            <p class="muted">Letakkan field ke Columns, Rows, Filters, dan Marks. Atur agregasi, tema warna, legenda, gridlines, atau rumus <code>fx</code>.</p>
-            <span class="caption">Debounce query IPC: ~120 ms</span>
+            <h2 class="h3">Build your view.</h2>
+            <p class="muted">Drag fields to Columns, Rows, Filters, and Marks. Adjust aggregations, color themes, legends, gridlines, or <code>fx</code> formulas.</p>
+            <span class="caption">~120 ms query debounce</span>
           </li>
           <li class="card reveal reveal-delay-3">
             <span class="row-num">04</span>
-            <h2 class="h3">Simpan &amp; bagikan.</h2>
-            <p class="muted">Simpan workspace sebagai <code>.plotway</code>, template chart sebagai <code>.pwviz</code>, atau export CSV, Parquet, PNG, SVG, dan PDF.</p>
-            <span class="caption">Format workspace: JSON lokal</span>
+            <h2 class="h3">Save &amp; export.</h2>
+            <p class="muted">Save your workspace as <code>.plotway</code>, share chart templates as <code>.pwviz</code>, or export CSV, Parquet, PNG, SVG, and PDF.</p>
+            <span class="caption">Portable JSON format</span>
           </li>
         </ol>
       </div>
     </section>
 
-    <!-- Interactive Download vs Build Tabs -->
-    <section id="panduan-build" class="section section-raised" aria-label="Pilih cara instalasi">
+    <!-- Download vs Build Tabs -->
+    <section id="install" class="section section-raised" aria-label="Installation options">
       <div class="container split-grid">
         <div class="split-left reveal" style="max-width: 560px; flex: 1 1 440px;" data-tabs>
-          <h2 class="h2" style="font-size: clamp(28px, 3.8vw, 44px);">Pilih cara menjalankan Plotway.</h2>
-          <div class="tab-bar" role="tablist" aria-label="Metode instalasi">
-            <button class="tab-btn" role="tab" id="tab-dl" aria-selected="true" aria-controls="panel-dl" type="button">Unduh Installer</button>
-            <button class="tab-btn" role="tab" id="tab-src" aria-selected="false" aria-controls="panel-src" type="button">Build dari Source</button>
+          <h2 class="h2" style="font-size: clamp(28px, 3.8vw, 44px);">Choose how to run Plotway.</h2>
+          <div class="tab-bar" role="tablist" aria-label="Installation method">
+            <button class="tab-btn" role="tab" id="tab-dl" aria-selected="true" aria-controls="panel-dl" type="button">Download Installer</button>
+            <button class="tab-btn" role="tab" id="tab-src" aria-selected="false" aria-controls="panel-src" type="button">Build from Source</button>
           </div>
 
           <div class="tab-panel" id="panel-dl" role="tabpanel" aria-labelledby="tab-dl">
             <p class="muted" style="margin-bottom: 16px;">
-              Rilis terbaru <strong style="color: var(--color-ink);" data-gh-version>v0.1.3</strong> tersedia langsung di GitHub Releases (<span data-gh-size>10.16 MiB</span>, NSIS x64). Jika muncul Windows SmartScreen, klik <strong>More info</strong> lalu <strong>Run anyway</strong>.
+              Latest release <strong style="color: var(--color-ink);" data-gh-version>v0.1.3</strong> is available on GitHub Releases (<span data-gh-size>10.16 MiB</span>, Windows x64). If Windows SmartScreen appears, click <strong>More info</strong> then <strong>Run anyway</strong>.
             </p>
             <div class="cta-row">
               <a
@@ -110,76 +108,75 @@
                 data-gh-download
                 href="https://github.com/nicolausprima/plotway/releases/download/v0.1.3/Plotway_0.1.3_x64-setup.exe"
               >
-                Unduh Installer <span class="btn-meta" data-gh-version>v0.1.3</span>
+                Download Installer <span class="btn-meta" data-gh-version>v0.1.3</span>
               </a>
-              <a class="btn btn-outline" data-gh-release-url href="https://github.com/nicolausprima/plotway/releases/tag/v0.1.3" target="_blank" rel="noopener noreferrer">Lihat Release Notes</a>
+              <a class="btn btn-outline" data-gh-release-url href="https://github.com/nicolausprima/plotway/releases/tag/v0.1.3" target="_blank" rel="noopener noreferrer">Release Notes</a>
             </div>
             <p class="caption" style="margin-top: 12px;">
-              Notifikasi update otomatis akan mengecek GitHub Releases sekali saat aplikasi dibuka. <span data-gh-downloads></span>
+              Plotway checks GitHub Releases once on startup to notify you of updates. <span data-gh-downloads></span>
             </p>
           </div>
 
           <div class="tab-panel" id="panel-src" role="tabpanel" aria-labelledby="tab-src" hidden>
             <p class="muted" style="margin-bottom: 12px;">
-              Prasyarat: Node.js LTS, Rust stable (<code>x86_64-pc-windows-msvc</code>), dan Visual Studio Build Tools C++.
+              Requires Node.js LTS, Rust stable (<code>x86_64-pc-windows-msvc</code>), and Visual Studio C++ Build Tools.
             </p>
             <div class="code-box">
-              <button class="copy-btn" type="button">Salin</button>
+              <button class="copy-btn" type="button">Copy</button>
               <code>git clone https://github.com/nicolausprima/plotway.git
 cd plotway
 npm install
 npm run tauri dev
 npm run tauri build</code>
             </div>
-            <p class="caption" style="margin-top: 12px;">Verifikasi cepat: <code>npm run check &amp;&amp; cargo check --workspace --tests</code>.</p>
           </div>
         </div>
 
         <div class="split-right reveal reveal-delay-1" style="max-width: 520px; display: flex; flex-direction: column; gap: 12px;">
-          <h3 class="h3">Status antarmuka saat runtime.</h3>
+          <h3 class="h3">Helpful workspace states.</h3>
           <div class="card" style="background: var(--color-surface); padding: 18px 20px;">
-            <p style="margin: 0; font-size: var(--text-body-sm); color: var(--color-ink);">Empty state</p>
-            <p class="caption">Data Pane &amp; Shelf kosong menampilkan ajakan membuka file lokal (CSV, Excel, JSON, Parquet, SQLite).</p>
+            <p style="margin: 0; font-size: var(--text-body-sm); color: var(--color-ink);">Empty canvas</p>
+            <p class="caption">Clear prompts guide you to open a file or double-click any field to start charting right away.</p>
           </div>
           <div class="card" style="background: var(--color-surface); padding: 18px 20px;">
-            <p style="margin: 0; font-size: var(--text-body-sm); color: var(--color-ink);">Loading state</p>
-            <p class="caption">Kueri berat berjalan di <code>spawn_blocking</code> dengan indikator durasi (ms) dan tombol batalkan (<code>cancel_query</code>).</p>
+            <p style="margin: 0; font-size: var(--text-body-sm); color: var(--color-ink);">Active queries</p>
+            <p class="caption">Heavy operations show elapsed time and a cancel button so you stay in control.</p>
           </div>
           <div class="card" style="background: var(--color-surface); padding: 18px 20px;">
-            <p style="margin: 0; font-size: var(--text-body-sm); color: var(--color-danger);">Error state</p>
-            <p class="caption">Semua command mengembalikan <code>IpcError</code> terstruktur (FILE_NOT_FOUND, SCHEMA_ERROR, QUERY_ERROR, QUERY_CANCELLED, IO_ERROR).</p>
+            <p style="margin: 0; font-size: var(--text-body-sm); color: var(--color-danger);">Clear errors</p>
+            <p class="caption">Missing files, schema mismatches, or invalid expressions return readable messages with optional details.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="section" aria-label="Alur data end-to-end">
+    <section class="section" aria-label="Data pipeline">
       <div class="container">
         <div class="reveal" style="max-width: 720px; margin-bottom: var(--space-lg); display: flex; flex-direction: column; gap: 10px;">
-          <h2 class="h2">Alur data dari drag shelf ke grafik.</h2>
-          <p class="lead">Setiap interaksi diubah menjadi VizSpec ringkas, dikompilasi ke Polars LazyFrame di Rust, lalu dirender ke Canvas ECharts.</p>
+          <h2 class="h2">How every drag becomes a chart.</h2>
+          <p class="lead">Shelf actions compile into a Polars LazyFrame in Rust and return compact results to ECharts.</p>
         </div>
 
         <div class="card-grid-4">
           <article class="card reveal">
-            <span class="caption" style="color: var(--color-brand);">Tahap 1</span>
+            <span class="caption" style="color: var(--color-brand);">Step 1</span>
             <h3 class="h3" style="font-size: var(--text-body);">UI &amp; VizSpec</h3>
-            <p class="muted">Svelte 5 memperbarui state shelf &amp; Undo/Redo, lalu memanggil <code>execute_viz</code> dengan debounce ~120 ms.</p>
+            <p class="muted">Svelte 5 updates shelves and undo history, then sends a compact spec with a ~120 ms debounce.</p>
           </article>
           <article class="card reveal reveal-delay-1">
-            <span class="caption" style="color: var(--color-brand);">Tahap 2</span>
+            <span class="caption" style="color: var(--color-brand);">Step 2</span>
             <h3 class="h3" style="font-size: var(--text-body);">Tauri v2 IPC</h3>
-            <p class="muted">Command async menjalankan tugas di <code>spawn_blocking</code> dan mendukung <code>cancel_query</code> per <code>request_id</code>.</p>
+            <p class="muted">Async commands run on worker threads and support instant cancellation by request ID.</p>
           </article>
           <article class="card reveal reveal-delay-2">
-            <span class="caption" style="color: var(--color-brand);">Tahap 3</span>
-            <h3 class="h3" style="font-size: var(--text-body);">Polars LazyFrame</h3>
-            <p class="muted">Filter pushdown, calculated field, group_by, agregasi, sort, dan limit dieksekusi kolumnar di Rust.</p>
+            <span class="caption" style="color: var(--color-brand);">Step 3</span>
+            <h3 class="h3" style="font-size: var(--text-body);">Polars Engine</h3>
+            <p class="muted">Filter pushdown, calculated fields, grouping, sorting, and limits execute in columnar Rust.</p>
           </article>
           <article class="card reveal reveal-delay-3">
-            <span class="caption" style="color: var(--color-brand);">Tahap 4</span>
+            <span class="caption" style="color: var(--color-brand);">Step 4</span>
             <h3 class="h3" style="font-size: var(--text-body);">ECharts Canvas</h3>
-            <p class="muted">Hanya VizResult kompak (default maks 10.000 bucket) yang kembali ke <code>adapter.ts</code> untuk dirender.</p>
+            <p class="muted">Only aggregated results (up to 10,000 points by default) are rendered on the canvas.</p>
           </article>
         </div>
       </div>
@@ -189,15 +186,15 @@ npm run tauri build</code>
   <footer class="site-footer" aria-label="Footer">
     <div class="container footer-inner">
       <a class="brand-link" href="/">
-        <img src="/assets/logo.svg" width="22" height="22" alt="Logo Plotway" />
+        <img src="/assets/logo.svg" width="22" height="22" alt="Plotway logo" />
         <span>Plotway</span>
       </a>
       <p class="caption">Desktop visual analytics · Rust, Polars &amp; Tauri v2.</p>
       <div class="footer-links">
-        <a href="/">Beranda</a>
-        <a href="/pelengkap">Arsitektur</a>
+        <a href="/">Home</a>
+        <a href="/pelengkap">Architecture</a>
         <a href="https://github.com/nicolausprima/plotway" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <span class="caption" style="display: inline-flex; align-items: center; min-height: 44px;">Lisensi MIT · 100% Lokal</span>
+        <span class="caption" style="display: inline-flex; align-items: center; min-height: 44px;">MIT License</span>
       </div>
     </div>
   </footer>
