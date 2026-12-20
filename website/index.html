@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Plotway · Desktop Visual Analytics Cepat dengan Rust &amp; Polars</title>
-  <meta name="description" content="Plotway adalah aplikasi analitik visual desktop ringan untuk Windows x64. Ditenagai Rust, Polars LazyFrame, Tauri v2, Svelte 5, dan Apache ECharts. 100% pemrosesan data lokal." />
+  <title>Plotway · Fast Desktop Visual Analytics</title>
+  <meta name="description" content="Plotway is a lightweight desktop visual analytics app for Windows. Built with Rust, Polars, Tauri v2, Svelte 5, and Apache ECharts. Your data stays on your machine." />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Plotway · Desktop Visual Analytics Cepat" />
-  <meta property="og:description" content="Tarik kolom ke shelf, agregasi 1 juta baris CSV lokal dalam ratusan milidetik dengan Polars, tanpa upload cloud." />
+  <meta property="og:title" content="Plotway · Fast Desktop Visual Analytics" />
+  <meta property="og:description" content="Drag fields onto shelves, query million-row CSV files locally with Polars, and build interactive dashboards without cloud uploads." />
   <meta property="og:image" content="/assets/plotway-workspace.png" />
   <meta name="theme-color" content="#253a31" />
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
@@ -17,22 +17,20 @@
   <link rel="stylesheet" href="/assets/site.css" />
 </head>
 <body>
-  <div class="scroll-progress" aria-hidden="true"></div>
-
-  <header class="site-header" aria-label="Navigasi utama">
+  <header class="site-header" aria-label="Main navigation">
     <div class="container nav-inner">
-      <a class="brand-link" href="/" aria-label="Plotway beranda">
-        <img src="/assets/logo.svg" width="28" height="28" alt="Logo Plotway" />
+      <a class="brand-link" href="/" aria-label="Plotway home">
+        <img src="/assets/logo.svg" width="28" height="28" alt="Plotway logo" />
         <span>Plotway</span>
       </a>
 
-      <nav class="nav-links" id="nav-menu" aria-label="Menu halaman">
-        <a href="#performa">Performa</a>
-        <a href="#manfaat">Manfaat</a>
-        <a href="#fitur">Fitur</a>
+      <nav class="nav-links" id="nav-menu" aria-label="Page menu">
+        <a href="#performance">Performance</a>
+        <a href="#why">Why Plotway</a>
+        <a href="#features">Features</a>
         <a href="#faq">FAQ</a>
-        <a href="/alur-konversi">Mulai Cepat</a>
-        <a href="/pelengkap">Arsitektur</a>
+        <a href="/alur-konversi">Quick Start</a>
+        <a href="/pelengkap">Architecture</a>
       </nav>
 
       <a
@@ -40,10 +38,10 @@
         data-gh-download
         href="https://github.com/nicolausprima/plotway/releases/download/v0.1.3/Plotway_0.1.3_x64-setup.exe"
       >
-        Unduh <span class="btn-meta" data-gh-version>v0.1.3</span>
+        Download <span class="btn-meta" data-gh-version>v0.1.3</span>
       </a>
 
-      <button class="nav-toggle" type="button" aria-label="Buka menu" aria-controls="nav-menu" aria-expanded="false">
+      <button class="nav-toggle" type="button" aria-label="Open menu" aria-controls="nav-menu" aria-expanded="false">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <path d="M4 7h16M4 12h16M4 17h16" />
         </svg>
@@ -58,11 +56,11 @@
         <div class="hero-copy reveal">
           <p class="eyebrow">
             <span class="eyebrow-dot" aria-hidden="true"></span>
-            <span>Windows x64 · Open Source MIT · Rust + Polars + Tauri v2</span>
+            <span>Windows x64 · Open Source (MIT) · Local-first</span>
           </p>
-          <h1 class="hero-title">Analitik data cepat tanpa beban RAM.</h1>
+          <h1 class="hero-title">Fast visual analytics without the heavy footprint.</h1>
           <p class="hero-sub">
-            Tarik kolom ke shelf, agregasi file lokal besar lewat Polars LazyFrame, dan tampilkan grafik ECharts tanpa mengirim data ke cloud.
+            Drag fields onto shelves, analyze large local files with Polars, and build interactive dashboards right on your desktop.
           </p>
           <div class="cta-row">
             <a
@@ -70,15 +68,15 @@
               data-gh-download
               href="https://github.com/nicolausprima/plotway/releases/download/v0.1.3/Plotway_0.1.3_x64-setup.exe"
             >
-              <span>Unduh Installer</span>
+              <span>Download for Windows</span>
               <span class="btn-meta" data-gh-version>v0.1.3</span>
               <span class="btn-meta">·</span>
               <span class="btn-meta" data-gh-size>10.16 MiB</span>
             </a>
-            <a class="btn btn-outline" href="/alur-konversi">Panduan &amp; Build Lokal</a>
+            <a class="btn btn-outline" href="/alur-konversi">Quick Start Guide</a>
           </div>
           <p class="live-meta">
-            <span>Pemrosesan data 100% lokal</span>
+            <span>Free &amp; offline-ready</span>
             <span aria-hidden="true">·</span>
             <a data-gh-release-url href="https://github.com/nicolausprima/plotway/releases/tag/v0.1.3" target="_blank" rel="noopener noreferrer">Release Notes</a>
             <span aria-hidden="true">·</span>
@@ -98,59 +96,59 @@
             src="/assets/plotway-workspace.png"
             width="1366"
             height="768"
-            alt="Tampilan workspace Plotway dengan Data Pane, Columns/Rows shelf, dan grafik ECharts"
+            alt="Plotway desktop workspace showing the Data Pane, shelf builder, and interactive chart"
             fetchpriority="high"
           />
           <figcaption class="preview-note">
-            <span>Screenshot asli aplikasi desktop Plotway</span>
-            <span style="font-family: var(--font-mono); color: var(--color-ink-faint);">NSIS x64 · WebView2</span>
+            <span>Data Pane, shelf builder &amp; dashboard canvas</span>
+            <span style="font-family: var(--font-mono); color: var(--color-ink-faint);">Windows x64</span>
           </figcaption>
         </figure>
       </div>
     </section>
 
-    <!-- Real Benchmark Metrics -->
-    <section id="performa" class="section section-raised section-tight" aria-label="Angka terukur nyata">
+    <!-- Measured Performance -->
+    <section id="performance" class="section section-raised section-tight" aria-label="Measured performance">
       <div class="container reveal">
-        <p class="muted">Angka terukur nyata dari pengujian lokal &amp; rilis resmi GitHub.</p>
+        <p class="muted">Measured on a 1-million-row CSV benchmark using Polars.</p>
 
         <div class="stats-grid">
           <div class="stat-item">
             <p class="stat-value" data-count="312" data-suffix=" ms">312 ms</p>
-            <p class="muted">Waktu muat 1 juta baris CSV lewat pengujian <code>perf_1m</code> (Polars).</p>
+            <p class="muted">Time to load 1 million CSV rows locally.</p>
           </div>
           <div class="stat-item">
             <p class="stat-value">51-77 ms</p>
-            <p class="muted">Durasi agregasi 1 juta baris pada test lokal <code>perf_1m</code>.</p>
+            <p class="muted">Typical aggregation time across 1 million rows.</p>
           </div>
           <div class="stat-item">
             <p class="stat-value" data-count="46" data-suffix=" ms">46 ms</p>
-            <p class="muted">Pagination tabel 1 juta baris di sisi Rust tanpa membebani UI.</p>
+            <p class="muted">Paged table reads without slowing down the UI.</p>
           </div>
           <div class="stat-item">
             <p class="stat-value" data-gh-size>10.16 MiB</p>
-            <p class="muted">Ukuran installer Windows NSIS rilis terbaru (<span data-gh-version>v0.1.3</span>).</p>
+            <p class="muted">Windows NSIS installer size (<span data-gh-version>v0.1.3</span>).</p>
           </div>
         </div>
 
         <p class="caption">
-          Sumber: hasil uji nyata <code>cargo test -p tabrust-connectors --test perf_1m</code> dan aset rilis GitHub <code>nicolausprima/plotway</code>. Hasil pada mesin Anda dapat bervariasi tergantung CPU &amp; SSD.
+          Results vary by CPU and storage speed. You can reproduce these numbers locally with the included <code>perf_1m</code> test.
         </p>
       </div>
     </section>
 
-    <!-- Manfaat -->
-    <section id="manfaat" class="section" aria-label="Manfaat utama">
+    <!-- Why Plotway -->
+    <section id="why" class="section" aria-label="Why Plotway">
       <div class="container split-grid">
         <div class="split-left reveal">
-          <h2 class="h2">Dibangun untuk analis yang tidak mau menunggu.</h2>
+          <h2 class="h2">Built for analysts who value speed.</h2>
           <p class="lead">
-            Aplikasi BI desktop klasik sering berat di RAM dan lambat dibuka. Plotway memindahkan komputasi ke Rust sehingga UI tetap ringan.
+            Traditional desktop BI tools consume gigabytes of RAM and take seconds to respond. Plotway runs heavy queries in Rust so your interface stays fluid.
           </p>
           <div class="chip-row">
-            <span class="chip">14 tipe visualisasi</span>
-            <span class="chip">7 format data lokal</span>
-            <span class="chip">0 telemetri</span>
+            <span class="chip">14 chart types</span>
+            <span class="chip">7 local data formats</span>
+            <span class="chip">Zero telemetry</span>
           </div>
         </div>
 
@@ -158,9 +156,9 @@
           <article class="row-item">
             <span class="row-num">01</span>
             <div class="row-body">
-              <h3 class="h3">Ringan di RAM &amp; ukuran file.</h3>
+              <h3 class="h3">Light on memory &amp; disk.</h3>
               <p class="muted">
-                Shell Tauri v2 memakai WebView2 bawaan Windows tanpa bundle Chromium. Hanya hasil agregasi kompak yang dikirim ke canvas ECharts.
+                Powered by Tauri v2 and Windows WebView2 instead of a bundled browser. Only compact aggregated results are sent to the chart canvas.
               </p>
             </div>
           </article>
@@ -168,9 +166,9 @@
           <article class="row-item">
             <span class="row-num">02</span>
             <div class="row-body">
-              <h3 class="h3">Privat secara default.</h3>
+              <h3 class="h3">Private by design.</h3>
               <p class="muted">
-                Dataset tidak pernah diunggah ke server. Kueri SQL dikunci read-only (SELECT/WITH) dan calculated field diparse aman tanpa <code>eval</code>.
+                Your files never leave your computer. Database queries are limited to read-only SQL, and calculated fields compile safely without <code>eval</code>.
               </p>
             </div>
           </article>
@@ -178,9 +176,9 @@
           <article class="row-item">
             <span class="row-num">03</span>
             <div class="row-body">
-              <h3 class="h3">Interaksi mulus &amp; bisa dibatalkan.</h3>
+              <h3 class="h3">Smooth, responsive controls.</h3>
               <p class="muted">
-                Drag-and-drop shelf memakai pointer events native agar stabil di WebView2. Kueri berat berjalan async dan bisa dihentikan lewat <code>cancel_query</code>.
+                Pointer-based drag-and-drop feels natural on Windows. Heavy queries run asynchronously and can be canceled at any time.
               </p>
             </div>
           </article>
@@ -188,63 +186,63 @@
       </div>
     </section>
 
-    <!-- Fitur -->
-    <section id="fitur" class="section section-tight" aria-label="Fitur utama">
+    <!-- Features -->
+    <section id="features" class="section section-tight" aria-label="Features">
       <div class="container">
         <div class="reveal" style="max-width: 680px; margin-bottom: var(--space-xl); display: flex; flex-direction: column; gap: 12px;">
-          <h2 class="h2">Semua alat eksplorasi data dalam satu jendela.</h2>
-          <p class="lead">Dari pembacaan CSV dan SQLite hingga dashboard multi-sheet, tema warna, dan export laporan siap cetak.</p>
+          <h2 class="h2">Everything you need to explore data in one window.</h2>
+          <p class="lead">Go from raw CSV or SQLite files to polished, presentation-ready dashboards in minutes.</p>
         </div>
 
         <article class="card card-lg reveal" style="margin-bottom: var(--space-md);">
           <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-lg);">
             <div style="flex: 1 1 380px; display: flex; flex-direction: column; gap: 12px;">
-              <h3 class="h3" style="font-size: clamp(24px, 3vw, 32px);">Drag-and-drop shelf penuh + konektor lokal.</h3>
+              <h3 class="h3" style="font-size: clamp(24px, 3vw, 32px);">Drag-and-drop shelves &amp; local connectors.</h3>
               <p class="lead">
-                Tarik field dari Data Pane ke Columns, Rows, Filters, dan Marks (Color, Size, Label). Klik pill untuk ubah agregasi (SUM, AVG, COUNT, COUNTD, MIN, MAX, MEDIAN) atau drill-down tanggal.
+                Drop fields into Columns, Rows, Filters, and Marks (Color, Size, Label). Switch aggregations (SUM, AVG, COUNT, COUNTD, MIN, MAX, MEDIAN) or drill down by date with a click.
               </p>
-              <a href="/alur-konversi" style="color: var(--color-link); font-size: var(--text-body-sm); align-self: flex-start; text-decoration: underline; text-underline-offset: 4px;">Lihat alur kerja 4 langkah</a>
+              <a href="/alur-konversi" style="color: var(--color-link); font-size: var(--text-body-sm); align-self: flex-start; text-decoration: underline; text-underline-offset: 4px;">See the 4-step workflow</a>
             </div>
             <div style="flex: 1 1 280px; padding-left: var(--space-md); border-left: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 8px;">
-              <p style="margin: 0; font-size: var(--text-body-sm); color: var(--color-ink);">Sumber data bawaan (7 format):</p>
-              <p class="muted">CSV, TSV, JSON, NDJSON, Excel (.xlsx/.xls via calamine), Parquet, dan SQLite (read-only).</p>
-              <p class="caption">Slot feature-gated opsional: DuckDB, PostgreSQL, MySQL.</p>
+              <p style="margin: 0; font-size: var(--text-body-sm); color: var(--color-ink);">Supported local sources:</p>
+              <p class="muted">CSV, TSV, JSON, NDJSON, Excel (.xlsx/.xls), Parquet, and read-only SQLite.</p>
+              <p class="caption">Optional connectors: DuckDB, PostgreSQL, and MySQL.</p>
             </div>
           </div>
         </article>
 
         <div class="card-grid-2">
           <article class="card reveal">
-            <h3 class="h3">14 Visualisasi &amp; Pivot Table.</h3>
-            <p class="muted">Auto, Column, Bar, Stacked Bar, Line, Area, Scatter, Pie, Donut, Heatmap, Pivot Table, Map offline, Data Table pagination, dan KPI Card dengan edit label inline.</p>
+            <h3 class="h3">14 Charts &amp; Pivot Tables.</h3>
+            <p class="muted">Auto, Column, Bar, Stacked Bar, Line, Area, Scatter, Pie, Donut, Heatmap, Pivot Table, offline Map, paginated Data Table, and KPI Cards with editable labels.</p>
           </article>
           <article class="card reveal reveal-delay-1">
-            <h3 class="h3">Tema Warna, Legenda &amp; Grid.</h3>
-            <p class="muted">6 preset palet warna sekali klik (Default, Ocean, Warm, Forest, Mono, Vibrant), kontrol tampil/posisi legenda, edit label seri, toggle gridlines &amp; axis lines dari klik kanan.</p>
+            <h3 class="h3">Color Themes, Legends &amp; Grids.</h3>
+            <p class="muted">Six one-click color palettes (Default, Ocean, Warm, Forest, Mono, Vibrant), legend placement, custom series labels, and gridline or axis toggles from the right-click menu.</p>
           </article>
           <article class="card reveal reveal-delay-2">
-            <h3 class="h3">Dashboard &amp; Cross-filtering.</h3>
-            <p class="muted">Multi-sheet layout Tiled/Floating bebas geser &amp; resize, objek Text/Divider/Blank, background custom, klik area kosong untuk reset cross-filter, dan mode Full Screen (F11).</p>
+            <h3 class="h3">Flexible Dashboards &amp; Cross-filtering.</h3>
+            <p class="muted">Multi-sheet tabs with Tiled or Floating layouts, Text/Divider/Blank widgets, custom backgrounds, click-outside filter reset, and Full Screen mode (F11).</p>
           </article>
           <article class="card reveal reveal-delay-3">
-            <h3 class="h3">Calculated Fields, Join &amp; Export.</h3>
-            <p class="muted">Rumus <code>fx</code> aman tanpa eval, Quick Table Calc, Inner/Left/Right/Full Join, Cache Parquet (&ge;250k baris), template <code>.pwviz</code>, workspace <code>.plotway</code>, serta export CSV/Parquet/PNG/SVG/PDF.</p>
+            <h3 class="h3">Calculated Fields, Joins &amp; Export.</h3>
+            <p class="muted">Custom <code>fx</code> formulas, Quick Table Calculations, Inner/Left/Right/Full joins, Parquet caching, reusable <code>.pwviz</code> templates, <code>.plotway</code> workspaces, and CSV/Parquet/PNG/SVG/PDF export.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- Bukti Teknis & Benchmark Bars -->
-    <section class="section section-tight" aria-label="Bukti teknis dan benchmark">
+    <!-- Open Source Benchmark -->
+    <section class="section section-tight" aria-label="Open-source benchmark">
       <div class="container">
         <div class="card card-lg reveal">
           <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-xl);">
             <div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 14px;">
-              <h2 class="h2" style="font-size: clamp(28px, 3.6vw, 42px);">Kode terbuka yang bisa Anda uji sendiri.</h2>
+              <h2 class="h2" style="font-size: clamp(28px, 3.6vw, 42px);">Open source and easy to verify.</h2>
               <p class="muted">
-                Tidak ada testimoni buatan. Kualitas Plotway dapat diaudit langsung di repositori berlisensi MIT dan diuji pada dataset CSV Anda lewat benchmark <code>perf_1m</code>.
+                Every line of Plotway is published under the MIT License. You can inspect the code and benchmark it on your own datasets.
               </p>
-              <div class="bench-list" aria-label="Visualisasi hasil benchmark lokal 1 juta baris">
+              <div class="bench-list" aria-label="1-million-row local benchmark timings">
                 <div class="bench-row">
                   <div class="bench-head">
                     <span>Load 1M CSV</span>
@@ -254,14 +252,14 @@
                 </div>
                 <div class="bench-row">
                   <div class="bench-head">
-                    <span>Agregasi 1M baris</span>
+                    <span>1M-row aggregation</span>
                     <span style="font-family: var(--font-mono); color: var(--color-brand);">51-77 ms</span>
                   </div>
                   <div class="bench-track"><div class="bench-fill" data-width="25"></div></div>
                 </div>
                 <div class="bench-row">
                   <div class="bench-head">
-                    <span>Pagination tabel 1M baris</span>
+                    <span>1M-row table pagination</span>
                     <span style="font-family: var(--font-mono); color: var(--color-brand);">46 ms</span>
                   </div>
                   <div class="bench-track"><div class="bench-fill" data-width="15"></div></div>
@@ -270,9 +268,9 @@
             </div>
 
             <div style="flex: 1 1 340px; display: flex; flex-direction: column; gap: 12px;">
-              <p style="margin: 0; font-size: var(--text-body-sm); color: var(--color-ink);">Jalankan benchmark 1M baris secara lokal:</p>
+              <p style="margin: 0; font-size: var(--text-body-sm); color: var(--color-ink);">Run the 1M-row benchmark yourself:</p>
               <div class="code-box">
-                <button class="copy-btn" type="button">Salin</button>
+                <button class="copy-btn" type="button">Copy</button>
                 <code>$env:TABRUST_BENCH_CSV="C:\path\your_1m.csv"
 cargo test -p tabrust-connectors --test perf_1m -- --nocapture</code>
               </div>
@@ -283,7 +281,6 @@ cargo test -p tabrust-connectors --test perf_1m -- --nocapture</code>
                 <span class="chip">Svelte 5</span>
                 <span class="chip">Apache ECharts</span>
               </div>
-              <p class="caption">Skala batang benchmark proporsional terhadap 312 ms sebagai durasi terbesar pada uji lokal.</p>
             </div>
           </div>
         </div>
@@ -291,49 +288,49 @@ cargo test -p tabrust-connectors --test perf_1m -- --nocapture</code>
     </section>
 
     <!-- FAQ -->
-    <section id="faq" class="section section-tight" aria-label="Pertanyaan yang sering diajukan">
+    <section id="faq" class="section section-tight" aria-label="Frequently asked questions">
       <div class="container">
         <div class="reveal" style="max-width: 680px; margin-bottom: var(--space-lg); display: flex; flex-direction: column; gap: 10px;">
-          <h2 class="h2">Pertanyaan yang sering muncul.</h2>
-          <p class="lead">Jawaban ringkas terkait privasi, performa, instalasi Windows, dan format file.</p>
+          <h2 class="h2">Frequently asked questions.</h2>
+          <p class="lead">Quick answers on privacy, installation, performance, and workspace files.</p>
         </div>
 
         <div class="faq-list reveal reveal-delay-1">
           <details class="faq-item">
-            <summary>Apakah data saya dikirim ke server mana pun?</summary>
-            <p>Tidak. Pembacaan file, join, filter, agregasi Polars, dan export berjalan 100% lokal di komputer Anda tanpa telemetri. Satu-satunya permintaan jaringan ringan (mulai v0.1.1) adalah pengecekan versi terbaru ke GitHub Releases saat startup.</p>
+            <summary>Does Plotway upload my data anywhere?</summary>
+            <p>No. Reading files, filtering, joining, aggregating, and exporting all run locally on your machine with zero telemetry. The only network request checks GitHub Releases once on startup to notify you when a new version is available.</p>
           </details>
 
           <details class="faq-item">
-            <summary>Kenapa muncul Windows SmartScreen saat menjalankan installer?</summary>
-            <p>Build Plotway bersifat open source dan belum menggunakan sertifikat code-signing berbayar. Klik <strong>More info</strong> lalu <strong>Run anyway</strong> untuk melanjutkan instalasi.</p>
+            <summary>Why does Windows SmartScreen show a warning?</summary>
+            <p>Plotway is open source and not yet signed with a paid code-signing certificate. Click <strong>More info</strong>, then <strong>Run anyway</strong> to continue installing.</p>
           </details>
 
           <details class="faq-item">
-            <summary>Bagaimana cara Plotway menangani file besar (&ge;250k baris)?</summary>
-            <p>Aplikasi menyarankan fitur satu klik Cache to Parquet agar pembukaan ulang lebih cepat. Eksekusi Polars dijalankan async di thread terpisah sehingga UI tetap responsif dan bisa dibatalkan.</p>
+            <summary>How does Plotway stay fast on large files?</summary>
+            <p>For files with 250,000+ rows, Plotway suggests one-click Parquet caching for faster reloads. Queries run asynchronously in Rust so the interface remains responsive and cancelable.</p>
           </details>
 
           <details class="faq-item">
-            <summary>Apa beda file .plotway dan .pwviz?</summary>
-            <p><code>.plotway</code> menyimpan seluruh workspace (semua sheet, filter, format angka, tema, dan layout dashboard). <code>.pwviz</code> menyimpan template satu visualisasi saja tanpa menyertakan data mentah.</p>
+            <summary>What is the difference between .plotway and .pwviz files?</summary>
+            <p>A <code>.plotway</code> file saves an entire workspace (sheets, filters, formatting, themes, and dashboard layouts). A <code>.pwviz</code> file saves a single chart template without bundling your raw data.</p>
           </details>
 
           <details class="faq-item">
-            <summary>Apakah calculated field memakai eval?</summary>
-            <p>Tidak. Calculated field menggunakan recursive-descent parser ketat yang dikompilasi langsung ke Polars <code>Expr</code>.</p>
+            <summary>Are calculated fields safe to use?</summary>
+            <p>Yes. Formulas are parsed with a strict recursive-descent parser and compiled directly into Polars expressions without using <code>eval</code>.</p>
           </details>
         </div>
       </div>
     </section>
 
     <!-- Closing CTA -->
-    <section class="section" aria-label="Ajakan penutup">
+    <section class="section" aria-label="Call to action">
       <div class="container">
         <div class="card card-lg reveal" style="display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-lg);">
           <div style="flex: 1 1 440px; display: flex; flex-direction: column; gap: 10px;">
-            <h2 class="h2">Mulai analisis lokal hari ini.</h2>
-            <p class="lead">Unduh installer Windows x64 terbaru, buka CSV pertama Anda, dan uji kecepatan Polars langsung.</p>
+            <h2 class="h2">Start analyzing locally today.</h2>
+            <p class="lead">Download the latest Windows installer, open your first CSV, and explore your data in seconds.</p>
           </div>
           <div class="cta-row">
             <a
@@ -341,9 +338,9 @@ cargo test -p tabrust-connectors --test perf_1m -- --nocapture</code>
               data-gh-download
               href="https://github.com/nicolausprima/plotway/releases/download/v0.1.3/Plotway_0.1.3_x64-setup.exe"
             >
-              Unduh Plotway <span class="btn-meta" data-gh-version>v0.1.3</span>
+              Download Plotway <span class="btn-meta" data-gh-version>v0.1.3</span>
             </a>
-            <a class="btn btn-outline" href="/pelengkap">Spesifikasi Teknis</a>
+            <a class="btn btn-outline" href="/pelengkap">View Architecture</a>
           </div>
         </div>
       </div>
@@ -353,15 +350,15 @@ cargo test -p tabrust-connectors --test perf_1m -- --nocapture</code>
   <footer class="site-footer" aria-label="Footer">
     <div class="container footer-inner">
       <a class="brand-link" href="/">
-        <img src="/assets/logo.svg" width="22" height="22" alt="Logo Plotway" />
+        <img src="/assets/logo.svg" width="22" height="22" alt="Plotway logo" />
         <span>Plotway</span>
       </a>
       <p class="caption">Desktop visual analytics · Rust, Polars &amp; Tauri v2.</p>
       <div class="footer-links">
-        <a href="/alur-konversi">Mulai Cepat</a>
-        <a href="/pelengkap">Arsitektur</a>
+        <a href="/alur-konversi">Quick Start</a>
+        <a href="/pelengkap">Architecture</a>
         <a href="https://github.com/nicolausprima/plotway" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <span class="caption" style="display: inline-flex; align-items: center; min-height: 44px;">Lisensi MIT · 100% Lokal</span>
+        <span class="caption" style="display: inline-flex; align-items: center; min-height: 44px;">MIT License</span>
       </div>
     </div>
   </footer>

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Arsitektur &amp; Benchmark · Plotway</title>
-  <meta name="description" content="Struktur Cargo workspace, kontrak IPC Tauri v2, hasil benchmark nyata 1 juta baris, roadmap fase, dan prinsip keamanan lokal Plotway." />
+  <title>Architecture &amp; Benchmarks · Plotway</title>
+  <meta name="description" content="Explore Plotway's three-layer architecture, benchmark numbers, development roadmap, and local-first security design." />
   <meta name="theme-color" content="#253a31" />
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
   <link rel="preload" href="/design-systems/tilework/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -13,22 +13,20 @@
   <link rel="stylesheet" href="/assets/site.css" />
 </head>
 <body>
-  <div class="scroll-progress" aria-hidden="true"></div>
-
-  <header class="site-header" aria-label="Navigasi utama">
+  <header class="site-header" aria-label="Main navigation">
     <div class="container nav-inner">
-      <a class="brand-link" href="/" aria-label="Plotway beranda">
-        <img src="/assets/logo.svg" width="28" height="28" alt="Logo Plotway" />
+      <a class="brand-link" href="/" aria-label="Plotway home">
+        <img src="/assets/logo.svg" width="28" height="28" alt="Plotway logo" />
         <span>Plotway</span>
       </a>
 
-      <nav class="nav-links" id="nav-menu" aria-label="Menu halaman">
-        <a href="/#performa">Performa</a>
-        <a href="/#manfaat">Manfaat</a>
-        <a href="/#fitur">Fitur</a>
+      <nav class="nav-links" id="nav-menu" aria-label="Page menu">
+        <a href="/#performance">Performance</a>
+        <a href="/#why">Why Plotway</a>
+        <a href="/#features">Features</a>
         <a href="/#faq">FAQ</a>
-        <a href="/alur-konversi">Mulai Cepat</a>
-        <a class="active" href="/pelengkap">Arsitektur</a>
+        <a href="/alur-konversi">Quick Start</a>
+        <a class="active" href="/pelengkap">Architecture</a>
       </nav>
 
       <a
@@ -36,10 +34,10 @@
         data-gh-download
         href="https://github.com/nicolausprima/plotway/releases/download/v0.1.3/Plotway_0.1.3_x64-setup.exe"
       >
-        Unduh <span class="btn-meta" data-gh-version>v0.1.3</span>
+        Download <span class="btn-meta" data-gh-version>v0.1.3</span>
       </a>
 
-      <button class="nav-toggle" type="button" aria-label="Buka menu" aria-controls="nav-menu" aria-expanded="false">
+      <button class="nav-toggle" type="button" aria-label="Open menu" aria-controls="nav-menu" aria-expanded="false">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <path d="M4 7h16M4 12h16M4 17h16" />
         </svg>
@@ -48,116 +46,116 @@
   </header>
 
   <main>
-    <section class="section section-tight" aria-label="Pengantar arsitektur">
+    <section class="section section-tight" aria-label="Architecture intro">
       <div class="container reveal" style="max-width: 780px; margin-inline: auto; margin-left: max(0px, calc((100% - var(--page-max-width)) / 2)); display: flex; flex-direction: column; gap: 16px;">
         <p class="eyebrow">
           <span class="eyebrow-dot" aria-hidden="true"></span>
-          <span>Arsitektur Teknis · Sumber: Cargo workspace &amp; hasil uji perf_1m</span>
+          <span>Technical Overview · Rust, Polars &amp; Tauri v2</span>
         </p>
-        <h1 class="hero-title" style="font-size: clamp(36px, 5vw, 62px);">Arsitektur ringan di balik setiap klik.</h1>
-        <p class="hero-sub">Ringkasan 3 lapisan Plotway, parameter desain IPC, hasil uji nyata 1 juta baris, roadmap pengembangan, serta prinsip keamanan lokal.</p>
+        <h1 class="hero-title" style="font-size: clamp(36px, 5vw, 62px);">Simple, lightweight architecture behind every click.</h1>
+        <p class="hero-sub">A look at Plotway's three layers, system limits, release milestones, and local-first security model.</p>
       </div>
     </section>
 
-    <section class="section section-tight" style="padding-top: 0;" aria-label="Lapisan arsitektur">
+    <section class="section section-tight" style="padding-top: 0;" aria-label="Architecture layers">
       <div class="container card-grid-3">
         <article class="card reveal">
-          <span class="caption" style="color: var(--color-brand);">Lapisan 1 · Antarmuka</span>
+          <span class="caption" style="color: var(--color-brand);">Layer 1 · Interface</span>
           <h2 class="h3">Svelte 5 + TypeScript + ECharts.</h2>
-          <p class="muted">Stores reaktif untuk workspace, Undo/Redo, dan UI. Komponen DataPane, ShelfBar, ChartCanvas, DataTable, DashboardGrid, dan Inspector.</p>
+          <p class="muted">Reactive workspace state, undo/redo history, Data Pane, shelf builder, chart canvas, dashboard grid, and styling inspector.</p>
           <span class="caption" style="margin-top: auto; font-family: var(--font-mono);">src/components/ · src/lib/</span>
         </article>
         <article class="card reveal reveal-delay-1">
-          <span class="caption" style="color: var(--color-brand);">Lapisan 2 · IPC Shell</span>
-          <h2 class="h3">Tauri v2 Shell (src-tauri).</h2>
-          <p class="muted">Mengelola AppState, CancelToken, dialog file native, serialisasi <code>.plotway</code> &amp; <code>.pwviz</code>, export data/PDF, dan URL opener resmi GitHub.</p>
+          <span class="caption" style="color: var(--color-brand);">Layer 2 · Desktop Shell</span>
+          <h2 class="h3">Tauri v2 Shell.</h2>
+          <p class="muted">Handles async IPC, query cancellation, native file dialogs, <code>.plotway</code> &amp; <code>.pwviz</code> persistence, and safe external release links.</p>
           <span class="caption" style="margin-top: auto; font-family: var(--font-mono);">src-tauri/src/commands/</span>
         </article>
         <article class="card reveal reveal-delay-2">
-          <span class="caption" style="color: var(--color-brand);">Lapisan 3 · Engine</span>
-          <h2 class="h3">Core &amp; Connectors Rust.</h2>
-          <p class="muted">Mesin Polars LazyFrame murni Rust: skema, VizSpec compiler, executor, expression parser, dan join. Loader modular memakai Cargo feature flags.</p>
-          <span class="caption" style="margin-top: auto; font-family: var(--font-mono);">crates/tabrust-core/</span>
+          <span class="caption" style="color: var(--color-brand);">Layer 3 · Data Engine</span>
+          <h2 class="h3">Rust &amp; Polars Core.</h2>
+          <p class="muted">Schema inference, VizSpec compiler, expression parser, joins, and modular data connectors backed by Cargo feature flags.</p>
+          <span class="caption" style="margin-top: auto; font-family: var(--font-mono);">crates/</span>
         </article>
       </div>
     </section>
 
-    <section class="section section-raised section-tight" aria-label="Parameter dan benchmark nyata">
+    <section class="section section-raised section-tight" aria-label="Key benchmarks and limits">
       <div class="container reveal">
-        <p class="muted">Parameter sistem &amp; hasil uji nyata (<code>perf_1m</code> + aset rilis GitHub).</p>
+        <p class="muted">Measured timings and built-in runtime limits.</p>
         <div class="stats-grid">
           <div class="stat-item">
             <p class="stat-value" data-count="312" data-suffix=" ms">312 ms</p>
-            <p class="muted">Waktu muat 1 juta baris CSV lokal pada uji <code>perf_1m</code>.</p>
+            <p class="muted">Local 1M-row CSV load time (<code>perf_1m</code>).</p>
           </div>
           <div class="stat-item">
             <p class="stat-value" data-count="10" data-suffix="K">10K</p>
-            <p class="muted">Batas default bucket/titik per VizResult yang dikirim ke UI.</p>
+            <p class="muted">Default maximum buckets sent to the chart UI per query.</p>
           </div>
           <div class="stat-item">
             <p class="stat-value" data-count="120" data-suffix=" ms">120 ms</p>
-            <p class="muted">Debounce IPC saat pengguna memindahkan pill shelf berurutan.</p>
+            <p class="muted">IPC debounce when editing shelves rapidly.</p>
           </div>
           <div class="stat-item">
             <p class="stat-value" data-count="250" data-suffix="K+">250K+</p>
-            <p class="muted">Ambang saran otomatis fitur satu klik Cache to Parquet.</p>
+            <p class="muted">Row threshold that suggests one-click Parquet caching.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="section section-tight" aria-label="Roadmap pengembangan">
+    <section class="section section-tight" aria-label="Roadmap milestones">
       <div class="container">
         <div class="reveal" style="max-width: 720px; margin-bottom: var(--space-lg); display: flex; flex-direction: column; gap: 10px;">
-          <h2 class="h2">Roadmap pengembangan per fase.</h2>
-          <p class="lead">Semua fase inti 0 sampai 3 sudah selesai dan dirilis sebagai installer Windows x64.</p>
+          <h2 class="h2">Development milestones.</h2>
+          <p class="lead">Phases 0 through 3 are complete and shipped as Windows x64 installers.</p>
         </div>
 
         <div class="card-grid-4">
           <article class="card reveal">
-            <span class="caption" style="color: var(--color-brand);">Fase 0 · Selesai</span>
-            <h3 class="h3">Fondasi.</h3>
-            <p class="muted">Inisialisasi Tauri v2 + Svelte 5, Cargo workspace, shell compact, kontrak IPC dasar, dan profile dev ringan.</p>
+            <span class="caption" style="color: var(--color-brand);">Phase 0 · Done</span>
+            <h3 class="h3">Foundation.</h3>
+            <p class="muted">Tauri v2 + Svelte 5 setup, Cargo workspace, compact shell, and baseline IPC contracts.</p>
           </article>
           <article class="card reveal reveal-delay-1">
-            <span class="caption" style="color: var(--color-brand);">Fase 1 · Selesai</span>
-            <h3 class="h3">MVP Inti.</h3>
-            <p class="muted">CSV/JSON/Excel, deteksi skema otomatis, drag-and-drop shelf penuh, Bar/Line/Scatter/Table/KPI, dan file <code>.plotway</code>.</p>
+            <span class="caption" style="color: var(--color-brand);">Phase 1 · Done</span>
+            <h3 class="h3">Core MVP.</h3>
+            <p class="muted">CSV/JSON/Excel loaders, automatic schema inference, drag-and-drop shelves, core charts, and <code>.plotway</code> files.</p>
           </article>
           <article class="card reveal reveal-delay-2">
-            <span class="caption" style="color: var(--color-brand);">Fase 2 · Selesai</span>
-            <h3 class="h3">DB &amp; Dashboard.</h3>
-            <p class="muted">SQLite read-only, Pie/Pivot/Heatmap, dashboard Tiled/Floating, cross-filter, calculated fields, join, dan export data/gambar.</p>
+            <span class="caption" style="color: var(--color-brand);">Phase 2 · Done</span>
+            <h3 class="h3">DB &amp; Dashboards.</h3>
+            <p class="muted">Read-only SQLite, Pivot &amp; Heatmap views, Tiled/Floating dashboards, cross-filtering, calculated fields, and joins.</p>
           </article>
           <article class="card reveal reveal-delay-3">
-            <span class="caption" style="color: var(--color-brand);">Fase 3 · Selesai (<span data-gh-version>v0.1.3</span>)</span>
-            <h3 class="h3">Polish &amp; Rilis.</h3>
-            <p class="muted">CI/CD GitHub Actions, cache Parquet, <code>.pwviz</code>, tema warna, kontrol legenda/grid, update checker, dan installer NSIS.</p>
+            <span class="caption" style="color: var(--color-brand);">Phase 3 · Done (<span data-gh-version>v0.1.3</span>)</span>
+            <h3 class="h3">Polish &amp; Releases.</h3>
+            <p class="muted">GitHub Actions CI/CD, Parquet cache, <code>.pwviz</code> templates, color themes, legend &amp; grid controls, and update alerts.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="section" aria-label="Privasi dan keamanan lokal">
+    <section class="section" aria-label="Security principles">
       <div class="container">
         <div class="card card-lg reveal">
           <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-xl);">
             <div style="flex: 1 1 360px; max-width: 520px; display: flex; flex-direction: column; gap: 12px;">
-              <h2 class="h2" style="font-size: clamp(28px, 3.8vw, 42px);">Prinsip keamanan sejak hari pertama.</h2>
-              <p class="muted">Seluruh dataset pengguna diproses di mesin lokal dengan pembatasan ketat di tingkat parser, konektor SQL, dan Content Security Policy.</p>
+              <h2 class="h2" style="font-size: clamp(28px, 3.8vw, 42px);">Security built in from day one.</h2>
+              <p class="muted">All datasets stay local and are protected by strict expression parsing, read-only SQL guards, and a tight Content Security Policy.</p>
             </div>
             <ul style="list-style: none; margin: 0; padding: 0; flex: 1 1 360px; max-width: 520px; display: flex; flex-direction: column; gap: 12px; font-size: var(--text-body-sm); color: var(--color-ink-muted);">
-              <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">Tanpa telemetri atau upload dataset. Cek versi terbaru hanya membaca API GitHub Releases.</li>
-              <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">Calculated field memakai recursive-descent parser langsung ke Polars <code>Expr</code>, tanpa <code>eval</code>.</li>
-              <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">Read-only SQL guard membatasi kueri database hanya ke <code>SELECT</code> dan <code>WITH</code>.</li>
-              <li><code>open_external_url</code> dikunci khusus ke URL <code>https://github.com/nicolausprima/plotway/</code>. Lisensi MIT.</li>
+              <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">No telemetry or dataset uploads. Only the startup update check queries GitHub Releases.</li>
+              <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">Calculated fields compile via a strict recursive-descent parser directly into Polars expressions (no <code>eval</code>).</li>
+              <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">Read-only SQL guard limits database queries to <code>SELECT</code> and <code>WITH</code> statements.</li>
+              <li>External release links are strictly allowlisted to the official Plotway GitHub repository. MIT Licensed.</li>
             </ul>
           </div>
         </div>
 
         <div class="cta-row reveal" style="margin-top: var(--space-xl);">
-          <a class="btn btn-brand" href="/alur-konversi">Lanjut ke Mulai Cepat</a>
-          <a class="btn btn-outline" href="/">Kembali ke Beranda</a>
+          <a class="btn btn-brand" href="/alur-konversi">Go to Quick Start</a>
+          <a class="btn btn-outline" href="/">Back to Home</a>
         </div>
       </div>
     </section>
@@ -166,15 +164,15 @@
   <footer class="site-footer" aria-label="Footer">
     <div class="container footer-inner">
       <a class="brand-link" href="/">
-        <img src="/assets/logo.svg" width="22" height="22" alt="Logo Plotway" />
+        <img src="/assets/logo.svg" width="22" height="22" alt="Plotway logo" />
         <span>Plotway</span>
       </a>
       <p class="caption">Desktop visual analytics · Rust, Polars &amp; Tauri v2.</p>
       <div class="footer-links">
-        <a href="/">Beranda</a>
-        <a href="/alur-konversi">Mulai Cepat</a>
+        <a href="/">Home</a>
+        <a href="/alur-konversi">Quick Start</a>
         <a href="https://github.com/nicolausprima/plotway" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <span class="caption" style="display: inline-flex; align-items: center; min-height: 44px;">Lisensi MIT · 100% Lokal</span>
+        <span class="caption" style="display: inline-flex; align-items: center; min-height: 44px;">MIT License</span>
       </div>
     </div>
   </footer>
