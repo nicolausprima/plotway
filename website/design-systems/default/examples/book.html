@@ -1,0 +1,85 @@
+<main data-node-id="2zkd3jbvcd" data-recto-example="page" style="background: var(--color-surface); color: var(--color-ink); font-family: var(--font-body); min-height: 800px; overflow: hidden">
+<style data-node-id="dsvwnwwnbs">
+:where([data-recto-example]) * { box-sizing: border-box; }
+:where([data-recto-example]) a { color: inherit; text-decoration: none; }
+:where([data-recto-example]) ul, :where([data-recto-example]) ol { margin: 0; padding: 0; list-style: none; }
+.x-nav { position: relative; z-index: 1; display: flex; align-items: center; gap: var(--space-lg); height: 88px; padding: 0 var(--space-2xl); }
+.x-mark { display: inline-flex; align-items: center; gap: 12px; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-label); letter-spacing: -0.02em; }
+.x-logo { position: relative; width: 22px; height: 22px; }
+.x-logo::before { content: ""; position: absolute; left: 0; top: 0; width: 10px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--color-brand) 34%, var(--color-surface-raised)); box-shadow: 12px 0 0 var(--color-brand), 0 12px 0 color-mix(in srgb, var(--color-brand) 64%, var(--color-surface-raised)), 12px 12px 0 var(--color-accent); }
+.x-links { display: flex; gap: var(--space-lg); margin-left: auto; font-size: var(--text-body-sm); color: var(--color-ink-muted); }
+.x-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); padding: 14px var(--space-md); border-radius: var(--radius-pill); background: var(--color-brand); color: var(--color-on-brand); font-size: var(--text-label); line-height: var(--leading-label); white-space: nowrap; }
+.x-oat { background: var(--color-accent); color: var(--color-on-accent); }
+.x-ghost { background: transparent; color: var(--color-ink); outline: 1px solid var(--color-ink-muted); outline-offset: -1px; }
+.x-sm { padding: 9px 18px; font-size: var(--text-body-sm); line-height: var(--leading-label); }
+.x-tag { display: inline-flex; align-items: center; align-self: flex-start; padding: 6px 14px; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-body-sm); line-height: var(--leading-label); white-space: nowrap; }
+.x-quiet { background: var(--color-surface-raised); color: var(--color-ink-muted); outline: 1px solid var(--color-border); outline-offset: -1px; }
+.x-display { margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-display); line-height: var(--leading-display); letter-spacing: -0.03em; }
+.x-h2 { margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-heading); line-height: var(--leading-heading); letter-spacing: -0.02em; }
+.x-h3 { margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-subheading); line-height: var(--leading-subheading); }
+.x-lead { margin: 0; font-size: var(--text-subheading); line-height: var(--leading-subheading); color: var(--color-ink-muted); }
+.x-body { margin: 0; font-size: var(--text-body); line-height: var(--leading-body); }
+.x-small { margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-ink-muted); }
+.x-cap { margin: 0; font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-ink-faint); }
+.x-mx { font-family: var(--font-matrix); font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+.x-lit { color: var(--color-brand); }
+.x-panel { background: var(--color-surface-raised); border-radius: var(--radius-md); }
+.x-link { color: var(--color-link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.x-row { display: flex; align-items: center; gap: var(--space-sm); }
+.x-dots { background: radial-gradient(circle, var(--color-brand) 1.6px, transparent 2.1px) 0 0 / 10px 10px; }
+.x-dim { background: radial-gradient(circle, color-mix(in srgb, var(--color-brand) 34%, var(--color-surface-raised)) 1.6px, transparent 2.1px) 0 0 / 10px 10px; }
+.x-mono { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--color-brand) 12%, var(--color-surface-raised)); color: var(--color-brand); font-size: 17px; }
+.x-px { position: absolute; left: -16px; top: -16px; width: 15px; height: 15px; border-radius: 2px; }
+.x-wrap { position: relative; padding: 56px var(--space-2xl) 96px; }
+.x-intro { display: flex; flex-direction: column; gap: var(--space-md); width: 960px; }
+.x-intro .x-lead { max-width: 600px; }
+.x-cols { display: grid; grid-template-columns: 520px 1fr; gap: var(--space-xl); align-items: start; margin-top: 56px; }
+.x-left { display: flex; flex-direction: column; gap: var(--space-xl); }
+.x-day { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-lg); }
+.x-day-glow { position: absolute; right: 0; top: 0; width: 150px; height: 150px; mask-image: radial-gradient(circle at 100% 0%, var(--color-ink), transparent 66%); }
+.x-day-h { position: relative; margin: 0; font-weight: var(--font-weight-display); font-size: var(--text-lead); line-height: var(--leading-subheading); letter-spacing: -0.01em; }
+.x-meter { display: flex; align-items: center; gap: 4px; margin: var(--space-xs) 0 var(--space-sm); }
+.x-seat { width: 14px; height: 14px; border-radius: 2px; background: color-mix(in srgb, var(--color-brand) 22%, var(--color-surface-raised)); }
+.x-seat.x-on { background: var(--color-brand); }
+.x-meter .x-mx { margin-left: 10px; font-size: 15px; color: var(--color-brand); }
+.x-seats { display: flex; flex-direction: column; }
+.x-seats li { display: flex; align-items: center; gap: var(--space-sm); padding: 14px 12px; margin: 0 -12px; border-top: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.x-seats li > div { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.x-name { margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); }
+.x-seats .x-picked { background: var(--color-surface-strong); border-top-color: transparent; outline: 1px solid var(--color-brand); outline-offset: -1px; }
+.x-booked .x-mono { background: var(--color-surface); color: var(--color-ink-faint); }
+.x-later { display: flex; flex-direction: column; gap: var(--space-sm); }
+.x-later ul { display: flex; flex-direction: column; margin-top: var(--space-xs); }
+.x-later li { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--color-border); }
+.x-later .x-mx { font-size: 17px; }
+.x-arch { height: 150px; margin-top: var(--space-md); mask-image: radial-gradient(ellipse 46% 92% at 50% 100%, transparent 54%, var(--color-ink) 60%, var(--color-ink) 74%, transparent 82%); }
+.x-form { display: flex; flex-direction: column; gap: var(--space-md); padding: var(--space-xl); }
+.x-part { display: flex; align-items: center; gap: 10px; margin: var(--space-md) 0 0; padding-top: var(--space-md); border-top: 1px solid var(--color-border); font-size: var(--text-caption); color: var(--color-ink-muted); }
+.x-part .x-mx { font-size: 15px; color: var(--color-brand); }
+.x-chosen { display: flex; align-items: center; gap: var(--space-sm); padding: 12px; border-radius: var(--radius-sm); background: var(--color-surface); }
+.x-chosen > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.x-field { display: flex; flex-direction: column; gap: 6px; }
+.x-lbl { margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); }
+.x-in { height: 48px; padding: 0 var(--space-sm); border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-ink); font: inherit; font-size: var(--text-body-sm); }
+.x-focus { border-color: var(--color-brand); outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.x-area { height: 104px; padding: 12px var(--space-sm); resize: none; }
+.x-two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-sm); }
+.x-pill { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: var(--radius-pill); outline: 1px solid var(--color-border); outline-offset: -1px; font-size: var(--text-body-sm); line-height: var(--leading-label); }
+.x-pill::before { content: ""; width: 10px; height: 10px; border-radius: 50%; outline: 1px solid var(--color-ink-muted); }
+.x-pill.x-on { background: var(--color-surface-strong); outline-color: var(--color-ink-muted); }
+.x-pill.x-on::before { background: var(--color-brand); outline-color: var(--color-brand); }
+.x-send { display: flex; align-items: center; gap: var(--space-md); margin-top: var(--space-sm); padding-top: var(--space-lg); border-top: 1px solid var(--color-border); }
+.x-send .x-cap { max-width: 260px; }
+</style>
+<header data-node-id="37ryfgic88" class="x-nav"><a data-node-id="cbtx81qk0g" class="x-mark" href="#"><span data-node-id="elk6aaatw5" class="x-logo"></span>Tilework</a><nav data-node-id="8vru7tdb88" class="x-links" aria-label="Main"><a data-node-id="3aqb5mtsd6" href="#">Office hours</a><a data-node-id="z6r7wspiu8" href="#">How we invest</a><a data-node-id="nqi2ircd0b" href="#">Companies</a><a data-node-id="iqcbimuj8m" href="#">Notes</a></nav><a data-node-id="41a1rh16hs" class="x-btn x-oat x-sm" href="#">Book Thursday</a></header>
+<section data-node-id="cxjy7lid2g" class="x-wrap">
+<div data-node-id="s10y2k843g" class="x-intro"><span data-node-id="7ji2921d6s" class="x-tag">This Thursday</span><h1 data-node-id="ml9hkqzbi7" class="x-h2">Four seats. One question each.</h1><p data-node-id="8hnzcwsygc" class="x-lead">Pick a Thursday and a partner. Bookings close the Wednesday before at 6pm.</p></div>
+<div data-node-id="nsatwok0kn" class="x-cols">
+<div data-node-id="zp3oa69bjd" class="x-left">
+<article data-node-id="pnuaiye6v3" class="x-panel x-day"><div data-node-id="o31vvev51f" class="x-day-glow x-dots" aria-hidden="true"></div><h2 data-node-id="jicyqpuh97" class="x-day-h">Thursday 19 November</h2><p data-node-id="9huc2kn01z" class="x-small">4:00–4:30pm GMT · Video or in person</p><div data-node-id="1db7wc1okh" class="x-meter"><span data-node-id="sho8tc4g6m" class="x-seat x-on"></span><span data-node-id="zqfus4750n" class="x-seat x-on"></span><span data-node-id="b2dyqnpz7j" class="x-seat"></span><span data-node-id="xd7awvntc8" class="x-seat"></span><span data-node-id="62gmgo5ww1" class="x-mx">2 OF 4 SEATS LEFT</span></div><ul data-node-id="7rrrcsy277" class="x-seats"><li data-node-id="cw9i65p34m" class="x-booked"><span data-node-id="v4t0hqrk8p" class="x-mono x-mx">AL</span><div data-node-id="l09bcbxwmj"><p data-node-id="mlbxxy76qa" class="x-name">Ada Lindqvist</p><p data-node-id="fhobbutr92" class="x-cap">Fintech, pricing and finance.</p></div><span data-node-id="ogoi7mxp0j" class="x-cap">Booked</span></li><li data-node-id="99d1bzphjj" class="x-picked"><span data-node-id="roml868yqg" class="x-mono x-mx">TR</span><div data-node-id="9qcpandniz"><p data-node-id="kjeuce8877" class="x-name">Tomás Reyes</p><p data-node-id="dudl5dsvsu" class="x-cap">Developer tools and engineering teams.</p></div><span data-node-id="m3q6gy7fp0" class="x-tag">Your seat</span></li><li data-node-id="tj4603x3f9" class="x-booked"><span data-node-id="40cdsa32qp" class="x-mono x-mx">NO</span><div data-node-id="otetc78hyz"><p data-node-id="6syhyp0gg1" class="x-name">Nadia Okafor</p><p data-node-id="5uaxqx8y0t" class="x-cap">Climate and hardware.</p></div><span data-node-id="1izfn19l5n" class="x-cap">Booked</span></li><li data-node-id="g72uru5170"><span data-node-id="z6r3cygphn" class="x-mono x-mx">SW</span><div data-node-id="7ry3qdsksi"><p data-node-id="a0vlsjrp6t" class="x-name">Sam Whitfield</p><p data-node-id="2a61gackp1" class="x-cap">Health and clinics.</p></div><a data-node-id="ayvzk45vb2" class="x-btn x-ghost x-sm" href="#">Choose</a></li></ul></article>
+<div data-node-id="tapzfnkh6u" class="x-later"><h2 data-node-id="mgbzhmrwvc" class="x-h3">Later Thursdays</h2><ul data-node-id="xv87vt3339"><li data-node-id="pqid2xqp1k"><span data-node-id="mxp2ysevgm" class="x-mx">THU 26 NOV</span><span data-node-id="q5ikuc2q33" class="x-small">4 seats left</span></li><li data-node-id="wq6y70w1jc"><span data-node-id="8ameu92enx" class="x-mx">THU 3 DEC</span><span data-node-id="l8z0e9y7lu" class="x-small">3 seats left</span></li><li data-node-id="ydfcl9jqdj"><span data-node-id="w6tly6cd53" class="x-mx">THU 10 DEC</span><span data-node-id="5hqplxynni" class="x-small">Full. <a data-node-id="galha2s0zv" class="x-link" href="#">Join the waitlist.</a></span></li></ul><p data-node-id="s7qu4r73dm" class="x-cap">New Thursdays open every Monday at 9am.</p><div data-node-id="cijs6c5umr" class="x-arch x-dim" aria-hidden="true"></div></div>
+</div>
+<div data-node-id="wezmzx1yxf" class="x-panel x-form"><h3 data-node-id="yd1m35f3rq" class="x-day-h">Book your seat.</h3><p data-node-id="i915cytzvs" class="x-small">Every field is needed except the link. Your question stays inside the partnership.</p><p data-node-id="blq3zcuilx" class="x-part"><span data-node-id="hn30jb8u5l" class="x-mx">01</span>The seat</p><div data-node-id="vjpm7tfu0a" class="x-chosen"><span data-node-id="4rutuevnmx" class="x-mono x-mx">TR</span><div data-node-id="p8z9ti0bzd"><p data-node-id="q0vqxbmnnb" class="x-name">Thursday 19 November · Tomás Reyes</p><p data-node-id="4qt7rls10h" class="x-cap">4:00–4:30pm GMT</p></div><a data-node-id="rjwki2mnvx" class="x-link x-small" href="#">Change</a></div><p data-node-id="p3ohz6aggx" class="x-lbl">Joining</p><div data-node-id="cwbw9bf751" class="x-row"><span data-node-id="5wfo32wl0g" class="x-pill x-on">Video</span><span data-node-id="wte7odt9a5" class="x-pill">In person</span></div><p data-node-id="55rhsv6nn1" class="x-part"><span data-node-id="1e4siwenai" class="x-mx">02</span>About you</p><div data-node-id="xxtgt1w66a" class="x-two"><label data-node-id="fyb5o1t0hy" class="x-field"><span data-node-id="1m1bvm5b75" class="x-lbl">Name</span><input data-node-id="kcclisr9lp" class="x-in" type="text" value="Maya Chen"></label><label data-node-id="mqwzndzav3" class="x-field"><span data-node-id="oii26uhkef" class="x-lbl">Email</span><input data-node-id="72vmv25xva" class="x-in" type="email" placeholder="you@company.com"></label></div><label data-node-id="3j8enbn8vz" class="x-field"><span data-node-id="okeghpe1ci" class="x-lbl">Company, in one line</span><span data-node-id="3hq8n6500f" class="x-cap">What it does, and for whom.</span><input data-node-id="muufglhrds" class="x-in x-focus" type="text" value="Shift pay for small kitchens"></label><p data-node-id="i359hl2i7f" class="x-part"><span data-node-id="8e90c7fnan" class="x-mx">03</span>Your question</p><label data-node-id="enwyh7ijzj" class="x-field"><span data-node-id="hm64ntz5l9" class="x-lbl">The hard question</span><span data-node-id="n9lwg8huga" class="x-cap">One question. Plain words. Up to 280 characters.</span><textarea data-node-id="rfaoewj6af" class="x-in x-area" placeholder="Our first sales hire isn’t working. Is it them or us?"></textarea></label><div data-node-id="b3dbqc3brv" class="x-send"><a data-node-id="109spxsvq1" class="x-btn" href="#">Book the seat</a><p data-node-id="quddfqwp6z" class="x-cap">Can’t make it? Give the seat back from your email. No reason needed.</p></div></div>
+</div>
+</section>
+</main>

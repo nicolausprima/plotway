@@ -1,0 +1,16 @@
+{
+  "frames": {
+    "pages/alur-konversi.html": {
+      "width": 1440
+    },
+    "pages/landing.html": {
+      "width": 1440
+    },
+    "pages/page-1.html": {
+      "width": 1440
+    },
+    "pages/pelengkap.html": {
+      "width": 1440
+    }
+  }
+}

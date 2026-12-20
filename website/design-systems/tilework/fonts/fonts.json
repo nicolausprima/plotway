@@ -1,0 +1,14 @@
+[
+  {
+    "family": "Inter",
+    "weight": "100 900",
+    "style": "normal",
+    "file": "fonts/inter-latin.woff2"
+  },
+  {
+    "family": "Doto",
+    "weight": "400 900",
+    "style": "normal",
+    "file": "fonts/doto-latin.woff2"
+  }
+]

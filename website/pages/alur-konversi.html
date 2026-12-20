@@ -1,0 +1,177 @@
+<!-- Design Read: Halaman alur konversi & konvensi Plotway untuk pengguna baru dan kontributor, bahasa visual Tilework (dark calm, Forest Night + Black Moss, aksen Signal Lime tunggal), dial ENERGY 1 / RHYTHM 2 / MOTION 1. -->
+<main data-artboard="Alur Konversi" style="width: 100%; box-sizing: border-box; background: var(--color-surface); color: var(--color-ink); font-family: var(--font-body); font-weight: var(--font-weight-regular); overflow-x: hidden; margin: 0" data-node-id="as4zeg7675">
+  <style data-recto-motion data-node-id="tm2jvuecsn">
+    [data-artboard="Alur Konversi"] a[href] { cursor: pointer; }
+    [data-artboard="Alur Konversi"] a[href]:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: 6px; }
+    [data-artboard="Alur Konversi"] a[href]:hover { opacity: 0.88; }
+    [data-artboard="Alur Konversi"] a[href]:active { opacity: 0.72; }
+    @media (prefers-reduced-motion: reduce) { [data-artboard="Alur Konversi"] * { transition: none !important; animation: none !important; } }
+  </style>
+
+  <header aria-label="Navigasi utama" style="width: 100%; box-sizing: border-box; border-bottom: 1px solid var(--color-border)" data-node-id="2d5ptollay">
+    <div style="box-sizing: border-box; max-width: var(--page-max-width); margin: 0 auto; padding: 12px var(--space-md); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md)" data-node-id="4arzfx2av6">
+      <a href="landing.html" aria-label="Plotway beranda" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--color-ink); text-decoration: none; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-label); letter-spacing: -0.02em; flex: none" data-node-id="zzp6kwg4si">
+        <img src="../assets/logo.svg" width="28" height="28" alt="Logo Plotway" style="display: block; flex: none" data-node-id="mdpmkv5ml5">
+        <span data-node-id="fsa74qy5cc">Plotway</span>
+      </a>
+      <nav aria-label="Menu halaman" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-md); margin-left: auto; font-size: var(--text-body-sm); color: var(--color-ink-muted)" data-node-id="cqlblw4opg">
+        <a href="landing.html#manfaat" style="display: inline-flex; align-items: center; min-height: 44px; color: var(--color-ink-muted); text-decoration: none" data-node-id="koo3ojdu7y">Manfaat</a>
+        <a href="landing.html#fitur" style="display: inline-flex; align-items: center; min-height: 44px; color: var(--color-ink-muted); text-decoration: none" data-node-id="ogoqyukntk">Fitur</a>
+        <a href="landing.html#faq" style="display: inline-flex; align-items: center; min-height: 44px; color: var(--color-ink-muted); text-decoration: none" data-node-id="eg442blcoz">FAQ</a>
+        <a href="alur-konversi.html" style="display: inline-flex; align-items: center; min-height: 44px; color: var(--color-link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px" data-node-id="zzhzclvmbj">Alur Konversi</a>
+        <a href="pelengkap.html" style="display: inline-flex; align-items: center; min-height: 44px; color: var(--color-ink-muted); text-decoration: none" data-node-id="j3wx76md5v">Arsitektur</a>
+      </nav>
+      <a href="#panduan-build" style="display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-body-sm); line-height: var(--leading-label); text-decoration: none; white-space: nowrap; flex: none" data-node-id="ygvz4af4cg">Panduan Build</a>
+    </div>
+  </header>
+
+  <section aria-label="Pengantar alur konversi" style="width: 100%; box-sizing: border-box" data-node-id="tttfq6bewk">
+    <div style="box-sizing: border-box; max-width: var(--page-max-width); margin: 0 auto; padding: clamp(48px, 7vw, 80px) var(--space-md) var(--space-xl)" data-node-id="4hietm5dui">
+      <div style="display: flex; flex-direction: column; gap: var(--space-md); max-width: 760px" data-node-id="nbtqtvshew">
+        <p style="margin: 0; font-size: var(--text-caption); color: var(--color-ink-faint)" data-node-id="l4iukyn7c5">Alur Konversi &amp; Konvensi · Sumber: README.md &amp; ARCHITECTURE.md</p>
+        <h1 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: clamp(38px, 5.5vw, 64px); line-height: var(--leading-heading); letter-spacing: -0.02em; color: var(--color-ink)" data-node-id="gh754s5krh">Empat langkah dari file ke grafik siap pakai.</h1>
+        <p style="margin: 0; font-size: clamp(18px, 2vw, 22px); line-height: var(--leading-subheading); color: var(--color-ink-muted); max-width: 640px" data-node-id="pgw5x6h3xg">Panduan mulai cepat untuk menjalankan Plotway secara lokal di Windows x64, lengkap dengan status UI aplikasi, pipeline data internal, dan konvensi proyek.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="Langkah alur konversi" style="width: 100%; box-sizing: border-box" data-node-id="hhxkk4n2ti">
+    <div style="box-sizing: border-box; max-width: var(--page-max-width); margin: 0 auto; padding: 0 var(--space-md) clamp(56px, 7vw, 88px)" data-node-id="nlppemh77t">
+      <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-lg)" data-node-id="gunldlgmmv">
+        <li style="box-sizing: border-box; padding-top: var(--space-md); border-top: 1px solid var(--color-border); display: flex; flex-direction: column; gap: var(--space-sm)" data-node-id="5qawvu6pvq">
+          <span style="font-family: var(--font-matrix); font-weight: 800; font-size: 32px; line-height: 1; color: var(--color-brand)">01</span>
+          <h2 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-subheading); color: var(--color-ink)" data-node-id="twdhtzvsth">Build atau pasang.</h2>
+          <p style="margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-ink-muted)" data-node-id="zgikly3moq">Jalankan dari source dengan npm run tauri dev, atau buat installer Windows x64 (NSIS) lewat npm run tauri build.</p>
+          <span style="font-size: var(--text-caption); color: var(--color-ink-faint)">Target OS: Windows 10/11 x64 + WebView2</span>
+        </li>
+
+        <li style="box-sizing: border-box; padding-top: var(--space-md); border-top: 1px solid var(--color-border); display: flex; flex-direction: column; gap: var(--space-sm)" data-node-id="asm22s2fdr">
+          <span style="font-family: var(--font-matrix); font-weight: 800; font-size: 32px; line-height: 1; color: var(--color-brand)">02</span>
+          <h2 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-subheading); color: var(--color-ink)" data-node-id="xitdjppoxb">Muat dataset lokal.</h2>
+          <p style="margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-ink-muted)" data-node-id="l2fxvcdudu">Pilih CSV, TSV, JSON, NDJSON, Excel (.xlsx/.xls), Parquet, atau SQLite read-only. Skema Dimension dan Measure terdeteksi otomatis.</p>
+          <span style="font-size: var(--text-caption); color: var(--color-ink-faint)">Preview cepat: 100 baris pertama</span>
+        </li>
+
+        <li style="box-sizing: border-box; padding-top: var(--space-md); border-top: 1px solid var(--color-border); display: flex; flex-direction: column; gap: var(--space-sm)" data-node-id="sm53hlpphb">
+          <span style="font-family: var(--font-matrix); font-weight: 800; font-size: 32px; line-height: 1; color: var(--color-brand)">03</span>
+          <h2 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-subheading); color: var(--color-ink)" data-node-id="gzbmiax24z">Tarik kolom ke shelf.</h2>
+          <p style="margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-ink-muted)" data-node-id="27e6lqmnhn">Letakkan field ke Columns, Rows, Filters, dan Marks. Atur agregasi (SUM, AVG, COUNT, COUNTD), granularitas tanggal, atau rumus fx aman.</p>
+          <span style="font-size: var(--text-caption); color: var(--color-ink-faint)">Debounce query IPC: ~120ms</span>
+        </li>
+
+        <li style="box-sizing: border-box; padding-top: var(--space-md); border-top: 1px solid var(--color-border); display: flex; flex-direction: column; gap: var(--space-sm)" data-node-id="dxdjhv4uis">
+          <span style="font-family: var(--font-matrix); font-weight: 800; font-size: 32px; line-height: 1; color: var(--color-brand)">04</span>
+          <h2 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-subheading); color: var(--color-ink)" data-node-id="oucmn65v2r">Simpan &amp; bagikan.</h2>
+          <p style="margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-ink-muted)" data-node-id="uzrclhdqsu">Simpan state sheet dan dashboard sebagai file .plotway, atau export ke CSV, Parquet, PNG, SVG, dan PDF cetak.</p>
+          <span style="font-size: var(--text-caption); color: var(--color-ink-faint)">Format workspace: JSON .plotway</span>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="panduan-build" aria-label="Panduan build lokal dan status UI" style="width: 100%; box-sizing: border-box; background: var(--color-surface-raised)" data-node-id="h4x5ryttco">
+    <div style="box-sizing: border-box; max-width: var(--page-max-width); margin: 0 auto; padding: var(--space-xl) var(--space-md); display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-xl)" data-node-id="k67dqyn2jy">
+      <div style="display: flex; flex-direction: column; gap: var(--space-md); flex: 1 1 420px; max-width: 540px" data-node-id="3ulqocfdj3">
+        <h2 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: clamp(28px, 4vw, 44px); line-height: var(--leading-title); letter-spacing: -0.02em; color: var(--color-ink)" data-node-id="iyfb3za2q2">Jalankan langsung dari repositori.</h2>
+        <p style="margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-ink-muted)" data-node-id="5simwtaf23">Tautan unduh installer publik belum disediakan (coming soon). Untuk saat ini, build Plotway secara lokal dengan prasyarat Node.js LTS, Rust stable (x86_64-pc-windows-msvc), dan Visual Studio Build Tools C++.</p>
+
+        <div style="box-sizing: border-box; padding: var(--space-md); border-radius: var(--radius-sm); background: var(--color-surface); border: 1px solid var(--color-border); font-family: var(--font-mono); font-size: var(--text-caption); line-height: 1.8; color: var(--color-ink); overflow-x: auto" data-node-id="hqjmngjc5s">
+          npm install<br>
+          npm run tauri dev<br>
+          npm run tauri build<br>
+          cargo check --workspace
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm)" data-node-id="ul5tckogfz">
+          <a href="pelengkap.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 var(--space-md); border-radius: var(--radius-pill); background: var(--color-brand); color: var(--color-on-brand); font-size: var(--text-body); line-height: var(--leading-label); text-decoration: none; white-space: nowrap" data-node-id="htxo5feme6">Lihat Arsitektur Workspace</a>
+          <a href="landing.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 var(--space-md); border-radius: var(--radius-pill); background: transparent; color: var(--color-ink); border: 1px solid var(--color-ink-muted); font-size: var(--text-body); line-height: var(--leading-label); text-decoration: none; white-space: nowrap" data-node-id="fhkd27oobe">Kembali ke Beranda</a>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: var(--space-sm); flex: 1 1 380px; max-width: 520px" data-node-id="eq4i4wwyre">
+        <h3 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-subheading); color: var(--color-ink)" data-node-id="lmabzc3fan">Status antarmuka aplikasi saat runtime.</h3>
+        <div style="box-sizing: border-box; padding: var(--space-md); border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 4px" data-node-id="neihyntjwu">
+          <p style="margin: 0; font-size: var(--text-body-sm); color: var(--color-ink)" data-node-id="jmkklvqpgg">Empty state</p>
+          <p style="margin: 0; font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-ink-muted)" data-node-id="h3muvcn33z">Data Pane kosong dan Shelf kosong menampilkan ajakan membuka file lokal (CSV, Excel, JSON, Parquet, SQLite).</p>
+        </div>
+        <div style="box-sizing: border-box; padding: var(--space-md); border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 4px" data-node-id="xrqmkcwuvz">
+          <p style="margin: 0; font-size: var(--text-body-sm); color: var(--color-ink)" data-node-id="xsmvm3r5sg">Loading state</p>
+          <p style="margin: 0; font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-ink-muted)" data-node-id="zsg5xkfzix">Kueri berat berjalan di spawn_blocking dengan indikator durasi (ms) dan tombol batalkan (cancel_query).</p>
+        </div>
+        <div style="box-sizing: border-box; padding: var(--space-md); border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 4px" data-node-id="akcrlbu5hc">
+          <p style="margin: 0; font-size: var(--text-body-sm); color: var(--color-danger)" data-node-id="e4vardrbgx">Error state</p>
+          <p style="margin: 0; font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-ink-muted)" data-node-id="734gzpgdhy">Semua command mengembalikan IpcError terstruktur (FILE_NOT_FOUND, SCHEMA_ERROR, QUERY_ERROR, QUERY_CANCELLED, IO_ERROR).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="Alur data end-to-end" style="width: 100%; box-sizing: border-box" data-node-id="uyglixdjpg">
+    <div style="box-sizing: border-box; max-width: var(--page-max-width); margin: 0 auto; padding: clamp(56px, 8vw, 96px) var(--space-md) 0" data-node-id="ljgt6am7kq">
+      <div style="display: flex; flex-direction: column; gap: var(--space-sm); max-width: 720px; margin-bottom: var(--space-lg)" data-node-id="xmlxnpr3jd">
+        <h2 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: clamp(30px, 4.5vw, 48px); line-height: var(--leading-heading); letter-spacing: -0.02em; color: var(--color-ink)" data-node-id="uhlr3tiptk">Alur data dari drag shelf ke grafik.</h2>
+        <p style="margin: 0; font-size: var(--text-body); line-height: var(--leading-body); color: var(--color-ink-muted)" data-node-id="ku6x6yztwk">Setiap interaksi diubah menjadi VizSpec ringkas, dikompilasi ke Polars LazyFrame di Rust, lalu dirender ke Canvas ECharts.</p>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-md)" data-node-id="6gf52k6lex">
+        <article style="box-sizing: border-box; padding: var(--space-md); border-radius: var(--radius-md); background: var(--color-surface-raised); display: flex; flex-direction: column; gap: var(--space-xs)" data-node-id="zzl2ooqpxk">
+          <p style="margin: 0; font-size: var(--text-caption); color: var(--color-brand)" data-node-id="pjyew5agxc">Tahap 1</p>
+          <h3 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-body); color: var(--color-ink)" data-node-id="vxyakby62o">UI &amp; VizSpec</h3>
+          <p style="margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-ink-muted)" data-node-id="6hcb3lb7py">Svelte 5 memperbarui state shelf &amp; Undo/Redo, lalu memanggil execute_viz dengan debounce ~120ms.</p>
+        </article>
+
+        <article style="box-sizing: border-box; padding: var(--space-md); border-radius: var(--radius-md); background: var(--color-surface-raised); display: flex; flex-direction: column; gap: var(--space-xs)" data-node-id="6pp44kkqgb">
+          <p style="margin: 0; font-size: var(--text-caption); color: var(--color-brand)" data-node-id="ky4pdioksv">Tahap 2</p>
+          <h3 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-body); color: var(--color-ink)" data-node-id="2l7bjljioh">Tauri v2 IPC</h3>
+          <p style="margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-ink-muted)" data-node-id="4jfeci2wmd">Command async menjalankan tugas di spawn_blocking dan mendukung cancel_query berbasis request_id.</p>
+        </article>
+
+        <article style="box-sizing: border-box; padding: var(--space-md); border-radius: var(--radius-md); background: var(--color-surface-raised); display: flex; flex-direction: column; gap: var(--space-xs)" data-node-id="ywftrn4vid">
+          <p style="margin: 0; font-size: var(--text-caption); color: var(--color-brand)" data-node-id="lerxzdbabo">Tahap 3</p>
+          <h3 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-body); color: var(--color-ink)" data-node-id="nseyoilhog">Polars LazyFrame</h3>
+          <p style="margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-ink-muted)" data-node-id="nz46m3d6qv">Filter pushdown, calculated field, group_by, agregasi, sort, dan limit dieksekusi kolumnar di Rust.</p>
+        </article>
+
+        <article style="box-sizing: border-box; padding: var(--space-md); border-radius: var(--radius-md); background: var(--color-surface-raised); display: flex; flex-direction: column; gap: var(--space-xs)" data-node-id="wfzjhxnwnl">
+          <p style="margin: 0; font-size: var(--text-caption); color: var(--color-brand)" data-node-id="z2q5tewlli">Tahap 4</p>
+          <h3 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-body); color: var(--color-ink)" data-node-id="7pitxakrf5">ECharts Canvas</h3>
+          <p style="margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-ink-muted)" data-node-id="qk56uysyzl">Hanya VizResult kompak (default maks 10.000 bucket) yang kembali ke adapter.ts untuk dirender.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="Konvensi proyek dan keamanan" style="width: 100%; box-sizing: border-box" data-node-id="iwszvpgnfn">
+    <div style="box-sizing: border-box; max-width: var(--page-max-width); margin: 0 auto; padding: clamp(56px, 8vw, 88px) var(--space-md)" data-node-id="4wt2i2nqfb">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-md)" data-node-id="x6xxs2yetn">
+        <article style="box-sizing: border-box; padding: var(--space-lg); border-radius: var(--radius-md); background: var(--color-surface-raised); display: flex; flex-direction: column; gap: var(--space-xs)" data-node-id="pdfv3ytlvn">
+          <h3 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-body); color: var(--color-ink)" data-node-id="jrdvvsp6iw">Konvensi file .plotway.</h3>
+          <p style="margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-ink-muted)" data-node-id="lg6ogq5j7z">Seluruh state sheet, shelf, filter, format angka, dan dashboard disimpan sebagai JSON. Kredensial DB disimpan lewat OS keyring.</p>
+        </article>
+        <article style="box-sizing: border-box; padding: var(--space-lg); border-radius: var(--radius-md); background: var(--color-surface-raised); display: flex; flex-direction: column; gap: var(--space-xs)" data-node-id="fse4y5ek2o">
+          <h3 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-body); color: var(--color-ink)" data-node-id="hpdzum7ddb">Konvensi kueri read-only.</h3>
+          <p style="margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-ink-muted)" data-node-id="jo3p2labon">Konektor SQL menolak pernyataan tulis. Hanya SELECT dan WITH yang diizinkan untuk menjaga integritas database sumber.</p>
+        </article>
+        <article style="box-sizing: border-box; padding: var(--space-lg); border-radius: var(--radius-md); background: var(--color-surface-raised); display: flex; flex-direction: column; gap: var(--space-xs)" data-node-id="rql3uqplse">
+          <h3 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-body); color: var(--color-ink)" data-node-id="dnixpyu3fz">Konvensi error IPC seragam.</h3>
+          <p style="margin: 0; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-ink-muted)" data-node-id="czrcd4xbof">Semua command mengembalikan Result&lt;T, IpcError&gt; dengan kode terstruktur agar UI dapat menampilkan pesan yang jelas.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <footer aria-label="Footer" style="width: 100%; box-sizing: border-box; border-top: 1px solid var(--color-border)" data-node-id="jbgz5rp34a">
+    <div style="box-sizing: border-box; max-width: var(--page-max-width); margin: 0 auto; padding: var(--space-md); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg)" data-node-id="s7s6dsqvno">
+      <a href="landing.html" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--color-ink); text-decoration: none; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: var(--text-body)" data-node-id="4otxyzqwux">
+        <img src="../assets/logo.svg" width="22" height="22" alt="Logo Plotway" style="display: block; flex: none" data-node-id="7pwegeerts">
+        <span data-node-id="f5auuxf2ql">Plotway</span>
+      </a>
+      <p style="margin: 0; font-size: var(--text-caption); color: var(--color-ink-faint)" data-node-id="tjothi3yuw">Desktop visual analytics · Rust, Polars &amp; Tauri v2.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: var(--space-md); margin-left: auto; font-size: var(--text-caption)" data-node-id="hw6apf4q6a">
+        <a href="landing.html" style="display: inline-flex; align-items: center; min-height: 44px; color: var(--color-ink-muted); text-decoration: none" data-node-id="6fbggjzxt7">Beranda</a>
+        <a href="pelengkap.html" style="display: inline-flex; align-items: center; min-height: 44px; color: var(--color-ink-muted); text-decoration: none" data-node-id="x46yckriuv">Arsitektur</a>
+        <span style="display: inline-flex; align-items: center; min-height: 44px; color: var(--color-ink-faint)" data-node-id="aze3uqbjyf">Lisensi MIT · 100% Lokal</span>
+      </div>
+    </div>
+  </footer>
+</main>
