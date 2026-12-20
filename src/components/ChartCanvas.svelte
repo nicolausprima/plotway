@@ -63,6 +63,8 @@
   let chartEl = $state<HTMLDivElement | null>(null);
   let chart: echarts.ECharts | null = null;
   let resizeObserver: ResizeObserver | null = null;
+  let lastRowsRef: unknown = null;
+  let lastChartKind: string | null = null;
   let showDetail = $state(false);
 
   const isTable = $derived(result?.effective_chart === "table" || (spec.chart_type === "table" && !!tablePage));
@@ -116,7 +118,14 @@
     }
 
     const opt = buildEChartsOption(result, spec, crossFilter);
-    chart.setOption(opt, { notMerge: true });
+    const sameDataAndKind =
+      lastRowsRef === result.rows && lastChartKind === result.effective_chart;
+    chart.setOption(
+      sameDataAndKind ? { ...opt, animation: false } : opt,
+      { notMerge: true }
+    );
+    lastRowsRef = result.rows;
+    lastChartKind = result.effective_chart;
   });
 
   onDestroy(() => {

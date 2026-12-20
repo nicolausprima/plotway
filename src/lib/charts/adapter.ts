@@ -124,6 +124,11 @@ export function buildEChartsOption(
 
   const fmtAxis = (v: number) =>
     formatValueWithOptions(v, numFmtKind === "default" ? "compact" : numFmtKind, numDecimals);
+  const fmtTooltipValue = (v: unknown) => {
+    if (typeof v === "number") return formatValueWithOptions(v, numFmtKind, numDecimals);
+    const n = Number(v);
+    return Number.isFinite(n) ? formatValueWithOptions(n, numFmtKind, numDecimals) : String(v ?? "-");
+  };
   const labelFor = (colName: string) =>
     spec.options?.metric_labels?.[colName]?.trim() || colName;
   const dimCols = result.columns
@@ -151,6 +156,7 @@ export function buildEChartsOption(
       borderWidth: 1,
       textStyle: { color: "#18181B", fontSize: 12 },
       extraCssText: "box-shadow: 0 4px 16px rgba(24,24,27,0.10); border-radius: 6px;",
+      valueFormatter: fmtTooltipValue,
     },
     grid: buildGridConfig(showLegendOpt ?? false, legendPos),
   };
@@ -234,6 +240,7 @@ export function buildEChartsOption(
         borderColor: "#E5E7EB",
         borderWidth: 1,
         textStyle: { color: "#18181B", fontSize: 12 },
+        valueFormatter: fmtTooltipValue,
       },
       legend: buildLegendConfig(pieLegendShow, pieLegendPos),
       series: [
@@ -277,6 +284,7 @@ export function buildEChartsOption(
         borderColor: "#E5E7EB",
         borderWidth: 1,
         textStyle: { color: "#18181B", fontSize: 12 },
+        valueFormatter: fmtTooltipValue,
       },
       grid: buildGridConfig(false, legendPos, true),
       xAxis: {
