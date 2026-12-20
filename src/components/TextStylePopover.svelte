@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { TextStyle } from "../lib/types";
+  import Icon from "./Icon.svelte";
 
   interface Props {
     x: number;
@@ -157,27 +158,30 @@
       class:active={(style.align ?? "left") === "left"}
       type="button"
       title="Align Left"
+      aria-label="Align Left"
       onclick={() => patch({ align: "left" })}
     >
-      L
+      <Icon name="align_left" size={13} />
     </button>
     <button
       class="ts-btn"
       class:active={style.align === "center"}
       type="button"
       title="Align Center"
+      aria-label="Align Center"
       onclick={() => patch({ align: "center" })}
     >
-      C
+      <Icon name="align_center" size={13} />
     </button>
     <button
       class="ts-btn"
       class:active={style.align === "right"}
       type="button"
       title="Align Right"
+      aria-label="Align Right"
       onclick={() => patch({ align: "right" })}
     >
-      R
+      <Icon name="align_right" size={13} />
     </button>
   </div>
 
@@ -351,6 +355,9 @@
 
   .ts-btn {
     flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     height: 26px;
     border-radius: var(--radius-xs);
     border: 1px solid var(--border-default);

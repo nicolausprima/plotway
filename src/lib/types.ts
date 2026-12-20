@@ -147,6 +147,8 @@ export interface VizOptions {
   number_format?: NumberFormatKind;
   decimals?: number;
   title_style?: TextStyle;
+  metric_labels?: Record<string, string>;
+  background_color?: string;
 }
 
 export interface CalcFieldSpec {
@@ -207,6 +209,10 @@ export interface ProjectDashWidget {
   kind: "sheet" | "text" | "divider" | "blank";
   sheet_id?: string;
   text?: string;
+  text_style?: TextStyle;
+  bg_color?: string;
+  border_color?: string;
+  show_border?: boolean;
   col_span: 1 | 2;
   height_px: number;
   x: number;
@@ -220,7 +226,16 @@ export interface ProjectDashboard {
   size_mode: "auto" | "1280x720" | "1600x900" | "1120x790";
   show_title: boolean;
   title: string;
+  title_style?: TextStyle;
+  bg_color?: string;
   widgets: ProjectDashWidget[];
+}
+
+export interface PlotwayVizTemplate {
+  format: "plotway_viz";
+  version: 1;
+  name: string;
+  spec: VizSpec;
 }
 
 export interface ProjectFile {

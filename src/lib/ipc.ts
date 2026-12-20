@@ -129,14 +129,27 @@ export async function loadProject(path: string): Promise<ProjectFile> {
 
 export async function pickExportFile(
   defaultName: string,
-  extension: "csv" | "parquet" | "png" | "svg"
+  extension: "csv" | "parquet" | "png" | "svg" | "pwviz"
 ): Promise<string | null> {
   if (!isTauri()) return null;
   const selected = await save({
     defaultPath: defaultName,
-    filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
+    filters: [{ name: extension === "pwviz" ? "Plotway Viz Template" : extension.toUpperCase(), extensions: [extension] }],
   });
   return typeof selected === "string" ? selected : null;
+}
+
+export async function pickVizTemplateOpenFile(): Promise<string | null> {
+  if (!isTauri()) return null;
+  const selected = await open({
+    multiple: false,
+    filters: [{ name: "Plotway Viz Template", extensions: ["pwviz", "json"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function readTextFile(path: string): Promise<string> {
+  return invoke<string>("read_text_file", { path });
 }
 
 export async function exportData(

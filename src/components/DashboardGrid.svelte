@@ -18,6 +18,9 @@
     sheetId?: string;
     text?: string;
     textStyle?: TextStyle;
+    bgColor?: string;
+    borderColor?: string;
+    showBorder?: boolean;
     // Tiled mode
     colSpan: 1 | 2;
     heightPx: number;
@@ -54,8 +57,11 @@
   let showTitle = $state(true);
   let dashTitle = $state("Main Dashboard");
   let dashTitleStyle = $state<TextStyle>({ font_size: 16, bold: true, align: "left", color: "#18181B" });
+  let dashBgColor = $state("#F7F7F8");
   let styleMenu = $state<{ target: "title" | string; x: number; y: number } | null>(null);
   let selectedId = $state<string | null>(null);
+
+  const bgSwatches = ["#FFFFFF", "#F7F7F8", "#EFF6FF", "#F0FDF4", "#FEFCE8", "#18181B"];
 
   function toCssTextStyle(s?: TextStyle, fallbackSize = 14, fallbackBold = false): string {
     const family =
@@ -97,11 +103,17 @@
         sizeMode = savedDashboard.size_mode || "auto";
         showTitle = savedDashboard.show_title;
         dashTitle = savedDashboard.title || "Main Dashboard";
+        if (savedDashboard.title_style) dashTitleStyle = savedDashboard.title_style;
+        if (savedDashboard.bg_color) dashBgColor = savedDashboard.bg_color;
         widgets = savedDashboard.widgets.map((w) => ({
           id: w.id,
           kind: w.kind,
           sheetId: w.sheet_id,
           text: w.text,
+          textStyle: w.text_style,
+          bgColor: w.bg_color,
+          borderColor: w.border_color,
+          showBorder: w.show_border,
           colSpan: w.col_span === 2 ? 2 : 1,
           heightPx: w.height_px || 320,
           x: w.x,
@@ -134,11 +146,17 @@
       size_mode: sizeMode,
       show_title: showTitle,
       title: dashTitle,
+      title_style: dashTitleStyle,
+      bg_color: dashBgColor,
       widgets: widgets.map((w) => ({
         id: w.id,
         kind: w.kind,
         sheet_id: w.sheetId,
         text: w.text,
+        text_style: w.textStyle,
+        bg_color: w.bgColor,
+        border_color: w.borderColor,
+        show_border: w.showBorder,
         col_span: w.colSpan,
         height_px: w.heightPx,
         x: w.x,
@@ -403,6 +421,29 @@
           <input type="checkbox" bind:checked={showTitle} />
           <span>Show dashboard title</span>
         </label>
+
+        <section class="side-sec">
+          <div class="panel-label">Canvas Background</div>
+          <div class="bg-row">
+            {#each bgSwatches as hex (hex)}
+              <button
+                class="bg-swatch"
+                class:selected={dashBgColor.toLowerCase() === hex.toLowerCase()}
+                type="button"
+                style="background:{hex};"
+                title={hex}
+                aria-label="Canvas background {hex}"
+                onclick={() => (dashBgColor = hex)}
+              ></button>
+            {/each}
+            <input
+              class="bg-picker"
+              type="color"
+              aria-label="Custom canvas background"
+              bind:value={dashBgColor}
+            />
+          </div>
+        </section>
       </div>
     {:else}
       <div class="side-body">
@@ -449,6 +490,49 @@
             </section>
           {/if}
 
+          <section class="side-sec">
+            <div class="panel-label">Card Background & Border</div>
+            <div class="bg-row">
+              {#each bgSwatches as hex (hex)}
+                <button
+                  class="bg-swatch"
+                  class:selected={(selectedWidget.bgColor ?? "#FFFFFF").toLowerCase() === hex.toLowerCase()}
+                  type="button"
+                  style="background:{hex};"
+                  title={hex}
+                  aria-label="Card background {hex}"
+                  onclick={() => updateWidget(selectedWidget!.id, { bgColor: hex })}
+                ></button>
+              {/each}
+              <input
+                class="bg-picker"
+                type="color"
+                aria-label="Custom card background"
+                value={selectedWidget.bgColor ?? "#FFFFFF"}
+                oninput={(e) => updateWidget(selectedWidget!.id, { bgColor: (e.currentTarget as HTMLInputElement).value })}
+              />
+            </div>
+            <label class="title-check">
+              <input
+                type="checkbox"
+                checked={selectedWidget.showBorder ?? true}
+                onchange={(e) => updateWidget(selectedWidget!.id, { showBorder: (e.currentTarget as HTMLInputElement).checked })}
+              />
+              <span>Show card border</span>
+            </label>
+            {#if selectedWidget.showBorder ?? true}
+              <label class="pos-lbl">
+                Border Color
+                <input
+                  class="bg-picker-wide"
+                  type="color"
+                  value={selectedWidget.borderColor ?? "#E5E7EB"}
+                  oninput={(e) => updateWidget(selectedWidget!.id, { borderColor: (e.currentTarget as HTMLInputElement).value })}
+                />
+              </label>
+            {/if}
+          </section>
+
           <button class="btn danger-btn" type="button" onclick={() => removeWidget(selectedWidget!.id)}>
             Remove from Dashboard
           </button>
@@ -459,7 +543,7 @@
   {/if}
 
   <!-- Main Dashboard Canvas -->
-  <div class="dash-scroll">
+  <div class="dash-scroll" style="background:{dashBgColor};">
     <div class="dash-stage" style={canvasStyle} bind:this={canvasEl}>
       {#if showTitle || crossFilter}
         <div class="dash-header-bar">
@@ -502,9 +586,17 @@
             class:selected={!fullscreen && selectedId === w.id}
             class:wide={layoutMode === "tiled" && w.colSpan === 2}
             class:is-divider={w.kind === "divider"}
-            style={layoutMode === "floating"
-              ? `left:${w.x}px; top:${w.y}px; width:${w.w}px; height:${w.h}px;`
-              : `height:${w.heightPx}px;`}
+            style={`${
+              layoutMode === "floating"
+                ? `left:${w.x}px; top:${w.y}px; width:${w.w}px; height:${w.h}px;`
+                : `height:${w.heightPx}px;`
+            }${w.bgColor ? `background:${w.bgColor};` : ""}${
+              w.showBorder === false
+                ? "border-color:transparent;"
+                : w.borderColor
+                  ? `border-color:${w.borderColor};`
+                  : ""
+            }`}
             onpointerdown={() => {
               if (!fullscreen) selectedId = w.id;
             }}
@@ -784,6 +876,47 @@
 
   .danger-btn:hover {
     background: var(--status-danger-bg);
+  }
+
+  .bg-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .bg-swatch {
+    width: 19px;
+    height: 19px;
+    border-radius: 9999px;
+    border: 1px solid rgba(0, 0, 0, 0.16);
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .bg-swatch.selected {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .bg-picker {
+    width: 24px;
+    height: 21px;
+    padding: 0;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-xs);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .bg-picker-wide {
+    width: 100%;
+    height: 26px;
+    padding: 0;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-xs);
+    background: transparent;
+    cursor: pointer;
   }
 
   /* Canvas Scroll Area */

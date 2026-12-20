@@ -13,8 +13,10 @@
     pickExportFile,
     pickProjectOpenFile,
     pickProjectSaveFile,
+    pickVizTemplateOpenFile,
     previewDataset,
     queryTablePage,
+    readTextFile,
     removeDataset,
     saveBinaryBase64,
     saveProject,
@@ -28,6 +30,7 @@
     type FieldSchema,
     type FilterSpec,
     type NumberFormatKind,
+    type PlotwayVizTemplate,
     type ProjectDashboard,
     type ProjectFile,
     type ShelfItem,
@@ -516,10 +519,27 @@
     }
   }
 
-  async function handleExport(fmt: "csv" | "parquet" | "png" | "svg" | "pdf") {
+  async function handleExport(fmt: "csv" | "parquet" | "png" | "svg" | "pdf" | "pwviz") {
     exportMenuOpen = false;
     if (fmt === "pdf") {
       window.print();
+      return;
+    }
+    if (fmt === "pwviz") {
+      try {
+        const path = await pickExportFile(`${activeSheet.name}.pwviz`, "pwviz");
+        if (!path) return;
+        const tpl: PlotwayVizTemplate = {
+          format: "plotway_viz",
+          version: 1,
+          name: activeSheet.name,
+          spec: cloneSpec(spec),
+        };
+        await saveTextFile(path, JSON.stringify(tpl, null, 2));
+        showToast("Template .pwviz exported");
+      } catch (err) {
+        queryError = formatIpcError(err);
+      }
       return;
     }
     if (!activeDatasetId) return;
@@ -547,6 +567,35 @@
         }
       }
       showToast(`Export ${fmt.toUpperCase()} completed`);
+    } catch (err) {
+      queryError = formatIpcError(err);
+    }
+  }
+
+  async function handleImportTemplate() {
+    exportMenuOpen = false;
+    try {
+      const path = await pickVizTemplateOpenFile();
+      if (!path) return;
+      const raw = await readTextFile(path);
+      const parsed = JSON.parse(raw) as Partial<PlotwayVizTemplate>;
+      if (!parsed.spec || parsed.format !== "plotway_viz") {
+        queryError = { message: "Invalid .pwviz template file." };
+        return;
+      }
+      const nextSpec: VizSpec = {
+        ...parsed.spec,
+        dataset_id: activeDatasetId || parsed.spec.dataset_id,
+      };
+      const id = `sheet_${Date.now()}`;
+      const newSheet: SheetState = {
+        id,
+        name: parsed.name || "Imported Viz",
+        spec: nextSpec,
+      };
+      sheets = [...sheets, newSheet];
+      switchToSheet(id);
+      showToast(`Imported template: ${newSheet.name}`);
     } catch (err) {
       queryError = formatIpcError(err);
     }
@@ -904,6 +953,8 @@
             <button type="button" onclick={() => handleExport("png")}>Export PNG (Chart)</button>
             <button type="button" onclick={() => handleExport("svg")}>Export SVG (Chart)</button>
             <button type="button" onclick={() => handleExport("pdf")}>Export PDF (Print)</button>
+            <button type="button" onclick={() => handleExport("pwviz")}>Export Template (.pwviz)</button>
+            <button type="button" onclick={handleImportTemplate}>Import Template (.pwviz)</button>
             <button type="button" onclick={handleCacheParquet}>Cache to Parquet</button>
           </div>
         {/if}
@@ -1050,6 +1101,14 @@
               next.options = { ...(next.options ?? {}), title_style: nextStyle };
               commitSpec(next);
             }}
+            onMetricLabelChange={(colName, label) => {
+              const next = cloneSpec(spec);
+              const labels = { ...(next.options?.metric_labels ?? {}) };
+              if (label.trim()) labels[colName] = label;
+              else delete labels[colName];
+              next.options = { ...(next.options ?? {}), metric_labels: labels };
+              commitSpec(next, false);
+            }}
             {spec}
             result={vizResult}
             {tablePage}
@@ -1165,6 +1224,41 @@
                     decimals: raw === "" ? undefined : Math.max(0, Math.min(4, Number(raw))),
                   };
                   commitSpec(next);
+                }}
+              />
+            </div>
+          </div>
+
+          <div class="inspector-section">
+            <span class="panel-label">Canvas Background</span>
+            <div class="bg-row">
+              {#each ["#FFFFFF", "#F7F7F8", "#EFF6FF", "#F0FDF4", "#FEFCE8", "#18181B"] as hex (hex)}
+                <button
+                  class="bg-swatch"
+                  class:selected={(spec.options?.background_color ?? "#FFFFFF").toLowerCase() === hex.toLowerCase()}
+                  type="button"
+                  style="background:{hex};"
+                  title={hex}
+                  aria-label="Background {hex}"
+                  onclick={() => {
+                    const next = cloneSpec(spec);
+                    next.options = { ...(next.options ?? {}), background_color: hex };
+                    commitSpec(next);
+                  }}
+                ></button>
+              {/each}
+              <input
+                class="bg-picker"
+                type="color"
+                aria-label="Custom background"
+                value={spec.options?.background_color ?? "#FFFFFF"}
+                oninput={(e) => {
+                  const next = cloneSpec(spec);
+                  next.options = {
+                    ...(next.options ?? {}),
+                    background_color: (e.currentTarget as HTMLInputElement).value,
+                  };
+                  commitSpec(next, false);
                 }}
               />
             </div>
@@ -1753,6 +1847,38 @@
     flex-direction: column;
     gap: 6px;
     margin-top: 8px;
+  }
+
+  .bg-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+
+  .bg-swatch {
+    width: 19px;
+    height: 19px;
+    border-radius: 9999px;
+    border: 1px solid rgba(0, 0, 0, 0.16);
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .bg-swatch.selected {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .bg-picker {
+    width: 24px;
+    height: 21px;
+    padding: 0;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-xs);
+    background: transparent;
+    cursor: pointer;
   }
 
   .statusbar {

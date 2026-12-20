@@ -13,6 +13,7 @@
     editableTitle?: boolean;
     onTitleChange?: (next: string) => void;
     onTitleStyleChange?: (next: TextStyle) => void;
+    onMetricLabelChange?: (colName: string, label: string) => void;
     spec: VizSpec;
     result: VizResult | null;
     tablePage: TablePage | null;
@@ -28,6 +29,7 @@
     editableTitle = false,
     onTitleChange,
     onTitleStyleChange,
+    onMetricLabelChange,
     spec,
     result,
     tablePage,
@@ -62,6 +64,11 @@
   const isTable = $derived(result?.effective_chart === "table" || (spec.chart_type === "table" && !!tablePage));
   const isPivot = $derived(spec.chart_type === "pivot" || result?.effective_chart === "pivot");
   const isKpi = $derived(result?.effective_chart === "kpi");
+  const frameBg = $derived(spec.options?.background_color || "");
+
+  function metricDisplayName(colName: string): string {
+    return spec.options?.metric_labels?.[colName]?.trim() || colName;
+  }
 
   export function exportChartUrl(type: "png" | "svg"): string | null {
     if (!chart) return null;
@@ -109,7 +116,11 @@
   });
 </script>
 
-<section class="canvas-frame" aria-label="Visualization Canvas">
+<section
+  class="canvas-frame"
+  aria-label="Visualization Canvas"
+  style={frameBg ? `background:${frameBg};` : ""}
+>
   {#if title && (result || tablePage || editableTitle)}
     <div class="viz-title-bar">
       {#if editableTitle && onTitleChange}
@@ -166,7 +177,19 @@
     <div class="kpi-wrap">
       {#each result.columns as col, i (col.name)}
         <div class="kpi-card">
-          <div class="kpi-label">{col.name}</div>
+          {#if onMetricLabelChange}
+            <input
+              class="kpi-label-input"
+              type="text"
+              spellcheck="false"
+              value={metricDisplayName(col.name)}
+              title="Click to rename KPI label"
+              aria-label="KPI label"
+              oninput={(e) => onMetricLabelChange(col.name, (e.currentTarget as HTMLInputElement).value)}
+            />
+          {:else}
+            <div class="kpi-label">{metricDisplayName(col.name)}</div>
+          {/if}
           <div class="kpi-value tabular-nums">
             {result.rows[0] ? formatCell(result.rows[0][i], spec.options?.number_format, spec.options?.decimals) : "-"}
           </div>
@@ -405,6 +428,30 @@
     font-weight: 500;
     color: var(--text-secondary);
     margin-bottom: 6px;
+  }
+
+  .kpi-label-input {
+    width: 100%;
+    padding: 1px 4px;
+    margin-bottom: 5px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-align: center;
+  }
+
+  .kpi-label-input:hover {
+    background: var(--bg-surface-subtle);
+  }
+
+  .kpi-label-input:focus {
+    outline: none;
+    border-color: var(--border-default);
+    background: var(--bg-surface);
   }
 
   .kpi-value {

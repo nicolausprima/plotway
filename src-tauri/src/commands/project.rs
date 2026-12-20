@@ -24,6 +24,14 @@ pub struct ProjectDashWidget {
     pub sheet_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_style: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bg_color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub border_color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_border: Option<bool>,
     pub col_span: u8,
     pub height_px: u32,
     pub x: i32,
@@ -42,6 +50,10 @@ pub struct ProjectDashboard {
     pub show_title: bool,
     #[serde(default)]
     pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_style: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bg_color: Option<String>,
     #[serde(default)]
     pub widgets: Vec<ProjectDashWidget>,
 }

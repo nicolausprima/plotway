@@ -29,7 +29,13 @@ pub async fn export_data(
 #[tauri::command]
 pub fn save_text_file(path: String, content: String) -> Result<(), IpcError> {
     fs::write(&path, content.as_bytes())
-        .map_err(|e| IpcError::from(CoreError::io("Gagal menyimpan file teks.", Some(e.to_string()))))
+        .map_err(|e| IpcError::from(CoreError::io("Failed to save text file.", Some(e.to_string()))))
+}
+
+#[tauri::command]
+pub fn read_text_file(path: String) -> Result<String, IpcError> {
+    fs::read_to_string(&path)
+        .map_err(|e| IpcError::from(CoreError::io("Failed to read text file.", Some(e.to_string()))))
 }
 
 #[tauri::command]
