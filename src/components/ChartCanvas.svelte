@@ -22,6 +22,8 @@
     onCancelQuery: () => void;
     onTablePageChange: (offset: number) => void;
     onPointClick?: (field: string, value: string) => void;
+    crossFilter?: { field: string; value: string } | null;
+    onClearCrossFilter?: () => void;
   }
 
   let {
@@ -38,6 +40,8 @@
     onCancelQuery,
     onTablePageChange,
     onPointClick,
+    crossFilter = null,
+    onClearCrossFilter,
   }: Props = $props();
   let titleStyleMenu = $state<{ x: number; y: number } | null>(null);
 
@@ -104,9 +108,14 @@
           onPointClick(dimCol.name, String(val));
         }
       });
+      chart.getZr().on("click", (params) => {
+        if (!params.target && onClearCrossFilter) {
+          onClearCrossFilter();
+        }
+      });
     }
 
-    const opt = buildEChartsOption(result, spec);
+    const opt = buildEChartsOption(result, spec, crossFilter);
     chart.setOption(opt, { notMerge: true });
   });
 

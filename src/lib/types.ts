@@ -149,6 +149,11 @@ export interface VizOptions {
   title_style?: TextStyle;
   metric_labels?: Record<string, string>;
   background_color?: string;
+  show_legend?: boolean;
+  legend_position?: "top" | "bottom" | "left" | "right";
+  show_gridlines?: boolean;
+  show_axis_lines?: boolean;
+  color_palette?: string;
 }
 
 export interface CalcFieldSpec {

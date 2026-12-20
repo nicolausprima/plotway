@@ -48,6 +48,7 @@
     type DropZoneId,
     type PointerDragSnapshot,
   } from "./lib/utils/dnd";
+  import { COLOR_PALETTES } from "./lib/charts/adapter";
   import { checkForUpdate, type UpdateInfo } from "./lib/utils/updater";
   import ChartCanvas from "./components/ChartCanvas.svelte";
   import DashboardGrid from "./components/DashboardGrid.svelte";
@@ -106,6 +107,7 @@
   let showCalcModal = $state(false);
   let showJoinModal = $state(false);
   let showDbModal = $state(false);
+  let showLegendModal = $state(false);
   let toast = $state<string | null>(null);
   let updateInfo = $state<UpdateInfo | null>(null);
   let dragSnap = $state<PointerDragSnapshot>({
@@ -284,9 +286,15 @@
     e.preventDefault();
     tabMenu = null;
     appMenu = {
-      x: Math.min(e.clientX, window.innerWidth - 185),
-      y: Math.min(e.clientY, window.innerHeight - 155),
+      x: Math.min(e.clientX, window.innerWidth - 210),
+      y: Math.min(e.clientY, window.innerHeight - 310),
     };
+  }
+
+  function updateVizOption(patch: Partial<NonNullable<VizSpec["options"]>>) {
+    const next = cloneSpec(spec);
+    next.options = { ...(next.options ?? {}), ...patch };
+    commitSpec(next);
   }
 
   function undo() {
@@ -765,6 +773,14 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape" && crossFilter) {
+      crossFilter = null;
+      return;
+    }
+    if (e.key === "Escape" && showLegendModal) {
+      showLegendModal = false;
+      return;
+    }
     if (e.key === "Escape" && isFullscreen) {
       isFullscreen = false;
       return;
@@ -1250,6 +1266,77 @@
           </div>
 
           <div class="inspector-section">
+            <span class="panel-label">Color Theme</span>
+            <div class="palette-grid">
+              {#each COLOR_PALETTES as pal (pal.id)}
+                <button
+                  class="palette-chip"
+                  class:selected={(spec.options?.color_palette ?? "default") === pal.id}
+                  type="button"
+                  onclick={() => updateVizOption({ color_palette: pal.id })}
+                >
+                  <span class="palette-dots" aria-hidden="true">
+                    {#each pal.colors.slice(0, 4) as dot (dot)}
+                      <span class="palette-dot" style="background:{dot};"></span>
+                    {/each}
+                  </span>
+                  <span class="palette-name">{pal.label}</span>
+                </button>
+              {/each}
+            </div>
+          </div>
+
+          <div class="inspector-section">
+            <span class="panel-label">Legend &amp; Grid</span>
+            <div class="toggle-stack">
+              <label class="insp-check">
+                <input
+                  type="checkbox"
+                  checked={spec.options?.show_legend ?? ((vizResult?.columns.filter((c) => c.role === "measure").length ?? 0) > 1 || spec.chart_type === "pie" || spec.chart_type === "donut")}
+                  onchange={(e) => updateVizOption({ show_legend: (e.currentTarget as HTMLInputElement).checked })}
+                />
+                <span>Show Legend</span>
+              </label>
+              <div class="seg-row" role="group" aria-label="Legend position">
+                {#each ["top", "bottom", "left", "right"] as pos (pos)}
+                  <button
+                    class="seg-btn"
+                    class:active={(spec.options?.legend_position ?? (spec.chart_type === "pie" || spec.chart_type === "donut" ? "bottom" : "top")) === pos}
+                    type="button"
+                    onclick={() => updateVizOption({ show_legend: true, legend_position: pos as "top" | "bottom" | "left" | "right" })}
+                  >
+                    {pos[0].toUpperCase() + pos.slice(1)}
+                  </button>
+                {/each}
+              </div>
+              <button
+                class="btn btn-sm"
+                type="button"
+                disabled={!vizResult || vizResult.columns.filter((c) => c.role === "measure").length === 0}
+                onclick={() => (showLegendModal = true)}
+              >
+                Edit Legend Labels...
+              </button>
+              <label class="insp-check">
+                <input
+                  type="checkbox"
+                  checked={spec.options?.show_gridlines ?? true}
+                  onchange={(e) => updateVizOption({ show_gridlines: (e.currentTarget as HTMLInputElement).checked })}
+                />
+                <span>Show Gridlines</span>
+              </label>
+              <label class="insp-check">
+                <input
+                  type="checkbox"
+                  checked={spec.options?.show_axis_lines ?? true}
+                  onchange={(e) => updateVizOption({ show_axis_lines: (e.currentTarget as HTMLInputElement).checked })}
+                />
+                <span>Show Axis Lines</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="inspector-section">
             <span class="panel-label">Canvas Background</span>
             <div class="bg-row">
               {#each ["#FFFFFF", "#F7F7F8", "#EFF6FF", "#F0FDF4", "#FEFCE8", "#18181B"] as hex (hex)}
@@ -1396,6 +1483,48 @@
   />
 {/if}
 
+{#if showLegendModal && vizResult}
+  <div
+    class="modal-backdrop"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) showLegendModal = false;
+    }}
+  >
+    <div class="legend-modal" role="dialog" aria-label="Edit Legend Labels">
+      <div class="legend-modal-hdr">
+        <h3>Edit Legend Labels</h3>
+        <button class="act-close" type="button" onclick={() => (showLegendModal = false)}>×</button>
+      </div>
+      <div class="legend-modal-body">
+        {#each vizResult.columns.filter((c) => c.role === "measure") as col (col.name)}
+          <label class="legend-field">
+            <span class="legend-col-name mono">{col.name}</span>
+            <input
+              class="input"
+              type="text"
+              placeholder={col.name}
+              value={spec.options?.metric_labels?.[col.name] ?? ""}
+              oninput={(e) => {
+                const val = (e.currentTarget as HTMLInputElement).value;
+                const next = cloneSpec(spec);
+                const labels = { ...(next.options?.metric_labels ?? {}) };
+                if (val.trim()) labels[col.name] = val;
+                else delete labels[col.name];
+                next.options = { ...(next.options ?? {}), metric_labels: labels };
+                commitSpec(next, false);
+              }}
+            />
+          </label>
+        {/each}
+      </div>
+      <div class="legend-modal-ftr">
+        <button class="btn btn-sm" type="button" onclick={() => (showLegendModal = false)}>Done</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
 {#if tabMenu}
   <button
     class="ctx-backdrop"
@@ -1462,6 +1591,66 @@
       <span>Export PDF</span>
       <span class="ctx-key">Ctrl+P</span>
     </button>
+    {#if !isDashboard && vizResult}
+      {@const legendOn = spec.options?.show_legend ?? ((vizResult.columns.filter((c) => c.role === "measure").length > 1) || spec.chart_type === "pie" || spec.chart_type === "donut")}
+      {@const gridOn = spec.options?.show_gridlines ?? true}
+      {@const axisOn = spec.options?.show_axis_lines ?? true}
+      <div class="ctx-sep"></div>
+      <button
+        type="button"
+        onclick={() => {
+          updateVizOption({ show_legend: !legendOn });
+          appMenu = null;
+        }}
+      >
+        <span>{legendOn ? "Hide Legend" : "Show Legend"}</span>
+        <span class="ctx-check">{legendOn ? "✓" : ""}</span>
+      </button>
+      <div class="ctx-pos-row" role="group" aria-label="Legend position">
+        {#each ["top", "bottom", "left", "right"] as pos (pos)}
+          <button
+            type="button"
+            class="ctx-pos-btn"
+            class:active={(spec.options?.legend_position ?? (spec.chart_type === "pie" || spec.chart_type === "donut" ? "bottom" : "top")) === pos}
+            onclick={() => {
+              updateVizOption({ show_legend: true, legend_position: pos as "top" | "bottom" | "left" | "right" });
+              appMenu = null;
+            }}
+          >
+            {pos[0].toUpperCase()}
+          </button>
+        {/each}
+      </div>
+      <button
+        type="button"
+        onclick={() => {
+          appMenu = null;
+          showLegendModal = true;
+        }}
+      >
+        <span>Edit Legend Labels...</span>
+      </button>
+      <button
+        type="button"
+        onclick={() => {
+          updateVizOption({ show_gridlines: !gridOn });
+          appMenu = null;
+        }}
+      >
+        <span>{gridOn ? "Hide Gridlines" : "Show Gridlines"}</span>
+        <span class="ctx-check">{gridOn ? "✓" : ""}</span>
+      </button>
+      <button
+        type="button"
+        onclick={() => {
+          updateVizOption({ show_axis_lines: !axisOn });
+          appMenu = null;
+        }}
+      >
+        <span>{axisOn ? "Hide Axis Lines" : "Show Axis Lines"}</span>
+        <span class="ctx-check">{axisOn ? "✓" : ""}</span>
+      </button>
+    {/if}
     <div class="ctx-sep"></div>
     <button
       type="button"
@@ -1939,6 +2128,191 @@
     border-radius: var(--radius-xs);
     background: transparent;
     cursor: pointer;
+  }
+
+  .palette-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    margin-top: 8px;
+  }
+
+  .palette-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 6px 7px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    cursor: pointer;
+  }
+
+  .palette-chip:hover {
+    background: var(--bg-surface-subtle);
+  }
+
+  .palette-chip.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+
+  .palette-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .palette-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 9999px;
+  }
+
+  .palette-name {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  .toggle-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 8px;
+  }
+
+  .insp-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+
+  .seg-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .seg-btn {
+    padding: 4px 2px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    font-size: 11px;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .seg-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 500;
+  }
+
+  .ctx-check {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .ctx-pos-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+    padding: 2px 6px 4px;
+  }
+
+  .ctx-pos-btn {
+    justify-content: center !important;
+    padding: 3px 0 !important;
+    gap: 0 !important;
+    border: 1px solid var(--border-subtle) !important;
+    font-size: 10.5px !important;
+    font-weight: 600;
+    color: var(--text-secondary) !important;
+  }
+
+  .ctx-pos-btn.active {
+    background: var(--accent) !important;
+    border-color: var(--accent) !important;
+    color: #fff !important;
+  }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(24, 24, 27, 0.25);
+  }
+
+  .legend-modal {
+    width: 340px;
+    max-width: calc(100vw - 32px);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-floating);
+    overflow: hidden;
+  }
+
+  .legend-modal-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .legend-modal-hdr h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .act-close {
+    border: none;
+    background: transparent;
+    font-size: 16px;
+    color: var(--text-muted);
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  .legend-modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    max-height: 300px;
+    overflow: auto;
+  }
+
+  .legend-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .legend-col-name {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .legend-modal-ftr {
+    display: flex;
+    justify-content: flex-end;
+    padding: 8px 14px;
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-surface-subtle);
   }
 
   .statusbar {

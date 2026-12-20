@@ -188,6 +188,16 @@ pub struct VizOptions {
     pub metric_labels: Option<std::collections::HashMap<String, String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background_color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_legend: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legend_position: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_gridlines: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_axis_lines: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color_palette: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

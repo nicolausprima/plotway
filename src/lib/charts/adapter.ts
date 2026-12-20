@@ -26,9 +26,76 @@ export const CHART_PALETTE = [
   "#52525B",
 ];
 
+export interface ColorPalettePreset {
+  id: string;
+  label: string;
+  colors: string[];
+}
+
+export const COLOR_PALETTES: ColorPalettePreset[] = [
+  {
+    id: "default",
+    label: "Default",
+    colors: CHART_PALETTE,
+  },
+  {
+    id: "ocean",
+    label: "Ocean",
+    colors: ["#0369A1", "#0284C7", "#0891B2", "#0D9488", "#14B8A6", "#38BDF8", "#1E40AF", "#6366F1"],
+  },
+  {
+    id: "warm",
+    label: "Warm",
+    colors: ["#C2410C", "#EA580C", "#D97706", "#CA8A04", "#DC2626", "#E11D48", "#B45309", "#F59E0B"],
+  },
+  {
+    id: "forest",
+    label: "Forest",
+    colors: ["#166534", "#15803D", "#0F766E", "#4D7C0F", "#65A30D", "#059669", "#10B981", "#3F6212"],
+  },
+  {
+    id: "mono",
+    label: "Mono",
+    colors: ["#18181B", "#3F3F46", "#52525B", "#71717A", "#A1A1AA", "#27272A", "#D4D4D8", "#09090B"],
+  },
+  {
+    id: "vibrant",
+    label: "Vibrant",
+    colors: ["#2563EB", "#DB2777", "#16A34A", "#EA580C", "#7C3AED", "#0891B2", "#CA8A04", "#DC2626"],
+  },
+];
+
+export function resolvePalette(id?: string): string[] {
+  const found = COLOR_PALETTES.find((p) => p.id === id);
+  return found ? found.colors : CHART_PALETTE;
+}
+
 const GRID_COLOR = "#F1F2F4";
 const AXIS_COLOR = "#D1D5DB";
 const LABEL_COLOR = "#52525B";
+
+function buildLegendConfig(show: boolean, position: string) {
+  if (!show) return { show: false };
+  const baseText = { color: LABEL_COLOR, fontSize: 11 };
+  if (position === "bottom") {
+    return { show: true, bottom: 4, left: "center", orient: "horizontal" as const, textStyle: baseText };
+  }
+  if (position === "left") {
+    return { show: true, left: 4, top: "middle", orient: "vertical" as const, textStyle: baseText };
+  }
+  if (position === "right") {
+    return { show: true, right: 4, top: "middle", orient: "vertical" as const, textStyle: baseText };
+  }
+  return { show: true, top: 2, left: "center", orient: "horizontal" as const, textStyle: baseText };
+}
+
+function buildGridConfig(showLegend: boolean, legendPos: string, isHeatmap = false) {
+  const top = isHeatmap ? 20 : showLegend && legendPos === "top" ? 36 : 22;
+  const bottom = isHeatmap ? 52 : showLegend && legendPos === "bottom" ? 44 : 28;
+  const left = isHeatmap ? 68 : showLegend && legendPos === "left" ? 110 : 48;
+  const right = showLegend && legendPos === "right" ? 110 : isHeatmap ? 24 : 20;
+  return { top, right, bottom, left, containLabel: true };
+}
 
 function colIndex(result: VizResult, name?: string): number {
   if (!name) return -1;
@@ -41,10 +108,20 @@ function toNumber(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-export function buildEChartsOption(result: VizResult, spec: VizSpec): EChartsOption {
+export function buildEChartsOption(
+  result: VizResult,
+  spec: VizSpec,
+  crossFilter?: { field: string; value: string } | null
+): EChartsOption {
   const chart = result.effective_chart;
   const numFmtKind = spec.options?.number_format ?? "default";
   const numDecimals = spec.options?.decimals;
+  const showLegendOpt = spec.options?.show_legend;
+  const legendPos = spec.options?.legend_position ?? "top";
+  const showGridlines = spec.options?.show_gridlines ?? true;
+  const showAxisLines = spec.options?.show_axis_lines ?? true;
+  const palette = resolvePalette(spec.options?.color_palette);
+
   const fmtAxis = (v: number) =>
     formatValueWithOptions(v, numFmtKind === "default" ? "compact" : numFmtKind, numDecimals);
   const labelFor = (colName: string) =>
@@ -55,10 +132,12 @@ export function buildEChartsOption(result: VizResult, spec: VizSpec): EChartsOpt
   const measCols = result.columns
     .map((c, i) => ({ c, i }))
     .filter((x) => x.c.role === "measure");
+  const cfMatchesDim =
+    !!crossFilter && dimCols[0] && dimCols[0].c.name === crossFilter.field;
 
   const base: EChartsOption = {
     backgroundColor: "transparent",
-    color: CHART_PALETTE,
+    color: palette,
     animationDuration: 220,
     textStyle: {
       fontFamily: '"Inter", "Segoe UI", system-ui, sans-serif',
@@ -73,7 +152,7 @@ export function buildEChartsOption(result: VizResult, spec: VizSpec): EChartsOpt
       textStyle: { color: "#18181B", fontSize: 12 },
       extraCssText: "box-shadow: 0 4px 16px rgba(24,24,27,0.10); border-radius: 6px;",
     },
-    grid: { top: 34, right: 20, bottom: 38, left: 56, containLabel: true },
+    grid: buildGridConfig(showLegendOpt ?? false, legendPos),
   };
 
   if (chart === "map") {
@@ -136,10 +215,17 @@ export function buildEChartsOption(result: VizResult, spec: VizSpec): EChartsOpt
   if (chart === "pie" || chart === "donut") {
     const dimIdx = dimCols[0]?.i ?? 0;
     const measIdx = measCols[0]?.i ?? 1;
-    const data = result.rows.map((r) => ({
-      name: String(r[dimIdx] ?? "-"),
-      value: toNumber(r[measIdx]),
-    }));
+    const pieLegendShow = showLegendOpt ?? true;
+    const pieLegendPos = spec.options?.legend_position ?? "bottom";
+    const data = result.rows.map((r) => {
+      const name = String(r[dimIdx] ?? "-");
+      const dimmed = cfMatchesDim && name !== crossFilter!.value;
+      return {
+        name,
+        value: toNumber(r[measIdx]),
+        ...(dimmed ? { itemStyle: { opacity: 0.3 } } : {}),
+      };
+    });
     return {
       ...base,
       tooltip: {
@@ -149,13 +235,13 @@ export function buildEChartsOption(result: VizResult, spec: VizSpec): EChartsOpt
         borderWidth: 1,
         textStyle: { color: "#18181B", fontSize: 12 },
       },
-      legend: { bottom: 4, textStyle: { color: LABEL_COLOR, fontSize: 11 } },
+      legend: buildLegendConfig(pieLegendShow, pieLegendPos),
       series: [
         {
-          name: result.columns[measIdx]?.name ?? "Value",
+          name: labelFor(result.columns[measIdx]?.name ?? "Value"),
           type: "pie",
           radius: chart === "donut" ? ["44%", "70%"] : "68%",
-          center: ["50%", "46%"],
+          center: ["50%", pieLegendShow && pieLegendPos === "bottom" ? "44%" : "50%"],
           itemStyle: { borderColor: "#FFFFFF", borderWidth: 1.5 },
           label: { color: LABEL_COLOR, fontSize: 11 },
           data,
@@ -192,17 +278,17 @@ export function buildEChartsOption(result: VizResult, spec: VizSpec): EChartsOpt
         borderWidth: 1,
         textStyle: { color: "#18181B", fontSize: 12 },
       },
-      grid: { top: 20, right: 24, bottom: 52, left: 68, containLabel: true },
+      grid: buildGridConfig(false, legendPos, true),
       xAxis: {
         type: "category",
         data: xCats,
-        axisLine: { lineStyle: { color: AXIS_COLOR } },
+        axisLine: { show: showAxisLines, lineStyle: { color: AXIS_COLOR } },
         axisLabel: { color: LABEL_COLOR, fontSize: 11 },
       },
       yAxis: {
         type: "category",
         data: yCats,
-        axisLine: { lineStyle: { color: AXIS_COLOR } },
+        axisLine: { show: showAxisLines, lineStyle: { color: AXIS_COLOR } },
         axisLabel: { color: LABEL_COLOR, fontSize: 11 },
       },
       visualMap: {
@@ -248,19 +334,20 @@ export function buildEChartsOption(result: VizResult, spec: VizSpec): EChartsOpt
       }));
       return {
         ...base,
-        legend: { top: 4, textStyle: { color: LABEL_COLOR, fontSize: 11 } },
+        legend: buildLegendConfig(showLegendOpt ?? true, legendPos),
+        grid: buildGridConfig(showLegendOpt ?? true, legendPos),
         xAxis: {
           type: "value",
-          name: result.columns[xIdx]?.name,
-          axisLine: { lineStyle: { color: AXIS_COLOR } },
-          splitLine: { lineStyle: { color: GRID_COLOR } },
+          name: labelFor(result.columns[xIdx]?.name ?? ""),
+          axisLine: { show: showAxisLines, lineStyle: { color: AXIS_COLOR } },
+          splitLine: { show: showGridlines, lineStyle: { color: GRID_COLOR } },
           axisLabel: { color: LABEL_COLOR, formatter: (v: number) => fmtAxis(v) },
         },
         yAxis: {
           type: "value",
-          name: result.columns[yIdx]?.name,
+          name: labelFor(result.columns[yIdx]?.name ?? ""),
           axisLine: { show: false },
-          splitLine: { lineStyle: { color: GRID_COLOR } },
+          splitLine: { show: showGridlines, lineStyle: { color: GRID_COLOR } },
           axisLabel: { color: LABEL_COLOR, formatter: (v: number) => fmtAxis(v) },
         },
         series,
@@ -271,16 +358,16 @@ export function buildEChartsOption(result: VizResult, spec: VizSpec): EChartsOpt
       ...base,
       xAxis: {
         type: "value",
-        name: result.columns[xIdx]?.name,
-        axisLine: { lineStyle: { color: AXIS_COLOR } },
-        splitLine: { lineStyle: { color: GRID_COLOR } },
+        name: labelFor(result.columns[xIdx]?.name ?? ""),
+        axisLine: { show: showAxisLines, lineStyle: { color: AXIS_COLOR } },
+        splitLine: { show: showGridlines, lineStyle: { color: GRID_COLOR } },
         axisLabel: { color: LABEL_COLOR, formatter: (v: number) => fmtAxis(v) },
       },
       yAxis: {
         type: "value",
-        name: result.columns[yIdx]?.name,
+        name: labelFor(result.columns[yIdx]?.name ?? ""),
         axisLine: { show: false },
-        splitLine: { lineStyle: { color: GRID_COLOR } },
+        splitLine: { show: showGridlines, lineStyle: { color: GRID_COLOR } },
         axisLabel: { color: LABEL_COLOR, formatter: (v: number) => fmtAxis(v) },
       },
       series: [
@@ -346,32 +433,35 @@ export function buildEChartsOption(result: VizResult, spec: VizSpec): EChartsOpt
           const row = xDim
             ? result.rows.find((r) => String(r[xDim.i] ?? "-") === cat)
             : undefined;
-          return row ? toNumber(row[mCol.i]) : 0;
+          const val = row ? toNumber(row[mCol.i]) : 0;
+          if (cfMatchesDim && cat !== crossFilter!.value) {
+            return { value: val, itemStyle: { opacity: 0.3 } };
+          }
+          return val;
         }),
       });
     }
   }
 
+  const effectiveShowLegend = showLegendOpt ?? series.length > 1;
   const categoryAxis = {
     type: "category" as const,
     data: categories,
-    axisLine: { lineStyle: { color: AXIS_COLOR } },
+    axisLine: { show: showAxisLines, lineStyle: { color: AXIS_COLOR } },
     axisTick: { show: false },
     axisLabel: { color: LABEL_COLOR, fontSize: 11 },
   };
   const valueAxis = {
     type: "value" as const,
     axisLine: { show: false },
-    splitLine: { lineStyle: { color: GRID_COLOR } },
+    splitLine: { show: showGridlines, lineStyle: { color: GRID_COLOR } },
     axisLabel: { color: LABEL_COLOR, fontSize: 11, formatter: (v: number) => fmtAxis(v) },
   };
 
   return {
     ...base,
-    legend:
-      series.length > 1
-        ? { top: 2, textStyle: { color: LABEL_COLOR, fontSize: 11 } }
-        : undefined,
+    grid: buildGridConfig(effectiveShowLegend, legendPos),
+    legend: buildLegendConfig(effectiveShowLegend, legendPos),
     xAxis: isHorizontal ? valueAxis : categoryAxis,
     yAxis: isHorizontal ? categoryAxis : valueAxis,
     series,
