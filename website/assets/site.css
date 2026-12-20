@@ -41,7 +41,7 @@ summary:focus-visible {
 /* Subtle blended scrollbar */
 html {
   scrollbar-width: thin;
-  scrollbar-color: rgba(189, 203, 194, 0.2) transparent;
+  scrollbar-color: rgba(24, 24, 27, 0.16) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -54,14 +54,14 @@ html {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(189, 203, 194, 0.18);
+  background: rgba(24, 24, 27, 0.15);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(189, 203, 194, 0.36);
+  background: rgba(24, 24, 27, 0.3);
   border: 2px solid transparent;
   background-clip: content-box;
 }
@@ -111,7 +111,7 @@ html {
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: var(--color-brand);
+  background: var(--color-success, var(--color-brand));
   flex: none;
   animation: pulseDot 2.2s ease-in-out infinite;
 }
@@ -271,14 +271,14 @@ html {
 }
 
 .btn-outline {
-  background: transparent;
+  background: var(--color-surface-raised);
   color: var(--color-ink);
-  border-color: var(--color-spruce);
+  border-color: var(--color-border);
 }
 
 .btn-outline:hover {
-  border-color: var(--color-ink-muted);
-  background: color-mix(in srgb, var(--color-chalk) 5%, transparent);
+  border-color: var(--color-ink-faint);
+  background: var(--color-surface-strong);
 }
 
 .btn-meta {
@@ -359,11 +359,13 @@ html {
   border: 1px solid var(--color-border);
   background: var(--color-surface-raised);
   padding: 10px;
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), border-color 300ms ease;
+  box-shadow: 0 12px 32px rgba(24, 24, 27, 0.06);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), border-color 300ms ease, box-shadow 300ms ease;
 }
 
 .preview-shell:hover {
-  border-color: color-mix(in srgb, var(--color-brand) 42%, var(--color-border));
+  border-color: var(--color-plotway-blue-border, var(--color-brand));
+  box-shadow: 0 18px 40px rgba(37, 99, 235, 0.09);
   transform: translateY(-3px);
 }
 
@@ -386,7 +388,7 @@ html {
   width: 9px;
   height: 9px;
   border-radius: 999px;
-  background: var(--color-spruce);
+  background: var(--color-border);
 }
 
 .preview-img {
@@ -534,17 +536,20 @@ html {
   padding: var(--space-lg);
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
-  border: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+  border: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
   gap: 10px;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03);
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-              border-color 240ms ease;
+              border-color 240ms ease,
+              box-shadow 240ms ease;
 }
 
 .card:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--color-brand) 45%, var(--color-border));
+  border-color: var(--color-plotway-blue-border, var(--color-brand));
+  box-shadow: 0 8px 24px rgba(24, 24, 27, 0.05);
 }
 
 .card-lg {
@@ -580,10 +585,11 @@ html {
 .chip {
   padding: 6px 12px;
   border-radius: var(--radius-pill);
-  background: var(--color-surface);
+  background: var(--color-surface-strong, var(--color-surface));
   border: 1px solid var(--color-border);
   color: var(--color-ink-muted);
   font-size: var(--text-caption);
+  font-weight: 500;
 }
 
 /* Code Block + Copy Button */
@@ -755,7 +761,7 @@ html {
 .bench-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--color-brand);
+  background: linear-gradient(90deg, var(--color-brand) 0%, var(--color-success, var(--color-brand)) 100%);
   width: 0%;
   transition: width 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }

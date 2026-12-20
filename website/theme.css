@@ -15,28 +15,31 @@
   src: url("design-systems/tilework/fonts/doto-latin.woff2") format("woff2");
 }
 :root {
-  /* Palette — Tilework's own names */
-  --color-forest-night: #253a31;
-  --color-black-moss: #0d1611;
-  --color-signal-lime: #d1f472;
-  --color-oat: #f1eee7;
-  --color-chalk: #f4f6ef;
-  --color-sage: #bdcbc2;
-  --color-lichen: #9aa09a;
-  --color-spruce: #44564d;
-  --color-fern: #4b6534;
-  --color-ember-coral: #ff7a5c;
+  /* Palette - Plotway Logo (Clean Light + Blue/Green/Graphite) */
+  --color-slate-canvas: #f8fafc;
+  --color-pure-white: #ffffff;
+  --color-plotway-blue: #2563eb;
+  --color-plotway-blue-soft: #dbeafe;
+  --color-plotway-blue-border: #93c5fd;
+  --color-plotway-green: #16a34a;
+  --color-plotway-green-soft: #dcfce7;
+  --color-plotway-green-border: #86efac;
+  --color-graphite: #18181b;
+  --color-zinc-muted: #52525b;
+  --color-slate-faint: #64748b;
+  --color-slate-border: #e2e8f0;
+  --color-danger-red: #dc2626;
 
   --font-tilework-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --font-weight-regular: 400;
-  --font-weight-display: 480;
+  --font-weight-display: 520;
 
   /* Named tokens the components need */
-  --color-on-accent: var(--color-black-moss);
-  --color-ink-faint: var(--color-lichen);
-  --color-surface-overlay: color-mix(in srgb, var(--color-surface-raised) 92%, transparent);
-  --color-surface-strong: var(--color-spruce);
-  --color-highlight: var(--color-sage);
+  --color-on-accent: #ffffff;
+  --color-ink-faint: var(--color-slate-faint);
+  --color-surface-overlay: color-mix(in srgb, var(--color-pure-white) 90%, transparent);
+  --color-surface-strong: #f1f5f9;
+  --color-highlight: var(--color-plotway-blue-soft);
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
   --font-matrix: "Doto", var(--font-mono);
   --blur-overlay: 16px;
@@ -44,17 +47,18 @@
   --page-margin: var(--space-2xl);
   --section-gap: 120px;
 
-  /* Roles — the same names in every Recto design system */
-  --color-surface: var(--color-forest-night);
-  --color-surface-raised: var(--color-black-moss);
-  --color-ink: var(--color-chalk);
-  --color-ink-muted: var(--color-sage);
-  --color-border: var(--color-spruce);
-  --color-brand: var(--color-signal-lime);
-  --color-on-brand: var(--color-black-moss);
-  --color-accent: var(--color-oat);
-  --color-link: var(--color-signal-lime);
-  --color-danger: var(--color-ember-coral);
+  /* Roles - Plotway Clean Light */
+  --color-surface: var(--color-slate-canvas);
+  --color-surface-raised: var(--color-pure-white);
+  --color-ink: var(--color-graphite);
+  --color-ink-muted: var(--color-zinc-muted);
+  --color-border: var(--color-slate-border);
+  --color-brand: var(--color-plotway-blue);
+  --color-on-brand: #ffffff;
+  --color-accent: var(--color-graphite);
+  --color-link: var(--color-plotway-blue);
+  --color-danger: var(--color-danger-red);
+  --color-success: var(--color-plotway-green);
 
   --font-display: var(--font-tilework-sans);
   --font-body: var(--font-tilework-sans);
