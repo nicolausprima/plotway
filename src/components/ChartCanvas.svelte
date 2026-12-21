@@ -3,7 +3,7 @@
   import { onDestroy } from "svelte";
   import type { TablePage, TextStyle, VizResult, VizSpec } from "../lib/types";
   import { buildEChartsOption } from "../lib/charts/adapter";
-  import { formatCell, formatNumber } from "../lib/utils/format";
+  import { formatCell } from "../lib/utils/format";
   import DataTable from "./DataTable.svelte";
   import PivotTable from "./PivotTable.svelte";
   import TextStylePopover from "./TextStylePopover.svelte";
@@ -262,11 +262,6 @@
     </div>
   {:else if result && !isTable && !isKpi && !isPivot}
     <div class="chart-wrap">
-      {#if result.truncated}
-        <div class="trunc-banner tabular-nums">
-          Results truncated to {formatNumber(result.returned_rows)} rows for UI performance.
-        </div>
-      {/if}
       <div class="echarts-host" bind:this={chartEl}></div>
     </div>
   {:else if !error && !loading}
@@ -452,17 +447,6 @@
     width: 100%;
     height: 100%;
     min-height: 0;
-  }
-
-  .trunc-banner {
-    margin-bottom: 6px;
-    padding: 4px 8px;
-    border-radius: var(--radius-xs);
-    background: var(--status-warning-bg);
-    border: 1px solid #fde68a;
-    color: var(--status-warning);
-    font-size: 11px;
-    flex-shrink: 0;
   }
 
   .echarts-host {
