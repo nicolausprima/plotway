@@ -68,29 +68,69 @@ pub async fn download_and_install_update(
 
     #[cfg(target_os = "windows")]
     {
+        use std::io::{Read, Write};
+        use tauri::Emitter;
+
         let dest = std::env::temp_dir().join("plotway_update_setup.exe");
-        let dest_str = dest.to_string_lossy().to_string();
         let url_clone = url.clone();
+        let app_clone = app.clone();
 
         tauri::async_runtime::spawn_blocking(move || -> Result<std::path::PathBuf, CoreError> {
-            let status = std::process::Command::new("curl.exe")
-                .args(["-fSL", "--retry", "2", "-o", &dest_str, &url_clone])
-                .status()
-                .map_err(|e| CoreError::io("Failed to run downloader (curl.exe).", Some(e.to_string())))?;
+            let response = ureq::get(&url_clone)
+                .set("User-Agent", "Plotway-Updater")
+                .call()
+                .map_err(|e| {
+                    CoreError::io("Failed to connect to GitHub Releases.", Some(e.to_string()))
+                })?;
 
-            if !status.success() {
-                return Err(CoreError::io(
-                    "Failed to download update installer.",
-                    status.code().map(|c| format!("curl exited with {c}")),
-                ));
+            let total: u64 = response
+                .header("Content-Length")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0);
+
+            let mut reader = response.into_reader();
+            let mut file = std::fs::File::create(&dest).map_err(|e| {
+                CoreError::io("Failed to create temporary installer file.", Some(e.to_string()))
+            })?;
+
+            let mut buf = [0u8; 32 * 1024];
+            let mut downloaded: u64 = 0;
+            let mut last_pct: u64 = 0;
+
+            loop {
+                let n = reader.read(&mut buf).map_err(|e| {
+                    CoreError::io("Download interrupted.", Some(e.to_string()))
+                })?;
+                if n == 0 {
+                    break;
+                }
+                file.write_all(&buf[..n]).map_err(|e| {
+                    CoreError::io("Failed to write installer chunk.", Some(e.to_string()))
+                })?;
+                downloaded += n as u64;
+                if total > 0 {
+                    let pct = (downloaded * 100 / total).min(100);
+                    if pct > last_pct {
+                        last_pct = pct;
+                        let _ = app_clone.emit(
+                            "update-progress",
+                            serde_json::json!({
+                                "percent": pct,
+                                "downloaded": downloaded,
+                                "total": total
+                            }),
+                        );
+                    }
+                }
             }
+            file.flush().map_err(|e| {
+                CoreError::io("Failed to finalize installer file.", Some(e.to_string()))
+            })?;
 
-            let meta = std::fs::metadata(&dest)
-                .map_err(|e| CoreError::io("Downloaded installer not found.", Some(e.to_string())))?;
-            if meta.len() < 1_000_000 {
+            if downloaded < 1_000_000 {
                 return Err(CoreError::io(
                     "Downloaded file looks incomplete.",
-                    Some(format!("size={} bytes", meta.len())),
+                    Some(format!("size={downloaded} bytes")),
                 ));
             }
             Ok(dest)
@@ -99,6 +139,7 @@ pub async fn download_and_install_update(
         .map_err(|e| IpcError::from(CoreError::io("Update task failed.", Some(e.to_string()))))?
         .and_then(|installer_path| {
             std::process::Command::new(&installer_path)
+                .args(["/P", "/UPDATE", "/R"])
                 .spawn()
                 .map_err(|e| {
                     CoreError::io("Failed to launch installer.", Some(e.to_string()))
