@@ -222,3 +222,11 @@ export async function openExternalUrl(url: string): Promise<void> {
   }
   return invoke<void>("open_external_url", { url });
 }
+
+export async function downloadAndInstallUpdate(url: string): Promise<void> {
+  return invoke<void>("download_and_install_update", { url });
+}
+
+export async function loadSampleDataset(): Promise<DatasetMeta> {
+  return invoke<DatasetMeta>("load_sample_dataset");
+}

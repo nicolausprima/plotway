@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { executeViz } from "../lib/ipc";
+  import { executeViz, getFieldValues } from "../lib/ipc";
   import type { FilterSpec, ProjectDashboard, TextStyle, VizResult, VizSpec } from "../lib/types";
   import { makeRequestId } from "../lib/utils/format";
   import ChartCanvas from "./ChartCanvas.svelte";
@@ -58,6 +58,40 @@
   let dashTitle = $state("Main Dashboard");
   let dashTitleStyle = $state<TextStyle>({ font_size: 16, bold: true, align: "left", color: "#18181B" });
   let dashBgColor = $state("#F7F7F8");
+  let globalFilterField = $state("");
+  let globalFilterValue = $state("");
+  let globalFilterOptions = $state<string[]>([]);
+
+  const availableGlobalFields = $derived.by(() => {
+    const set = new Set<string>();
+    for (const sh of sheets) {
+      for (const c of sh.spec.columns) {
+        if (c.role === "dimension") set.add(c.field);
+      }
+      for (const r of sh.spec.rows) {
+        if (r.role === "dimension") set.add(r.field);
+      }
+      if (sh.spec.marks.color?.role === "dimension") {
+        set.add(sh.spec.marks.color.field);
+      }
+    }
+    return [...set];
+  });
+
+  async function loadGlobalOptions(field: string) {
+    globalFilterValue = "";
+    if (!field) {
+      globalFilterOptions = [];
+      return;
+    }
+    const dsId = sheets.find((s) => s.spec.dataset_id)?.spec.dataset_id;
+    if (!dsId) return;
+    try {
+      globalFilterOptions = await getFieldValues(dsId, field, undefined, 100);
+    } catch {
+      globalFilterOptions = [];
+    }
+  }
   let styleMenu = $state<{ target: "title" | string; x: number; y: number } | null>(null);
   let selectedId = $state<string | null>(null);
 
@@ -186,6 +220,9 @@
         continue;
       }
       const filters: FilterSpec[] = [...sh.spec.filters];
+      if (globalFilterField && globalFilterValue) {
+        filters.push({ kind: "in", field: globalFilterField, values: [globalFilterValue] });
+      }
       if (crossFilter) {
         filters.push({ kind: "in", field: crossFilter.field, values: [crossFilter.value] });
       }
@@ -201,6 +238,8 @@
   $effect(() => {
     void sheets;
     void crossFilter;
+    void globalFilterField;
+    void globalFilterValue;
     refreshAll();
   });
 
@@ -564,6 +603,39 @@
             />
           {:else}
             <span></span>
+          {/if}
+        </div>
+      {/if}
+
+      {#if !fullscreen && availableGlobalFields.length > 0}
+        <div class="global-filter-bar" aria-label="Global Dashboard Filter">
+          <span class="gf-label">Filter all sheets:</span>
+          <select
+            class="gf-select"
+            bind:value={globalFilterField}
+            onchange={() => loadGlobalOptions(globalFilterField)}
+          >
+            <option value="">Select field...</option>
+            {#each availableGlobalFields as fld (fld)}
+              <option value={fld}>{fld}</option>
+            {/each}
+          </select>
+          {#if globalFilterField}
+            <select class="gf-select" bind:value={globalFilterValue}>
+              <option value="">All values</option>
+              {#each globalFilterOptions as opt (opt)}
+                <option value={opt}>{opt}</option>
+              {/each}
+            </select>
+            {#if globalFilterValue}
+              <button
+                class="gf-clear"
+                type="button"
+                onclick={() => (globalFilterValue = "")}
+              >
+                Reset
+              </button>
+            {/if}
           {/if}
         </div>
       {/if}
@@ -967,6 +1039,50 @@
 
   .dash-title-input:focus {
     outline: none;
+  }
+
+  .global-filter-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .gf-label {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .gf-select {
+    height: 26px;
+    padding: 0 8px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    font-size: 11.5px;
+    color: var(--text-primary);
+  }
+
+  .gf-clear {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface-subtle);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .gf-clear:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
   }
 
   .dash-canvas.tiled {

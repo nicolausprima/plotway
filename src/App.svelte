@@ -3,6 +3,7 @@
   import {
     cacheDatasetParquet,
     cancelQuery,
+    downloadAndInstallUpdate,
     executeViz,
     exportData,
     formatIpcError,
@@ -10,6 +11,7 @@
     listDatasets,
     loadDataset,
     loadProject,
+    loadSampleDataset,
     openExternalUrl,
     pickDataFile,
     pickExportFile,
@@ -51,12 +53,20 @@
   } from "./lib/utils/dnd";
   import { COLOR_PALETTES } from "./lib/charts/adapter";
   import { checkForUpdate, type UpdateInfo } from "./lib/utils/updater";
+  import {
+    clearRecentFiles,
+    loadRecentFiles,
+    pushRecentFile,
+    type RecentFileEntry,
+  } from "./lib/utils/recent";
   import ChartCanvas from "./components/ChartCanvas.svelte";
   import DashboardGrid from "./components/DashboardGrid.svelte";
   import DataPane from "./components/DataPane.svelte";
   import FilterModal from "./components/FilterModal.svelte";
+  import GuidedTour from "./components/GuidedTour.svelte";
   import Icon from "./components/Icon.svelte";
   import ShelfBar from "./components/ShelfBar.svelte";
+  import WelcomeScreen from "./components/WelcomeScreen.svelte";
   import CalcFieldModal from "./components/modals/CalcFieldModal.svelte";
   import DbConnectModal from "./components/modals/DbConnectModal.svelte";
   import JoinModal from "./components/modals/JoinModal.svelte";
@@ -114,6 +124,12 @@
   let renameInputEl = $state<HTMLInputElement | null>(null);
   let toast = $state<string | null>(null);
   let updateInfo = $state<UpdateInfo | null>(null);
+  let updatingApp = $state(false);
+  let showWelcome = $state(true);
+  let loadingSample = $state(false);
+  let showTour = $state(false);
+  let recentFiles = $state<RecentFileEntry[]>(loadRecentFiles());
+  let drillTrail = $state<Array<{ field: string; value: string }>>([]);
   let dragSnap = $state<PointerDragSnapshot>({
     active: false,
     payload: null,
@@ -255,11 +271,13 @@
   function switchToSheet(id: string) {
     if (id === "__dashboard__") {
       activeTab = "__dashboard__";
+      drillTrail = [];
       return;
     }
     const target = sheets.find((s) => s.id === id);
     if (!target) return;
     activeTab = target.id;
+    drillTrail = [];
     spec = cloneSpec(target.spec);
     sortField = target.spec.sort?.[0]?.field ?? "";
     sortDir = target.spec.sort?.[0]?.direction ?? "desc";
@@ -489,15 +507,17 @@
     showToast("Query cancelled");
   }
 
-  async function handleOpenDataFile() {
+  async function handleOpenDataFile(explicitPath?: string) {
     try {
-      const path = await pickDataFile();
+      const path = explicitPath ?? (await pickDataFile());
       if (!path) return;
       loading = true;
       queryError = null;
       const meta = await loadDataset(path);
       datasets = [...datasets.filter((d) => d.id !== meta.id), meta];
       activeDatasetId = meta.id;
+      showWelcome = false;
+      recentFiles = pushRecentFile(path, "data");
       const next = createEmptySpec(meta.id);
       commitSpec(next, false);
       if (meta.source_format !== "parquet" && meta.row_count >= 250_000) {
@@ -512,6 +532,186 @@
     } finally {
       loading = false;
     }
+  }
+
+  async function handleTrySampleData() {
+    try {
+      loadingSample = true;
+      queryError = null;
+      const meta = await loadSampleDataset();
+      datasets = [...datasets.filter((d) => d.id !== meta.id), meta];
+      activeDatasetId = meta.id;
+
+      const s1Spec: VizSpec = {
+        ...createEmptySpec(meta.id),
+        chart_type: "column",
+        columns: [{ field: "Region", role: "dimension" }],
+        rows: [{ field: "Sales", role: "measure", agg: "sum" }],
+        sort: [{ field: "SUM(Sales)", direction: "desc" }],
+        options: {
+          color_palette: "default",
+          show_avg_line: true,
+          drill_levels: ["Region", "Category", "Product"],
+          number_format: "compact",
+          decimals: 1,
+        },
+      };
+
+      const s2Spec: VizSpec = {
+        ...createEmptySpec(meta.id),
+        chart_type: "column",
+        columns: [{ field: "Category", role: "dimension" }],
+        rows: [
+          { field: "Sales", role: "measure", agg: "sum" },
+          { field: "Profit", role: "measure", agg: "sum" },
+        ],
+        sort: [{ field: "SUM(Sales)", direction: "desc" }],
+        options: {
+          color_palette: "ocean",
+          dual_axis: true,
+          show_legend: true,
+          legend_position: "top",
+          number_format: "compact",
+          decimals: 1,
+        },
+      };
+
+      const s3Spec: VizSpec = {
+        ...createEmptySpec(meta.id),
+        chart_type: "line",
+        columns: [{ field: "Order Date", role: "dimension", date_part: "month" }],
+        rows: [{ field: "Sales", role: "measure", agg: "sum" }],
+        options: {
+          color_palette: "forest",
+          show_trendline: true,
+          show_gridlines: true,
+          number_format: "compact",
+          decimals: 1,
+        },
+      };
+
+      sheets = [
+        { id: "sample_region", name: "Sales by Region", spec: s1Spec },
+        { id: "sample_category", name: "Sales & Profit (Dual Axis)", spec: s2Spec },
+        { id: "sample_trend", name: "Monthly Sales Trend", spec: s3Spec },
+      ];
+
+      savedDashboard = {
+        layout_mode: "tiled",
+        size_mode: "auto",
+        show_title: true,
+        title: "Executive Retail Overview",
+        bg_color: "#F7F7F8",
+        widgets: [
+          {
+            id: "w_sample_1",
+            kind: "sheet",
+            sheet_id: "sample_region",
+            col_span: 1,
+            height_px: 290,
+            x: 16,
+            y: 16,
+            w: 520,
+            h: 290,
+          },
+          {
+            id: "w_sample_2",
+            kind: "sheet",
+            sheet_id: "sample_category",
+            col_span: 1,
+            height_px: 290,
+            x: 552,
+            y: 16,
+            w: 520,
+            h: 290,
+          },
+          {
+            id: "w_sample_3",
+            kind: "sheet",
+            sheet_id: "sample_trend",
+            col_span: 2,
+            height_px: 300,
+            x: 16,
+            y: 322,
+            w: 1056,
+            h: 300,
+          },
+        ],
+      };
+
+      showWelcome = false;
+      activeTab = "__dashboard__";
+      spec = cloneSpec(s1Spec);
+      showToast("Sample retail dashboard ready (500 rows, 3 sheets)");
+    } catch (err) {
+      queryError = formatIpcError(err);
+    } finally {
+      loadingSample = false;
+    }
+  }
+
+  function handleOpenRecent(entry: RecentFileEntry) {
+    if (entry.kind === "project") {
+      handleLoadProject(entry.path);
+    } else {
+      handleOpenDataFile(entry.path);
+    }
+  }
+
+  function handleDrillPointClick(field: string, value: string) {
+    const levels = spec.options?.drill_levels;
+    if (!levels || levels.length < 2) return;
+    const currentIdx = levels.indexOf(field);
+    if (currentIdx < 0 || currentIdx >= levels.length - 1) return;
+    const nextField = levels[currentIdx + 1];
+    const next = cloneSpec(spec);
+    next.filters = [
+      ...next.filters.filter((f) => f.field !== field),
+      { kind: "in", field, values: [value] },
+    ];
+    next.columns = next.columns.map((c) =>
+      c.field === field ? { ...c, field: nextField, date_part: undefined } : c
+    );
+    drillTrail = [...drillTrail, { field, value }];
+    commitSpec(next);
+  }
+
+  function handleDrillUp(depth: number) {
+    const levels = spec.options?.drill_levels;
+    if (!levels || levels.length === 0) return;
+    const targetTrail = drillTrail.slice(0, depth);
+    const removed = drillTrail.slice(depth);
+    const removedFields = new Set(removed.map((r) => r.field));
+    const restoreField = removed[0]?.field ?? levels[0];
+    const prevField = spec.columns.find((c) => c.role === "dimension")?.field;
+    const next = cloneSpec(spec);
+    next.filters = next.filters.filter((f) => !removedFields.has(f.field));
+    if (prevField && restoreField) {
+      next.columns = next.columns.map((c) =>
+        c.field === prevField ? { ...c, field: restoreField } : c
+      );
+    }
+    drillTrail = targetTrail;
+    commitSpec(next);
+  }
+
+  async function handleUpdateClick(e: MouseEvent) {
+    e.preventDefault();
+    if (!updateInfo || updatingApp) return;
+    if (updateInfo.downloadUrl) {
+      try {
+        updatingApp = true;
+        showToast(`Downloading Plotway v${updateInfo.version}...`);
+        await downloadAndInstallUpdate(updateInfo.downloadUrl);
+      } catch {
+        showToast("Direct update failed, opening release page...");
+        openExternalUrl(updateInfo.url).catch(() => {});
+      } finally {
+        updatingApp = false;
+      }
+      return;
+    }
+    openExternalUrl(updateInfo.url).catch(() => {});
   }
 
   async function handleRemoveDataset(id: string) {
@@ -558,15 +758,16 @@
         dashboard: savedDashboard,
       };
       await saveProject(path, project);
+      recentFiles = pushRecentFile(path, "project");
       showToast("Project .plotway saved");
     } catch (err) {
       queryError = formatIpcError(err);
     }
   }
 
-  async function handleLoadProject() {
+  async function handleLoadProject(explicitPath?: string) {
     try {
-      const path = await pickProjectOpenFile();
+      const path = explicitPath ?? (await pickProjectOpenFile());
       if (!path) return;
       loading = true;
       const proj = await loadProject(path);
@@ -596,6 +797,8 @@
           restoredSheets[0];
         switchToSheet(target.id);
       }
+      showWelcome = false;
+      recentFiles = pushRecentFile(path, "project");
       showToast(`Project opened (${restoredSheets.length} sheets)`);
     } catch (err) {
       queryError = formatIpcError(err);
@@ -933,7 +1136,7 @@
         <span class="brand-name">Plotway</span>
       </div>
       <span class="divider-v" aria-hidden="true"></span>
-      <button class="btn btn-primary btn-compact" type="button" onclick={handleOpenDataFile} title="Open data file (Ctrl+O)">
+      <button class="btn btn-primary btn-compact" data-tour="open-data" type="button" onclick={() => handleOpenDataFile()} title="Open data file (Ctrl+O)">
         <Icon name="data" size={12} />
         <span>Data</span>
       </button>
@@ -950,7 +1153,7 @@
         <span>fx</span>
       </button>
       <span class="divider-v" aria-hidden="true"></span>
-      <button class="btn btn-compact" type="button" onclick={handleLoadProject} title="Open .plotway project">
+      <button class="btn btn-compact" type="button" onclick={() => handleLoadProject()} title="Open .plotway project">
         <Icon name="open" size={12} colored />
         <span>Open</span>
       </button>
@@ -1015,9 +1218,13 @@
       <button
         class="qb-btn"
         class:active={isDashboard}
+        data-tour="dashboard-tab"
         type="button"
         title="Switch to / from Dashboard"
-        onclick={() => switchToSheet(isDashboard ? sheets[0].id : "__dashboard__")}
+        onclick={() => {
+          showWelcome = false;
+          switchToSheet(isDashboard ? sheets[0].id : "__dashboard__");
+        }}
       >
         <Icon name="pivot" size={12} colored={!isDashboard} />
         <span>Dashboard</span>
@@ -1026,17 +1233,14 @@
 
     <div class="toolbar-group">
       {#if updateInfo}
-        <div class="update-pill" title="New Plotway release available on GitHub">
+        <div class="update-pill" title="Click to download and install update directly">
           <a
             href={updateInfo.url}
             target="_blank"
             rel="noopener noreferrer"
-            onclick={(e) => {
-              e.preventDefault();
-              if (updateInfo) openExternalUrl(updateInfo.url).catch(() => {});
-            }}
+            onclick={handleUpdateClick}
           >
-            Update v{updateInfo.version}
+            {updatingApp ? "Downloading..." : `Install v${updateInfo.version}`}
           </a>
           <button
             class="update-x"
@@ -1051,6 +1255,9 @@
       {#if toast}
         <span class="toast">{toast}</span>
       {/if}
+      <button class="btn btn-ghost btn-icon" type="button" title="Welcome & Quick Tour" aria-label="Help and Tour" onclick={() => (showTour = true)}>
+        <span style="font-size: 12px; font-weight: 700;">?</span>
+      </button>
       <button class="btn btn-ghost btn-icon" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={undoStack.length === 0} onclick={undo}>
         <Icon name="undo" size={14} />
       </button>
@@ -1061,6 +1268,7 @@
       <div class="export-wrap">
         <button
           class="btn btn-compact"
+          data-tour="export-btn"
           type="button"
           disabled={!activeDataset}
           onclick={() => (exportMenuOpen = !exportMenuOpen)}
@@ -1096,7 +1304,22 @@
 
   <!-- Main Workspace -->
   <div class="workspace">
-    {#if isDashboard}
+    {#if showWelcome && !activeDataset}
+      <WelcomeScreen
+        {recentFiles}
+        {loadingSample}
+        onOpenFile={() => handleOpenDataFile()}
+        onTrySample={handleTrySampleData}
+        onOpenProject={() => handleLoadProject()}
+        onOpenRecent={handleOpenRecent}
+        onClearRecent={() => (recentFiles = clearRecentFiles())}
+        onStartTour={() => {
+          showWelcome = false;
+          showTour = true;
+        }}
+        onDismiss={() => (showWelcome = false)}
+      />
+    {:else if isDashboard}
       <DashboardGrid
         {sheets}
         {savedDashboard}
@@ -1122,7 +1345,7 @@
       <!-- Center: Shelves + Canvas -->
       <main class="center">
         {#if !isFullscreen}
-        <section class="shelves" aria-label="Shelf Area">
+        <section class="shelves" data-tour="shelves" aria-label="Shelf Area">
           <ShelfBar
             label="Columns"
             shelfKey="columns"
@@ -1238,6 +1461,9 @@
             error={queryError}
             onCancelQuery={handleCancel}
             onTablePageChange={(offset) => runQuery(offset)}
+            onPointClick={spec.options?.drill_levels?.length ? handleDrillPointClick : undefined}
+            {drillTrail}
+            onDrillUp={handleDrillUp}
           />
         </div>
       </main>
@@ -1245,7 +1471,7 @@
       <!-- Right Inspector / Chart Picker (240px collapsible) -->
       {#if !isFullscreen}
         {#if inspectorOpen}
-          <aside class="inspector" aria-label="Inspector">
+          <aside class="inspector" data-tour="chart-picker" aria-label="Inspector">
             <div class="pane-header">
               <span class="panel-label">Chart Picker</span>
               <button
@@ -1348,6 +1574,91 @@
                   commitStyleSpec(next);
                 }}
               />
+            </div>
+          </div>
+
+          <div class="inspector-section">
+            <span class="panel-label">Analytics</span>
+            <div class="toggle-stack">
+              <div class="insp-item" title="Bar for 1st metric + line on right Y-axis for 2nd metric (requires 2+ measures)">
+                <label class="insp-check">
+                  <input
+                    type="checkbox"
+                    checked={spec.options?.dual_axis ?? false}
+                    onchange={(e) => updateVizOption({ dual_axis: (e.currentTarget as HTMLInputElement).checked })}
+                  />
+                  <span>Dual-Axis Chart</span>
+                </label>
+                <span class="insp-hint">2nd metric as line on right axis</span>
+              </div>
+              <div class="insp-item" title="Adds a dashed horizontal line showing the mean value across the chart">
+                <label class="insp-check">
+                  <input
+                    type="checkbox"
+                    checked={spec.options?.show_avg_line ?? false}
+                    onchange={(e) => updateVizOption({ show_avg_line: (e.currentTarget as HTMLInputElement).checked })}
+                  />
+                  <span>Average Line</span>
+                </label>
+                <span class="insp-hint">Dashed mean line across values</span>
+              </div>
+              <div class="insp-item" title="Computes and draws a linear regression trendline on the first metric">
+                <label class="insp-check">
+                  <input
+                    type="checkbox"
+                    checked={spec.options?.show_trendline ?? false}
+                    onchange={(e) => updateVizOption({ show_trendline: (e.currentTarget as HTMLInputElement).checked })}
+                  />
+                  <span>Trendline</span>
+                </label>
+                <span class="insp-hint">Linear regression trend overlay</span>
+              </div>
+              <div class="insp-item" title="Optional numeric target drawn as a green dashed reference line">
+                <input
+                  class="input tabular-nums"
+                  type="number"
+                  placeholder="Target line (optional)"
+                  value={spec.options?.target_value ?? ""}
+                  oninput={(e) => {
+                    const raw = (e.currentTarget as HTMLInputElement).value.trim();
+                    const num = raw === "" ? undefined : Number(raw);
+                    updateVizOption({
+                      target_value: num !== undefined && Number.isFinite(num) ? num : undefined,
+                    });
+                  }}
+                />
+                <span class="insp-hint">Green dashed goal reference line</span>
+              </div>
+              <div class="insp-item" title="Displays % change vs target or previous row on KPI Cards">
+                <label class="insp-check">
+                  <input
+                    type="checkbox"
+                    checked={spec.options?.show_kpi_delta ?? false}
+                    onchange={(e) => updateVizOption({ show_kpi_delta: (e.currentTarget as HTMLInputElement).checked })}
+                  />
+                  <span>KPI Delta (%)</span>
+                </label>
+                <span class="insp-hint">% vs target or previous period</span>
+              </div>
+              <div class="insp-item" title="Click bars to drill down through dimensions (e.g. Region -> Category -> Product)">
+                <label class="insp-check">
+                  <input
+                    type="checkbox"
+                    checked={(spec.options?.drill_levels?.length ?? 0) >= 2}
+                    onchange={(e) => {
+                      const on = (e.currentTarget as HTMLInputElement).checked;
+                      const dims = (activeDataset?.fields ?? [])
+                        .filter((f) => f.role === "dimension" && f.logical_type !== "date" && f.logical_type !== "date_time")
+                        .map((f) => f.name)
+                        .slice(0, 3);
+                      drillTrail = [];
+                      updateVizOption({ drill_levels: on && dims.length >= 2 ? dims : undefined });
+                    }}
+                  />
+                  <span>Drill-Down</span>
+                </label>
+                <span class="insp-hint">Click bars to step into sub-dimensions</span>
+              </div>
             </div>
           </div>
 
@@ -1796,6 +2107,10 @@
       <span class="ctx-key">F11</span>
     </button>
   </div>
+{/if}
+
+{#if showTour}
+  <GuidedTour onClose={() => (showTour = false)} />
 {/if}
 
 {#if dragSnap.active && dragSnap.payload}
@@ -2328,6 +2643,28 @@
     font-size: 12px;
     color: var(--text-primary);
     cursor: pointer;
+  }
+
+  .insp-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .insp-hint {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    padding-left: 20px;
+    opacity: 0;
+    max-height: 0;
+    overflow: hidden;
+    transition: opacity 150ms ease, max-height 150ms ease;
+  }
+
+  .insp-item:hover .insp-hint,
+  .insp-item:focus-within .insp-hint {
+    opacity: 1;
+    max-height: 24px;
   }
 
   .seg-row {

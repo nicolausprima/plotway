@@ -52,3 +52,68 @@ pub fn open_external_url(url: String) -> Result<(), IpcError> {
         ))
     })
 }
+
+#[tauri::command]
+pub async fn download_and_install_update(
+    url: String,
+    app: tauri::AppHandle,
+) -> Result<(), IpcError> {
+    if !url.starts_with("https://github.com/nicolausprima/plotway/releases/download/")
+        || !url.ends_with(".exe")
+    {
+        return Err(IpcError::from(CoreError::validation(
+            "Invalid Plotway installer URL.",
+        )));
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let dest = std::env::temp_dir().join("plotway_update_setup.exe");
+        let dest_str = dest.to_string_lossy().to_string();
+        let url_clone = url.clone();
+
+        tauri::async_runtime::spawn_blocking(move || -> Result<std::path::PathBuf, CoreError> {
+            let status = std::process::Command::new("curl.exe")
+                .args(["-fSL", "--retry", "2", "-o", &dest_str, &url_clone])
+                .status()
+                .map_err(|e| CoreError::io("Failed to run downloader (curl.exe).", Some(e.to_string())))?;
+
+            if !status.success() {
+                return Err(CoreError::io(
+                    "Failed to download update installer.",
+                    status.code().map(|c| format!("curl exited with {c}")),
+                ));
+            }
+
+            let meta = std::fs::metadata(&dest)
+                .map_err(|e| CoreError::io("Downloaded installer not found.", Some(e.to_string())))?;
+            if meta.len() < 1_000_000 {
+                return Err(CoreError::io(
+                    "Downloaded file looks incomplete.",
+                    Some(format!("size={} bytes", meta.len())),
+                ));
+            }
+            Ok(dest)
+        })
+        .await
+        .map_err(|e| IpcError::from(CoreError::io("Update task failed.", Some(e.to_string()))))?
+        .and_then(|installer_path| {
+            std::process::Command::new(&installer_path)
+                .spawn()
+                .map_err(|e| {
+                    CoreError::io("Failed to launch installer.", Some(e.to_string()))
+                })?;
+            app.exit(0);
+            Ok(())
+        })
+        .map_err(IpcError::from)
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+        Err(IpcError::from(CoreError::validation(
+            "Direct installer update is currently supported on Windows only.",
+        )))
+    }
+}

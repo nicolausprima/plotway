@@ -4,6 +4,7 @@ target/
 src-tauri/gen/
 _temp_logos/
 *.csv
+!src-tauri/data/sample_retail_sales.csv
 *.xlsx
 *.xls
 *.parquet

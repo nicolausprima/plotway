@@ -5,6 +5,27 @@ use tabrust_core::{CoreError, DatasetMeta, IpcError, TablePage};
 
 use crate::state::AppState;
 
+const SAMPLE_RETAIL_CSV: &str = include_str!("../../data/sample_retail_sales.csv");
+
+#[tauri::command]
+pub async fn load_sample_dataset(state: State<'_, AppState>) -> Result<DatasetMeta, IpcError> {
+    let registry = Arc::clone(&state.registry);
+    tauri::async_runtime::spawn_blocking(move || -> Result<DatasetMeta, CoreError> {
+        let path = std::env::temp_dir().join("plotway_sample_retail_sales.csv");
+        std::fs::write(&path, SAMPLE_RETAIL_CSV)
+            .map_err(|e| CoreError::io("Failed to write sample dataset.", Some(e.to_string())))?;
+        let path_str = path.to_string_lossy().to_string();
+        let entry = tabrust_connectors::load_file(&path_str, Some("csv"))?;
+        let mut reg = registry
+            .write()
+            .map_err(|_| CoreError::io("Failed to lock dataset registry.", None))?;
+        Ok(reg.insert(entry))
+    })
+    .await
+    .map_err(|e| IpcError::from(CoreError::io("Sample dataset task failed.", Some(e.to_string()))))?
+    .map_err(IpcError::from)
+}
+
 #[tauri::command]
 pub async fn load_dataset(
     path: String,

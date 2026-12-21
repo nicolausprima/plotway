@@ -451,6 +451,103 @@ export function buildEChartsOption(
     }
   }
 
+  const showAvgLine = spec.options?.show_avg_line ?? false;
+  const showTrendline = spec.options?.show_trendline ?? false;
+  const targetVal = spec.options?.target_value;
+  const useDualAxis =
+    (spec.options?.dual_axis ?? false) &&
+    !isHorizontal &&
+    !shouldStack &&
+    series.length >= 2;
+
+  if (useDualAxis) {
+    series.forEach((s, idx) => {
+      if (idx === 0) {
+        (s as Record<string, unknown>).yAxisIndex = 0;
+      } else {
+        (s as Record<string, unknown>).yAxisIndex = 1;
+        (s as Record<string, unknown>).type = "line";
+        (s as Record<string, unknown>).smooth = 0.25;
+      }
+    });
+  }
+
+  // Reference lines (Average & Target) on first series
+  const markLineItems: Array<Record<string, unknown>> = [];
+  if (showAvgLine) {
+    markLineItems.push({
+      type: "average",
+      name: "Avg",
+      lineStyle: { color: "#64748B", type: "dashed", width: 1.5 },
+      label: {
+        show: true,
+        position: "insideEndTop",
+        color: "#475569",
+        fontSize: 10.5,
+        formatter: (p: { value: number }) => `Avg: ${fmtAxis(p.value)}`,
+      },
+    });
+  }
+  if (typeof targetVal === "number" && Number.isFinite(targetVal)) {
+    markLineItems.push({
+      ...(isHorizontal ? { xAxis: targetVal } : { yAxis: targetVal }),
+      name: "Target",
+      lineStyle: { color: "#16A34A", type: "dashed", width: 1.5 },
+      label: {
+        show: true,
+        position: "insideEndTop",
+        color: "#15803D",
+        fontSize: 10.5,
+        formatter: () => `Target: ${fmtAxis(targetVal)}`,
+      },
+    });
+  }
+  if (markLineItems.length > 0 && series.length > 0) {
+    (series[0] as Record<string, unknown>).markLine = {
+      symbol: ["none", "none"],
+      silent: true,
+      data: markLineItems,
+    };
+  }
+
+  // Linear regression trendline computed on first series values
+  if (showTrendline && series.length > 0 && !shouldStack) {
+    const rawData = ((series[0] as { data?: unknown[] }).data ?? []).map((d) =>
+      typeof d === "number" ? d : toNumber((d as { value?: unknown })?.value)
+    );
+    const n = rawData.length;
+    if (n >= 2) {
+      let sumX = 0;
+      let sumY = 0;
+      let sumXY = 0;
+      let sumXX = 0;
+      for (let i = 0; i < n; i++) {
+        sumX += i;
+        sumY += rawData[i];
+        sumXY += i * rawData[i];
+        sumXX += i * i;
+      }
+      const denom = n * sumXX - sumX * sumX;
+      if (denom !== 0) {
+        const slope = (n * sumXY - sumX * sumY) / denom;
+        const intercept = (sumY - slope * sumX) / n;
+        const trendData = rawData.map((_, i) =>
+          Number((intercept + slope * i).toFixed(4))
+        );
+        series.push({
+          name: "Trend",
+          type: "line",
+          symbol: "none",
+          smooth: false,
+          lineStyle: { color: "#D97706", width: 2, type: "dashed" },
+          itemStyle: { color: "#D97706" },
+          data: trendData,
+          yAxisIndex: 0,
+        } as SeriesOption);
+      }
+    }
+  }
+
   const effectiveShowLegend = showLegendOpt ?? series.length > 1;
   const categoryAxis = {
     type: "category" as const,
@@ -465,13 +562,23 @@ export function buildEChartsOption(
     splitLine: { show: showGridlines, lineStyle: { color: GRID_COLOR } },
     axisLabel: { color: LABEL_COLOR, fontSize: 11, formatter: (v: number) => fmtAxis(v) },
   };
+  const secondaryValueAxis = {
+    type: "value" as const,
+    axisLine: { show: false },
+    splitLine: { show: false },
+    axisLabel: { color: LABEL_COLOR, fontSize: 11, formatter: (v: number) => fmtAxis(v) },
+  };
 
   return {
     ...base,
     grid: buildGridConfig(effectiveShowLegend, legendPos),
     legend: buildLegendConfig(effectiveShowLegend, legendPos),
     xAxis: isHorizontal ? valueAxis : categoryAxis,
-    yAxis: isHorizontal ? categoryAxis : valueAxis,
+    yAxis: isHorizontal
+      ? categoryAxis
+      : useDualAxis
+        ? [valueAxis, secondaryValueAxis]
+        : valueAxis,
     series,
   };
 }

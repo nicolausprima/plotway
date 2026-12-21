@@ -11,6 +11,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_app_info,
             commands::open_external_url,
+            commands::download_and_install_update,
+            commands::data::load_sample_dataset,
             commands::data::load_dataset,
             commands::data::list_datasets,
             commands::data::remove_dataset,
