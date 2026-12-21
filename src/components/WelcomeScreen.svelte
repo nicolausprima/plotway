@@ -4,6 +4,7 @@
   interface Props {
     recentFiles: RecentFileEntry[];
     loadingSample?: boolean;
+    hasActiveWorkspace?: boolean;
     onOpenFile: () => void;
     onTrySample: () => void;
     onOpenProject: () => void;
@@ -16,6 +17,7 @@
   let {
     recentFiles,
     loadingSample = false,
+    hasActiveWorkspace = false,
     onOpenFile,
     onTrySample,
     onOpenProject,
@@ -100,7 +102,9 @@
 
     <div class="welcome-foot">
       <button class="link-btn strong" type="button" onclick={onStartTour}>Start Quick Tour (5 steps)</button>
-      <button class="link-btn" type="button" onclick={onDismiss}>Skip to empty workspace</button>
+      <button class="link-btn" type="button" onclick={onDismiss}>
+        {hasActiveWorkspace ? "Resume workspace" : "Skip to empty workspace"}
+      </button>
     </div>
   </div>
 </div>

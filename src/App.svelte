@@ -1130,7 +1130,14 @@
   {#if !isFullscreen}
   <header class="toolbar">
     <div class="toolbar-group toolbar-scroll">
-      <div class="brand">
+      <button
+        class="brand"
+        class:active={showWelcome}
+        type="button"
+        title={showWelcome ? "Back to workspace" : "Home / Recent Files"}
+        aria-label={showWelcome ? "Back to workspace" : "Home and Recent Files"}
+        onclick={() => (showWelcome = !showWelcome)}
+      >
         <svg class="brand-mark" viewBox="0 0 256 256" aria-hidden="true">
           <rect x="12" y="12" width="232" height="232" rx="48" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="10"/>
           <rect x="46" y="64" width="110" height="36" rx="18" fill="#2563EB"/>
@@ -1141,7 +1148,7 @@
           <circle cx="70" cy="178" r="9" fill="#16A34A"/>
         </svg>
         <span class="brand-name">Plotway</span>
-      </div>
+      </button>
       <span class="divider-v" aria-hidden="true"></span>
       <button class="btn btn-primary btn-compact" data-tour="open-data" type="button" onclick={() => handleOpenDataFile()} title="Open data file (Ctrl+O)">
         <Icon name="data" size={12} />
@@ -1311,10 +1318,11 @@
 
   <!-- Main Workspace -->
   <div class="workspace">
-    {#if showWelcome && !activeDataset}
+    {#if showWelcome}
       <WelcomeScreen
         {recentFiles}
         {loadingSample}
+        hasActiveWorkspace={!!activeDataset}
         onOpenFile={() => handleOpenDataFile()}
         onTrySample={handleTrySampleData}
         onOpenProject={() => handleLoadProject()}
@@ -2221,7 +2229,22 @@
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    padding: 0 6px;
+    padding: 3px 8px 3px 6px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+
+  .brand:hover {
+    background: var(--bg-surface-subtle);
+    border-color: var(--border-subtle);
+  }
+
+  .brand.active {
+    background: var(--bg-surface-subtle);
+    border-color: var(--border-default);
   }
 
   .brand-mark {
