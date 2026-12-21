@@ -509,7 +509,10 @@
 
   async function handleOpenDataFile(explicitPath?: string) {
     try {
-      const path = explicitPath ?? (await pickDataFile());
+      const path =
+        typeof explicitPath === "string" && explicitPath
+          ? explicitPath
+          : await pickDataFile();
       if (!path) return;
       loading = true;
       queryError = null;
@@ -768,7 +771,10 @@
 
   async function handleLoadProject(explicitPath?: string) {
     try {
-      const path = explicitPath ?? (await pickProjectOpenFile());
+      const path =
+        typeof explicitPath === "string" && explicitPath
+          ? explicitPath
+          : await pickProjectOpenFile();
       if (!path) return;
       loading = true;
       const proj = await loadProject(path);
@@ -1336,7 +1342,7 @@
         datasets={datasetsWithCalcs}
         {activeDatasetId}
         onSelectDataset={handleSelectDataset}
-        onOpenFile={handleOpenDataFile}
+        onOpenFile={() => handleOpenDataFile()}
         onRemoveDataset={handleRemoveDataset}
         onQuickAddField={handleQuickAddField}
         onDragStartField={handleDragStartField}
