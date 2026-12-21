@@ -232,23 +232,26 @@
   {:else if tablePage && (spec.chart_type === "table" || result?.effective_chart === "table")}
     <DataTable page={tablePage} {loading} onPageChange={onTablePageChange} numberFormat={spec.options?.number_format} decimals={spec.options?.decimals} />
   {:else if isKpi && result}
+    {@const singleKpi = result.columns.length === 1}
     <div class="kpi-wrap">
       {#each result.columns as col, i (col.name)}
-        <div class="kpi-card">
-          {#if onMetricLabelChange}
-            <input
-              class="kpi-label-input"
-              type="text"
-              spellcheck="false"
-              value={metricDisplayName(col.name)}
-              title="Click to rename KPI label"
-              aria-label="KPI label"
-              oninput={(e) => onMetricLabelChange(col.name, (e.currentTarget as HTMLInputElement).value)}
-            />
-          {:else}
-            <div class="kpi-label">{metricDisplayName(col.name)}</div>
+        <div class="kpi-card" class:single={singleKpi}>
+          {#if !singleKpi}
+            {#if onMetricLabelChange}
+              <input
+                class="kpi-label-input"
+                type="text"
+                spellcheck="false"
+                value={metricDisplayName(col.name)}
+                title="Click to rename KPI label"
+                aria-label="KPI label"
+                oninput={(e) => onMetricLabelChange(col.name, (e.currentTarget as HTMLInputElement).value)}
+              />
+            {:else}
+              <div class="kpi-label">{metricDisplayName(col.name)}</div>
+            {/if}
           {/if}
-          <div class="kpi-value tabular-nums">
+          <div class="kpi-value tabular-nums" class:single={singleKpi}>
             {result.rows[0] ? formatCell(result.rows[0][i], spec.options?.number_format, spec.options?.decimals) : "-"}
           </div>
           {#if computeKpiDelta(i)}
@@ -471,6 +474,12 @@
     text-align: center;
   }
 
+  .kpi-card.single {
+    border: none;
+    background: transparent;
+    padding: 8px 16px;
+  }
+
   .kpi-label {
     font-size: 11.5px;
     font-weight: 500;
@@ -507,6 +516,12 @@
     font-weight: 600;
     line-height: 1.15;
     color: var(--text-primary);
+  }
+
+  .kpi-value.single {
+    font-size: clamp(36px, 5vw, 56px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
 
   .kpi-delta {
