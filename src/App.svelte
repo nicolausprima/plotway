@@ -581,6 +581,7 @@
         chart_type: "line",
         columns: [{ field: "Order Date", role: "dimension", date_part: "month" }],
         rows: [{ field: "Sales", role: "measure", agg: "sum" }],
+        sort: [{ field: "MONTH(Order Date)", direction: "asc" }],
         options: {
           color_palette: "forest",
           show_trendline: true,
