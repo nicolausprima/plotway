@@ -1176,6 +1176,7 @@
         </svg>
         <span class="brand-name">Plotway</span>
       </button>
+      {#if !showWelcome}
       <span class="divider-v" aria-hidden="true"></span>
       <button class="btn btn-primary btn-compact" data-tour="open-data" type="button" onclick={() => handleOpenDataFile()} title="Open data file (Ctrl+O)">
         <Icon name="data" size={12} />
@@ -1270,6 +1271,7 @@
         <Icon name="pivot" size={12} colored={!isDashboard} />
         <span>Dashboard</span>
       </button>
+      {/if}
     </div>
 
     <div class="toolbar-group">
@@ -1300,9 +1302,16 @@
       {#if toast}
         <span class="toast">{toast}</span>
       {/if}
+      {#if showWelcome}
+      <button class="btn btn-compact" type="button" onclick={() => (showDbModal = true)} title="Read-only database connection">
+        <Icon name="database" size={12} colored />
+        <span>DB</span>
+      </button>
+      {/if}
       <button class="btn btn-ghost btn-icon" type="button" title="Welcome & Quick Tour" aria-label="Help and Tour" onclick={() => (showTour = true)}>
         <span style="font-size: 12px; font-weight: 700;">?</span>
       </button>
+      {#if !showWelcome}
       <button class="btn btn-ghost btn-icon" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={undoStack.length === 0} onclick={undo}>
         <Icon name="undo" size={14} />
       </button>
@@ -1343,6 +1352,7 @@
         <Icon name="fullscreen" size={12} />
         <span>Full Screen</span>
       </button>
+      {/if}
     </div>
   </header>
   {/if}

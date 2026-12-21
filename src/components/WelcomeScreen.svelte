@@ -27,6 +27,25 @@
     onDismiss,
   }: Props = $props();
 
+  function middleTruncatePath(fullPath: string, maxLen = 58): string {
+    if (fullPath.length <= maxLen) return fullPath;
+    const sep = fullPath.includes("\\") ? "\\" : "/";
+    const parts = fullPath.split(/[\\/]/);
+    if (parts.length <= 3) {
+      const keep = Math.floor((maxLen - 3) / 2);
+      return `${fullPath.slice(0, keep)}...${fullPath.slice(-keep)}`;
+    }
+    const tail = parts.slice(-2).join(sep);
+    const headBudget = Math.max(12, maxLen - tail.length - 5);
+    let head = parts[0];
+    for (let i = 1; i < parts.length - 2; i++) {
+      const candidate = `${head}${sep}${parts[i]}`;
+      if (candidate.length > headBudget) break;
+      head = candidate;
+    }
+    return `${head}${sep}...${sep}${tail}`;
+  }
+
   function formatRelative(ts: number): string {
     const diff = Math.max(0, Date.now() - ts);
     const min = Math.floor(diff / 60000);
@@ -85,13 +104,13 @@
         </div>
         <div class="recent-list">
           {#each recentFiles as entry (entry.path)}
-            <button class="recent-row" type="button" onclick={() => onOpenRecent(entry)}>
+            <button class="recent-row" type="button" title={entry.path} onclick={() => onOpenRecent(entry)}>
               <span class="recent-kind" class:proj={entry.kind === "project"}>
                 {entry.kind === "project" ? "PW" : "DATA"}
               </span>
               <span class="recent-info">
                 <span class="recent-name">{entry.name}</span>
-                <span class="recent-path">{entry.path}</span>
+                <span class="recent-path">{middleTruncatePath(entry.path)}</span>
               </span>
               <span class="recent-time">{formatRelative(entry.openedAt)}</span>
             </button>
@@ -102,9 +121,15 @@
 
     <div class="welcome-foot">
       <button class="link-btn strong" type="button" onclick={onStartTour}>Start Quick Tour (5 steps)</button>
-      <button class="link-btn" type="button" onclick={onDismiss}>
-        {hasActiveWorkspace ? "Resume workspace" : "Skip to empty workspace"}
-      </button>
+      {#if hasActiveWorkspace}
+        <button class="continue-btn" type="button" onclick={onDismiss}>
+          Continue last session →
+        </button>
+      {:else}
+        <button class="link-btn" type="button" onclick={onDismiss}>
+          Skip to empty workspace
+        </button>
+      {/if}
     </div>
   </div>
 </div>
@@ -337,6 +362,25 @@
   .link-btn.strong {
     color: #2563eb;
     font-weight: 600;
+  }
+
+  .continue-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid #93c5fd;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+
+  .continue-btn:hover {
+    background: #dbeafe;
+    border-color: #2563eb;
   }
 
   @media (max-width: 720px) {
