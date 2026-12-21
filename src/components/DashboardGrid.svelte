@@ -346,6 +346,7 @@
   }
 
   const canvasStyle = $derived.by(() => {
+    if (fullscreen) return "width:100%;height:100%;min-height:100%;margin:0;";
     if (sizeMode === "1280x720") return "width:1280px;min-height:720px;margin:0 auto;";
     if (sizeMode === "1600x900") return "width:1600px;min-height:900px;margin:0 auto;";
     if (sizeMode === "1120x790") return "width:1120px;min-height:790px;margin:0 auto;";
@@ -1121,7 +1122,24 @@
   }
 
   .dash-root.fullscreen .dash-scroll {
-    padding: 16px;
+    padding: 10px 12px;
+  }
+
+  .dash-root.fullscreen .dash-stage {
+    height: 100%;
+    min-height: 100%;
+  }
+
+  .dash-root.fullscreen .dash-canvas.tiled {
+    flex: 1;
+    min-height: 0;
+    grid-auto-rows: minmax(220px, 1fr);
+    align-content: stretch;
+  }
+
+  .dash-root.fullscreen .dash-canvas.tiled .dash-card {
+    height: 100% !important;
+    min-height: 0;
   }
 
   .dash-card.wide {
