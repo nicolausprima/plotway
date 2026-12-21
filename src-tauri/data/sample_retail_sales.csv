@@ -1,0 +1,501 @@
+Order Date,Region,Category,Product,Sales,Profit,Quantity
+2025-05-02,North,Technology,Wireless Monitor,1986.06,509.95,5
+2025-06-12,East,Technology,Mechanical Keyboard,1017.23,321.47,7
+2025-01-04,South,Furniture,Standing Desk,1742.16,235.1,3
+2025-08-17,East,Furniture,Standing Desk,1213.22,277.49,2
+2025-08-18,East,Technology,Laptop Pro,6980.58,2142.13,6
+2025-05-20,East,Technology,Mechanical Keyboard,133.34,48.22,1
+2025-08-22,North,Furniture,Monitor Arm,1353.39,343.54,7
+2024-04-18,North,Technology,Laptop Pro,10329.05,2025.78,7
+2024-07-01,West,Technology,USB-C Dock,1241.43,305.68,6
+2025-03-17,East,Technology,Laptop Pro,5056.38,1355.03,4
+2024-06-08,North,Furniture,Standing Desk,2161.44,498.31,3
+2024-02-21,South,Technology,Laptop Pro,7419.45,1868.88,7
+2024-12-30,North,Office Supplies,Printer Toner,142.11,38.22,1
+2025-04-22,North,Office Supplies,Desk Organizer,353.59,138.8,8
+2025-03-26,North,Furniture,Standing Desk,1476.32,355.68,2
+2025-01-23,South,Technology,USB-C Dock,1411.65,484.08,8
+2024-01-15,West,Office Supplies,Notebook Pack,99.68,38.15,3
+2024-03-16,South,Technology,USB-C Dock,1055.69,273.27,7
+2024-06-06,East,Furniture,Monitor Arm,1298.45,381.86,8
+2025-06-05,South,Furniture,Monitor Arm,1147.25,233.34,8
+2024-09-09,West,Technology,Laptop Pro,2737.29,507.46,2
+2024-06-06,East,Furniture,Ergonomic Chair,540.87,95.73,1
+2024-03-18,South,Technology,USB-C Dock,1333.13,321.64,7
+2024-01-31,West,Office Supplies,Desk Organizer,96.38,44.17,2
+2024-07-22,East,Furniture,Acoustic Panel,562.19,163.94,6
+2024-05-13,North,Technology,Mechanical Keyboard,1594.93,621.11,8
+2024-04-08,West,Technology,Mechanical Keyboard,491.41,175.86,3
+2025-06-04,North,Furniture,Acoustic Panel,566.93,177.05,4
+2024-09-11,West,Furniture,Ergonomic Chair,3001.73,820.81,5
+2024-04-03,North,Technology,Laptop Pro,3254.33,913.86,2
+2024-10-21,East,Furniture,Standing Desk,947.86,251.13,1
+2025-10-12,North,Furniture,Standing Desk,5176.14,1355.84,5
+2025-08-23,East,Technology,USB-C Dock,633.68,223.44,3
+2024-06-29,West,Furniture,Acoustic Panel,217.64,61.37,2
+2025-08-31,East,Technology,Laptop Pro,5841.17,1771.12,4
+2025-07-22,West,Office Supplies,Notebook Pack,157.39,78.02,4
+2024-04-24,East,Technology,Mechanical Keyboard,856.34,324.69,6
+2024-03-22,West,Furniture,Standing Desk,3809.34,602.1,5
+2025-01-21,West,Furniture,Monitor Arm,343.26,71.17,2
+2024-02-10,North,Technology,USB-C Dock,416.01,115.61,2
+2025-10-05,South,Furniture,Standing Desk,3322.19,740.05,4
+2025-12-30,South,Office Supplies,Desk Organizer,121.06,57.06,3
+2025-03-08,East,Furniture,Standing Desk,4313.02,845.17,8
+2025-10-04,South,Office Supplies,Notebook Pack,302.28,109.52,8
+2024-08-05,East,Technology,Laptop Pro,10258.17,2817.76,8
+2025-04-23,West,Technology,USB-C Dock,1827.55,446.51,8
+2024-09-05,East,Technology,Laptop Pro,7994.25,1847.42,6
+2024-09-08,North,Furniture,Acoustic Panel,779.62,230.04,6
+2025-04-30,North,Technology,Wireless Monitor,2911.57,1039.58,7
+2024-09-13,North,Furniture,Monitor Arm,471.77,106.45,3
+2025-04-15,North,Office Supplies,Notebook Pack,69.52,26.96,2
+2025-04-13,East,Office Supplies,Desk Organizer,116.59,46.52,3
+2024-11-08,North,Office Supplies,Printer Toner,866.74,306.92,5
+2024-10-27,East,Office Supplies,Notebook Pack,197.77,79.82,6
+2025-01-29,West,Office Supplies,Paper Case,177.96,72.11,3
+2024-11-25,West,Furniture,Monitor Arm,1164.61,300.31,7
+2024-11-02,North,Furniture,Monitor Arm,697.28,232.49,4
+2024-12-02,South,Furniture,Ergonomic Chair,2912.32,504.92,6
+2024-05-17,West,Furniture,Ergonomic Chair,4277.88,984.37,8
+2024-06-01,West,Office Supplies,Desk Organizer,296.18,135.65,6
+2025-01-03,South,Technology,Laptop Pro,1231.98,329.64,1
+2025-11-02,East,Technology,Wireless Monitor,1727.71,470.53,4
+2024-03-20,North,Furniture,Acoustic Panel,101.86,38.54,1
+2025-08-26,West,Furniture,Standing Desk,3464.69,834.74,5
+2024-07-29,East,Technology,Laptop Pro,1390.69,268.65,1
+2025-01-22,West,Furniture,Monitor Arm,1019.52,300.56,6
+2025-10-11,South,Furniture,Standing Desk,5871.64,1457.86,7
+2025-11-18,West,Furniture,Acoustic Panel,152.93,58.24,1
+2025-09-10,North,Office Supplies,Paper Case,606.65,251.13,8
+2024-11-20,West,Technology,Mechanical Keyboard,705.23,233.04,3
+2025-02-23,West,Office Supplies,Notebook Pack,34.67,14.17,1
+2025-09-12,South,Technology,Wireless Monitor,2685.11,922.73,8
+2025-01-09,West,Technology,Laptop Pro,6997.43,1570.72,5
+2024-04-04,North,Office Supplies,Paper Case,54.04,19.72,1
+2024-10-06,East,Office Supplies,Notebook Pack,201.52,100.6,6
+2024-12-17,East,Furniture,Monitor Arm,162.38,52.41,1
+2025-11-07,West,Office Supplies,Notebook Pack,111.81,46.64,3
+2025-08-29,West,Technology,Laptop Pro,10250.86,3047.66,7
+2025-07-25,West,Technology,USB-C Dock,1653.69,540.75,8
+2025-03-24,South,Office Supplies,Printer Toner,420.94,126.11,4
+2024-09-24,North,Technology,Wireless Monitor,500.68,146.11,1
+2024-09-13,South,Office Supplies,Paper Case,109.63,44.78,2
+2024-09-14,West,Office Supplies,Notebook Pack,96.5,38.54,3
+2024-10-25,East,Technology,Wireless Monitor,1130.87,309.94,2
+2025-06-27,East,Furniture,Ergonomic Chair,3614.64,995.17,8
+2024-03-22,South,Technology,Mechanical Keyboard,904.81,265.87,6
+2024-08-03,East,Furniture,Standing Desk,3499.05,937.61,5
+2024-04-21,East,Technology,USB-C Dock,754.19,215.51,4
+2025-04-27,South,Technology,Mechanical Keyboard,441.75,131.35,4
+2024-05-05,North,Technology,Mechanical Keyboard,978.24,395.91,6
+2024-01-26,South,Technology,Laptop Pro,6393.11,1288.75,7
+2025-02-20,East,Office Supplies,Desk Organizer,220.97,92.56,7
+2025-10-21,West,Technology,Laptop Pro,2046.63,453.46,1
+2024-03-31,South,Technology,Laptop Pro,1979.17,399.15,2
+2025-04-18,East,Furniture,Ergonomic Chair,414.56,108.32,1
+2025-10-08,East,Furniture,Standing Desk,3332.63,449.92,4
+2025-11-22,South,Furniture,Acoustic Panel,128.72,47.56,1
+2024-12-02,West,Technology,Mechanical Keyboard,1088.87,331.81,5
+2024-02-04,North,Technology,Mechanical Keyboard,1415.76,415.37,8
+2025-08-15,West,Technology,Mechanical Keyboard,1296.99,438.58,8
+2025-06-13,South,Technology,Wireless Monitor,892.62,255.92,2
+2024-05-31,South,Furniture,Standing Desk,513.73,116.99,1
+2025-06-02,North,Furniture,Standing Desk,1799.79,347.03,2
+2025-11-05,North,Technology,Laptop Pro,4708.04,1151.44,3
+2024-12-22,West,Office Supplies,Notebook Pack,130.08,58.16,3
+2025-09-07,North,Technology,Laptop Pro,3041.91,723.59,2
+2025-05-19,South,Office Supplies,Printer Toner,671.79,190.26,7
+2025-08-18,North,Office Supplies,Desk Organizer,225.75,95.36,5
+2025-06-17,East,Technology,Mechanical Keyboard,1109.48,337.81,6
+2024-09-26,South,Furniture,Ergonomic Chair,2680.07,431.9,6
+2025-01-09,West,Office Supplies,Paper Case,309.71,97.86,6
+2025-03-27,East,Furniture,Acoustic Panel,756.6,228.66,8
+2025-04-01,North,Furniture,Acoustic Panel,876.42,222.35,8
+2025-03-07,West,Office Supplies,Printer Toner,492.11,134,4
+2024-11-08,North,Technology,Wireless Monitor,5217.66,1812.39,8
+2025-11-28,West,Furniture,Acoustic Panel,886.2,278.32,7
+2024-11-06,North,Office Supplies,Printer Toner,1369.16,484.19,7
+2025-11-29,West,Technology,Laptop Pro,10677.68,3105.79,7
+2025-01-30,South,Technology,Laptop Pro,3753.5,1045.06,4
+2024-06-29,North,Furniture,Standing Desk,4741.12,681.39,6
+2024-01-08,East,Office Supplies,Paper Case,359.04,135.09,6
+2025-06-02,West,Office Supplies,Notebook Pack,68.36,28.05,2
+2024-06-07,West,Technology,Laptop Pro,1446.54,412.61,1
+2024-01-26,East,Office Supplies,Notebook Pack,78.79,31.81,3
+2025-09-29,East,Office Supplies,Desk Organizer,342.85,121.59,8
+2024-01-31,West,Office Supplies,Printer Toner,791.86,228.46,6
+2025-11-11,North,Office Supplies,Printer Toner,742.05,225.15,5
+2025-09-24,South,Technology,Laptop Pro,6562.85,1434.57,6
+2025-05-03,North,Office Supplies,Paper Case,382.55,152.39,6
+2024-03-26,East,Furniture,Standing Desk,2819.77,552.93,4
+2025-04-30,East,Technology,Mechanical Keyboard,874.17,328.28,7
+2025-03-08,East,Technology,Wireless Monitor,2313.13,568.75,7
+2025-12-08,East,Furniture,Ergonomic Chair,3212.34,962.69,6
+2024-07-21,North,Technology,USB-C Dock,1164.37,346.77,5
+2024-10-08,South,Technology,Wireless Monitor,466.88,105.73,1
+2025-09-14,East,Furniture,Standing Desk,2363.66,426.71,3
+2024-02-20,North,Technology,Mechanical Keyboard,439.96,166.74,3
+2024-05-16,West,Office Supplies,Notebook Pack,165.31,61.61,5
+2024-05-30,South,Technology,USB-C Dock,452.28,149.96,3
+2024-04-27,North,Furniture,Ergonomic Chair,3389.53,901.99,7
+2025-01-20,East,Office Supplies,Desk Organizer,43.49,18.75,1
+2025-08-07,East,Office Supplies,Paper Case,118.57,42.23,2
+2025-07-13,West,Technology,Wireless Monitor,2289.14,647.84,5
+2024-10-31,West,Office Supplies,Paper Case,85.28,27.33,1
+2025-08-01,South,Furniture,Standing Desk,3413.77,817.12,6
+2025-10-19,North,Furniture,Acoustic Panel,656.89,215.28,4
+2025-08-02,North,Office Supplies,Desk Organizer,162.5,56.07,3
+2024-10-23,North,Office Supplies,Desk Organizer,426.12,158.23,7
+2025-01-31,East,Furniture,Acoustic Panel,90.62,30.07,1
+2024-02-25,South,Office Supplies,Paper Case,300.36,110.24,7
+2024-07-31,North,Furniture,Monitor Arm,1296.64,324.5,8
+2025-08-01,South,Technology,Wireless Monitor,2122.2,548.24,5
+2025-03-04,North,Technology,Wireless Monitor,2832.26,935.76,6
+2024-08-07,West,Office Supplies,Desk Organizer,84.18,35.58,2
+2024-04-09,West,Office Supplies,Printer Toner,117.46,36.48,1
+2025-10-07,North,Office Supplies,Desk Organizer,200.43,86.75,4
+2025-01-18,East,Office Supplies,Desk Organizer,127.1,48.41,4
+2024-04-01,West,Office Supplies,Paper Case,168.12,58.39,3
+2024-12-06,South,Office Supplies,Printer Toner,1035.76,314.35,8
+2025-02-17,North,Office Supplies,Desk Organizer,390.93,151.69,8
+2025-01-20,West,Office Supplies,Desk Organizer,267.19,120.1,6
+2024-10-05,North,Technology,Laptop Pro,6501.15,1310.78,4
+2025-11-26,West,Office Supplies,Desk Organizer,231.35,85.18,5
+2025-09-06,West,Furniture,Ergonomic Chair,2124.6,627.25,4
+2025-02-09,North,Furniture,Monitor Arm,881.79,287.32,5
+2025-07-23,East,Office Supplies,Paper Case,265.19,90.4,4
+2024-10-14,South,Technology,USB-C Dock,2112.31,571.78,8
+2024-08-20,North,Technology,USB-C Dock,1725.35,571.86,6
+2024-11-10,West,Technology,Wireless Monitor,2853.03,627.7,6
+2025-09-29,North,Technology,Mechanical Keyboard,1365.17,510.17,8
+2024-06-10,West,Furniture,Standing Desk,840.78,170.04,1
+2024-10-31,South,Office Supplies,Desk Organizer,205.01,87.62,5
+2025-10-09,West,Office Supplies,Printer Toner,428.69,144.33,3
+2025-04-23,West,Technology,Laptop Pro,9362.39,2825.21,8
+2025-07-05,North,Furniture,Monitor Arm,1112.56,366.63,6
+2024-03-01,South,Technology,Mechanical Keyboard,850.51,260.86,6
+2025-08-31,North,Furniture,Standing Desk,5377.29,1050.9,7
+2025-08-06,West,Office Supplies,Paper Case,354.79,116.62,5
+2024-06-12,East,Office Supplies,Desk Organizer,232.05,87.94,6
+2025-03-10,South,Furniture,Acoustic Panel,408.62,135.06,5
+2025-12-24,East,Office Supplies,Desk Organizer,395.6,176.78,8
+2024-11-01,North,Technology,Wireless Monitor,2872.56,1024.9,5
+2024-06-03,West,Office Supplies,Paper Case,279.23,95.84,5
+2024-04-17,North,Technology,USB-C Dock,674.97,255.98,3
+2024-02-18,South,Technology,Mechanical Keyboard,885.45,301.43,8
+2025-01-31,South,Office Supplies,Desk Organizer,264.76,110.53,7
+2025-03-31,West,Furniture,Standing Desk,4892.4,1015.02,8
+2024-02-25,East,Technology,Mechanical Keyboard,1122.09,379.17,8
+2025-03-20,West,Technology,Mechanical Keyboard,459.94,136.94,3
+2024-07-16,East,Technology,Mechanical Keyboard,1257.08,366.91,7
+2025-02-25,South,Technology,Mechanical Keyboard,662.11,194.71,6
+2024-04-14,South,Technology,Laptop Pro,1260.53,268.79,1
+2025-12-10,North,Technology,Wireless Monitor,3777.5,1294.28,7
+2025-07-29,North,Office Supplies,Notebook Pack,242.74,89.44,7
+2024-06-13,North,Office Supplies,Notebook Pack,221.08,83.7,6
+2024-10-08,West,Technology,Laptop Pro,5047.54,1337.81,3
+2024-09-21,South,Furniture,Acoustic Panel,103.79,25.95,1
+2024-09-15,South,Technology,Laptop Pro,9258.57,1898.89,8
+2025-12-22,East,Furniture,Ergonomic Chair,1391.04,354.72,3
+2024-03-24,West,Technology,Mechanical Keyboard,317.88,126.28,2
+2024-04-21,South,Office Supplies,Notebook Pack,217.96,84.75,8
+2024-06-16,East,Office Supplies,Printer Toner,583.27,222.33,5
+2024-07-23,East,Furniture,Ergonomic Chair,3599.41,992.61,8
+2024-02-08,South,Office Supplies,Desk Organizer,257.83,122.72,7
+2025-05-30,North,Office Supplies,Paper Case,161.15,61.36,3
+2024-11-13,North,Office Supplies,Desk Organizer,477.99,182.7,7
+2024-01-30,South,Office Supplies,Printer Toner,751.25,263.5,7
+2024-09-28,South,Technology,Wireless Monitor,1598.72,436.53,5
+2024-06-19,North,Furniture,Standing Desk,2169.68,346.92,3
+2025-12-30,South,Office Supplies,Paper Case,447.89,174.25,8
+2024-12-24,West,Furniture,Monitor Arm,340.2,75.6,2
+2025-11-30,East,Office Supplies,Paper Case,154.92,67.95,2
+2024-02-17,South,Furniture,Monitor Arm,235,55.59,2
+2025-09-06,North,Technology,Wireless Monitor,1297.67,466.04,3
+2024-05-19,North,Technology,Wireless Monitor,2924.24,876.61,6
+2025-03-01,North,Technology,Mechanical Keyboard,319.72,127.11,2
+2024-02-19,North,Furniture,Standing Desk,6246.28,1238.4,8
+2025-04-20,North,Technology,Mechanical Keyboard,632.44,250.27,4
+2025-05-22,West,Office Supplies,Notebook Pack,109.04,40.37,4
+2025-02-07,North,Office Supplies,Printer Toner,546.58,142.77,5
+2024-01-05,South,Office Supplies,Printer Toner,202.54,77.56,2
+2025-07-24,West,Office Supplies,Notebook Pack,181.42,71.84,6
+2025-10-19,West,Furniture,Monitor Arm,1048.8,210.8,5
+2025-07-23,West,Office Supplies,Printer Toner,478.87,188.03,3
+2025-03-01,North,Office Supplies,Desk Organizer,91.82,33.22,2
+2024-01-27,South,Technology,Wireless Monitor,1191.46,318.56,3
+2025-06-11,South,Furniture,Monitor Arm,425.17,105.27,3
+2025-10-08,North,Office Supplies,Paper Case,494.88,167.62,6
+2025-01-21,West,Furniture,Ergonomic Chair,3596.32,699.46,7
+2024-05-26,East,Technology,USB-C Dock,1342.21,403.81,7
+2025-12-11,East,Furniture,Standing Desk,6101.34,1341.7,7
+2024-04-24,East,Office Supplies,Desk Organizer,84.33,30.95,2
+2024-12-15,South,Technology,Mechanical Keyboard,676.55,282.54,4
+2024-07-08,West,Furniture,Monitor Arm,1040.47,298.03,6
+2025-05-16,North,Office Supplies,Paper Case,377.93,128.43,7
+2024-02-23,West,Office Supplies,Notebook Pack,29.54,14.64,1
+2025-12-11,North,Furniture,Standing Desk,1020.53,133.88,1
+2024-09-27,South,Technology,Laptop Pro,3410.4,787.56,3
+2024-02-18,East,Technology,Mechanical Keyboard,436.54,166.31,3
+2025-09-23,South,Technology,Laptop Pro,6275.66,1482.07,6
+2025-12-08,South,Furniture,Standing Desk,3331.44,885.04,5
+2024-07-19,South,Technology,Laptop Pro,2420.27,550.93,2
+2025-03-20,North,Technology,USB-C Dock,1027.09,287,5
+2025-01-26,South,Office Supplies,Notebook Pack,83.18,34.81,3
+2024-02-02,West,Furniture,Standing Desk,1285.62,170.26,2
+2025-11-07,North,Technology,Laptop Pro,12776.3,2781.52,8
+2025-03-22,East,Technology,Mechanical Keyboard,118.38,48.62,1
+2024-07-25,West,Technology,Mechanical Keyboard,1523.1,499.97,8
+2024-11-17,South,Technology,Wireless Monitor,2858.13,903.86,7
+2024-12-14,East,Furniture,Monitor Arm,1439.46,356.55,8
+2025-03-30,North,Technology,Wireless Monitor,414.97,107.1,1
+2024-09-03,East,Technology,Wireless Monitor,483.07,140.63,1
+2024-03-06,South,Furniture,Standing Desk,3871.07,1007.79,8
+2024-05-10,North,Technology,Wireless Monitor,487.09,170.13,1
+2025-11-09,North,Technology,Laptop Pro,5591.74,1331.77,3
+2025-07-03,East,Technology,Mechanical Keyboard,1114.98,456.19,7
+2025-07-22,North,Furniture,Monitor Arm,1455.72,298.58,8
+2024-05-31,South,Furniture,Standing Desk,3053.62,735.32,5
+2024-07-21,South,Furniture,Acoustic Panel,529.24,164.27,5
+2024-06-11,East,Technology,USB-C Dock,366.46,93.96,2
+2024-07-11,North,Technology,Wireless Monitor,2762.36,730.9,6
+2024-09-01,North,Office Supplies,Notebook Pack,133.3,63.06,4
+2024-09-19,North,Furniture,Acoustic Panel,138.03,40.83,1
+2025-02-18,South,Furniture,Ergonomic Chair,637.85,102.66,2
+2025-07-23,North,Office Supplies,Printer Toner,909.72,347.36,6
+2025-03-13,East,Technology,Wireless Monitor,1599.46,472.37,4
+2025-10-15,South,Technology,Mechanical Keyboard,157.59,53.63,1
+2025-09-19,West,Technology,USB-C Dock,1494.62,482.04,7
+2025-09-10,North,Office Supplies,Printer Toner,1226.92,453.65,8
+2025-03-28,North,Office Supplies,Notebook Pack,75.95,28.32,2
+2024-12-22,East,Furniture,Acoustic Panel,139.71,47.94,1
+2025-06-11,West,Furniture,Monitor Arm,149.49,36.35,1
+2024-04-25,East,Technology,Wireless Monitor,355.78,90.53,1
+2025-06-16,West,Office Supplies,Notebook Pack,78.78,33.75,2
+2024-02-02,East,Office Supplies,Desk Organizer,124.99,53.99,3
+2025-02-06,West,Furniture,Monitor Arm,151.91,44.23,1
+2025-08-22,West,Office Supplies,Desk Organizer,203.76,78.4,5
+2024-02-28,West,Office Supplies,Notebook Pack,172.85,65.45,5
+2025-05-10,East,Office Supplies,Paper Case,297,130.15,6
+2024-04-20,North,Office Supplies,Paper Case,51.2,17.39,1
+2025-07-25,South,Technology,Laptop Pro,8469.21,2030.22,7
+2025-07-11,North,Office Supplies,Notebook Pack,135.01,59.21,4
+2024-09-07,North,Office Supplies,Desk Organizer,221.69,78.24,5
+2025-01-26,East,Office Supplies,Printer Toner,676.6,202.61,6
+2025-12-07,West,Furniture,Standing Desk,5356.59,921.08,5
+2025-11-25,East,Office Supplies,Printer Toner,794.39,282.46,5
+2024-06-30,North,Technology,USB-C Dock,1363.01,471.68,5
+2024-04-20,North,Technology,USB-C Dock,432.32,121.05,2
+2024-04-10,East,Technology,Wireless Monitor,1923.54,555.33,5
+2025-01-11,North,Office Supplies,Printer Toner,1026.61,365.1,7
+2024-02-21,North,Technology,Wireless Monitor,2689.79,796.88,6
+2025-07-24,East,Technology,USB-C Dock,400.61,148.36,2
+2025-07-26,North,Office Supplies,Printer Toner,150.07,47.39,1
+2025-12-12,West,Furniture,Standing Desk,909.57,168.69,1
+2024-06-02,South,Technology,Wireless Monitor,996.45,329.87,3
+2025-10-06,South,Furniture,Standing Desk,3752.56,776.13,5
+2025-03-16,South,Office Supplies,Paper Case,311.04,122.77,7
+2025-12-27,West,Technology,Wireless Monitor,1232.68,370.39,2
+2025-06-07,East,Furniture,Ergonomic Chair,2050.82,340.57,4
+2024-07-16,North,Office Supplies,Printer Toner,1006.88,283.98,7
+2024-11-08,South,Furniture,Acoustic Panel,418.95,158.37,4
+2025-03-04,North,Furniture,Monitor Arm,308.02,67.2,2
+2025-05-09,North,Furniture,Ergonomic Chair,2539.59,565.61,6
+2024-06-23,North,Furniture,Monitor Arm,912.64,259.07,5
+2024-09-16,South,Furniture,Acoustic Panel,273.61,85.85,3
+2025-07-11,West,Office Supplies,Notebook Pack,163.74,78.49,5
+2024-02-13,South,Office Supplies,Paper Case,96.1,37.73,2
+2024-01-16,South,Technology,Wireless Monitor,1106.93,337.02,3
+2025-02-04,East,Office Supplies,Notebook Pack,83.18,34.83,3
+2025-04-08,West,Office Supplies,Notebook Pack,27.2,12.84,1
+2024-07-16,South,Office Supplies,Printer Toner,109.65,37.1,1
+2024-04-07,North,Office Supplies,Desk Organizer,284.96,119.94,6
+2025-07-08,West,Furniture,Ergonomic Chair,3670.61,626.88,7
+2024-12-29,North,Office Supplies,Printer Toner,185.93,69.72,1
+2025-01-22,South,Technology,USB-C Dock,982.6,297.3,5
+2025-11-09,North,Furniture,Standing Desk,9249.39,1573.5,8
+2025-09-16,West,Technology,Laptop Pro,6609.82,1755.32,5
+2025-06-13,West,Office Supplies,Desk Organizer,145.11,59.95,3
+2025-11-15,West,Furniture,Standing Desk,6588.12,942.3,7
+2024-02-01,North,Furniture,Monitor Arm,1302.69,266.99,8
+2024-06-18,East,Technology,Mechanical Keyboard,685.57,252.79,4
+2024-06-11,West,Technology,Laptop Pro,2473.05,652.19,2
+2024-02-02,West,Office Supplies,Desk Organizer,78.81,36.14,2
+2025-12-05,North,Office Supplies,Desk Organizer,433.5,156.88,7
+2024-02-28,North,Furniture,Monitor Arm,533.63,162.04,3
+2025-07-04,West,Furniture,Standing Desk,5932.86,1283.14,8
+2024-11-08,South,Technology,Mechanical Keyboard,301.11,114.09,2
+2024-12-29,East,Office Supplies,Printer Toner,1103.01,373.41,7
+2024-06-08,West,Office Supplies,Desk Organizer,236.38,93.12,6
+2024-05-17,South,Office Supplies,Notebook Pack,23.97,10.74,1
+2024-03-20,West,Technology,Laptop Pro,3904.06,776.15,3
+2024-06-26,North,Furniture,Acoustic Panel,404.42,102.26,3
+2025-04-21,East,Technology,Laptop Pro,2205.69,673.66,2
+2024-10-10,South,Technology,USB-C Dock,1528.35,569.95,8
+2025-08-24,North,Office Supplies,Desk Organizer,443.73,205.59,8
+2025-05-24,South,Office Supplies,Notebook Pack,109.61,42.01,5
+2025-05-11,North,Technology,USB-C Dock,1355.23,468.33,6
+2025-10-27,West,Technology,Mechanical Keyboard,1424.61,454.48,8
+2024-08-27,North,Technology,Wireless Monitor,525.42,118.49,1
+2024-09-08,North,Office Supplies,Desk Organizer,49.49,19.4,1
+2024-07-25,South,Technology,Mechanical Keyboard,1046.74,339.72,7
+2024-02-26,North,Furniture,Acoustic Panel,884.11,232.51,8
+2025-03-09,West,Office Supplies,Printer Toner,515.61,140.21,5
+2025-07-18,West,Technology,Laptop Pro,7798.15,2236.01,5
+2025-07-08,East,Office Supplies,Printer Toner,877.31,346.88,8
+2024-07-02,East,Office Supplies,Printer Toner,920.17,271.49,8
+2025-01-11,North,Furniture,Standing Desk,5856.12,1536.68,7
+2025-04-19,South,Furniture,Acoustic Panel,83.62,31.25,1
+2024-07-03,West,Technology,Wireless Monitor,3077.6,906.73,7
+2024-09-01,East,Furniture,Acoustic Panel,348.49,130.34,4
+2025-02-09,North,Office Supplies,Desk Organizer,281.65,129.66,6
+2024-09-04,East,Furniture,Standing Desk,2939.78,755.92,5
+2025-05-16,West,Technology,Wireless Monitor,481.21,119.71,1
+2024-05-09,East,Technology,Mechanical Keyboard,1200.37,404.07,8
+2025-09-28,South,Technology,USB-C Dock,396.47,130.6,2
+2025-03-26,North,Technology,Wireless Monitor,2088.48,648.31,5
+2024-02-27,West,Office Supplies,Printer Toner,777.74,285.76,6
+2024-12-15,East,Office Supplies,Printer Toner,250.89,78.91,2
+2024-11-05,North,Office Supplies,Printer Toner,637.47,190.43,4
+2025-04-12,East,Furniture,Monitor Arm,583.78,134.65,4
+2025-02-14,North,Technology,Laptop Pro,11319.18,3577.48,7
+2025-07-18,North,Furniture,Acoustic Panel,417.92,159.02,4
+2024-10-26,South,Technology,Laptop Pro,5518.83,1715.61,4
+2025-03-14,East,Technology,USB-C Dock,1646.75,476.18,8
+2025-09-11,North,Office Supplies,Paper Case,541.64,209.9,7
+2024-03-31,East,Technology,Mechanical Keyboard,631.49,227.21,5
+2025-05-26,East,Office Supplies,Printer Toner,735.32,290.87,7
+2025-07-20,West,Technology,Mechanical Keyboard,1051.23,418.97,7
+2024-06-19,North,Technology,USB-C Dock,1408.83,358.5,5
+2025-11-17,East,Technology,USB-C Dock,1691.86,579,6
+2024-06-16,West,Technology,USB-C Dock,1780.75,525.54,8
+2025-06-18,West,Technology,USB-C Dock,1031.46,346.68,4
+2024-04-10,West,Technology,USB-C Dock,551.64,196.78,3
+2024-03-26,West,Technology,Mechanical Keyboard,1338.78,508.01,8
+2024-09-10,East,Office Supplies,Printer Toner,126.88,42.05,1
+2024-06-29,West,Office Supplies,Printer Toner,141.15,46.56,1
+2025-05-01,West,Furniture,Acoustic Panel,642.22,177.11,7
+2025-02-12,West,Furniture,Standing Desk,3481.49,497.39,5
+2025-08-29,East,Furniture,Monitor Arm,614.93,202.78,4
+2025-02-11,South,Technology,USB-C Dock,897.87,316.31,5
+2025-04-10,East,Technology,Mechanical Keyboard,905.33,353.74,7
+2025-10-12,North,Technology,Mechanical Keyboard,1657.05,543.42,7
+2024-06-02,South,Office Supplies,Desk Organizer,289.99,133.67,8
+2024-08-25,West,Technology,Wireless Monitor,2600.73,574.68,6
+2025-12-22,West,Furniture,Standing Desk,6564.45,1100.49,7
+2024-06-01,North,Technology,Wireless Monitor,3155.02,911.38,7
+2025-12-21,West,Furniture,Monitor Arm,1053.79,266.67,5
+2025-11-06,North,Office Supplies,Notebook Pack,80.56,32.61,2
+2024-02-15,East,Office Supplies,Notebook Pack,101.4,49.05,4
+2025-06-06,West,Furniture,Standing Desk,1743.57,341.03,2
+2024-10-20,North,Furniture,Monitor Arm,1717.29,480.37,8
+2024-05-21,South,Technology,Laptop Pro,2693.06,694.03,3
+2024-08-28,East,Technology,Laptop Pro,8583.14,1794.19,6
+2024-01-16,West,Furniture,Ergonomic Chair,513.52,149.48,1
+2024-07-17,West,Office Supplies,Printer Toner,354.14,103.45,3
+2024-03-30,West,Office Supplies,Notebook Pack,27.73,12.61,1
+2025-08-19,North,Furniture,Ergonomic Chair,2586.13,735.98,4
+2024-06-27,East,Furniture,Monitor Arm,513.25,141.02,4
+2025-08-27,North,Technology,Mechanical Keyboard,339.55,141.65,2
+2025-12-23,South,Technology,Mechanical Keyboard,1080.37,420.73,6
+2025-07-09,West,Technology,USB-C Dock,1507.78,404.85,7
+2025-02-14,South,Furniture,Monitor Arm,552.2,165.48,4
+2025-06-04,East,Office Supplies,Printer Toner,673.17,185.96,5
+2024-09-23,West,Office Supplies,Paper Case,189.28,59.41,3
+2025-12-27,West,Furniture,Acoustic Panel,118.73,43.95,1
+2024-12-02,North,Furniture,Standing Desk,6291.39,869.29,6
+2025-03-19,South,Furniture,Ergonomic Chair,1283.77,355.34,3
+2025-12-26,South,Technology,Wireless Monitor,2222,663.95,5
+2024-04-24,South,Furniture,Monitor Arm,111.84,34.83,1
+2024-03-11,South,Furniture,Ergonomic Chair,848.22,169.82,2
+2025-02-24,East,Technology,Mechanical Keyboard,977.91,369.82,6
+2024-08-14,North,Office Supplies,Notebook Pack,301.3,126.37,7
+2025-05-07,West,Office Supplies,Notebook Pack,200.76,100.03,7
+2025-12-19,South,Furniture,Monitor Arm,180.29,53.09,1
+2024-09-11,South,Office Supplies,Notebook Pack,147.05,56.42,5
+2025-02-18,South,Furniture,Monitor Arm,267.84,65.94,2
+2025-04-17,South,Furniture,Monitor Arm,439.09,115.3,4
+2025-03-22,South,Furniture,Ergonomic Chair,369.18,72.72,1
+2025-09-08,North,Technology,Mechanical Keyboard,859.12,285.81,5
+2025-07-18,East,Office Supplies,Paper Case,270.27,102.12,5
+2025-07-17,East,Furniture,Standing Desk,4425.97,921.17,7
+2025-09-30,East,Technology,Mechanical Keyboard,718.14,298.59,5
+2024-11-27,East,Technology,USB-C Dock,242.8,74.05,1
+2024-07-05,South,Office Supplies,Notebook Pack,184.85,76.16,6
+2025-12-05,North,Technology,Mechanical Keyboard,432.82,138.25,2
+2025-04-09,North,Office Supplies,Notebook Pack,276.86,119.31,8
+2024-02-15,West,Technology,Mechanical Keyboard,1012.45,411.59,7
+2024-02-13,North,Technology,Laptop Pro,2393.05,642.09,2
+2024-03-24,East,Technology,Laptop Pro,2165.55,411.15,2
+2025-03-28,North,Office Supplies,Notebook Pack,36.57,13.84,1
+2024-09-01,East,Technology,Wireless Monitor,3904.16,895.94,8
+2025-12-25,South,Office Supplies,Notebook Pack,193.87,86.67,7
+2024-07-15,South,Technology,Laptop Pro,1256.06,320.53,1
+2024-08-28,East,Technology,Laptop Pro,5617.08,1541.47,5
+2024-06-12,South,Office Supplies,Desk Organizer,292.11,121.2,8
+2025-02-15,North,Technology,Laptop Pro,1427.62,358.62,1
+2025-07-10,North,Technology,Mechanical Keyboard,1396.7,502.87,8
+2025-05-28,South,Office Supplies,Paper Case,217.12,91.39,4
+2024-01-13,East,Furniture,Monitor Arm,564.58,119.76,4
+2024-03-25,East,Furniture,Acoustic Panel,399.45,132.11,4
+2024-05-17,North,Technology,Wireless Monitor,1603.4,567.1,4
+2025-03-19,North,Office Supplies,Desk Organizer,206.3,83.72,5
+2024-08-04,South,Furniture,Ergonomic Chair,1922.47,496.14,4
+2025-12-11,West,Furniture,Ergonomic Chair,695.4,186.07,1
+2024-01-25,North,Furniture,Standing Desk,6958.97,1669.48,8
+2025-09-24,South,Furniture,Ergonomic Chair,2793.4,508.41,6
+2024-11-25,South,Technology,Wireless Monitor,3019.49,983.7,6
+2025-12-29,South,Technology,USB-C Dock,196.04,56.01,1
+2025-03-13,East,Office Supplies,Desk Organizer,298.5,139.63,8
+2024-04-04,North,Technology,Mechanical Keyboard,487.93,139.05,3
+2025-03-05,East,Technology,USB-C Dock,198.35,74.62,1
+2024-01-25,East,Furniture,Monitor Arm,465.6,130.72,3
+2025-01-24,North,Office Supplies,Notebook Pack,165.39,69.19,6
+2024-11-23,North,Technology,Laptop Pro,1758,384.71,1
+2025-11-11,West,Office Supplies,Printer Toner,812.9,280.91,5
+2025-12-03,North,Office Supplies,Notebook Pack,76.97,29.32,2
+2024-12-30,West,Office Supplies,Printer Toner,564.09,184.2,3
+2025-07-05,South,Office Supplies,Paper Case,152.64,51.52,3
+2025-11-27,South,Technology,Wireless Monitor,3602.85,972.16,7
+2025-12-22,East,Furniture,Standing Desk,5853.88,1379.37,8
+2024-05-04,East,Technology,Wireless Monitor,2857.24,985.84,8
+2025-03-30,South,Technology,Laptop Pro,6781.08,1315.78,7
+2025-03-30,North,Technology,Laptop Pro,6552.76,1234.87,5
+2025-03-13,East,Furniture,Monitor Arm,679.81,145.03,5
+2024-11-28,North,Technology,Mechanical Keyboard,990.46,361.86,5
+2025-08-05,East,Office Supplies,Printer Toner,107.83,35.38,1
+2024-09-30,West,Office Supplies,Desk Organizer,347.1,118.24,7
+2024-05-26,North,Technology,Mechanical Keyboard,150.85,59.15,1
+2024-09-13,South,Technology,USB-C Dock,552.22,170.75,3
+2024-06-23,East,Office Supplies,Notebook Pack,30.92,11.93,1
+2025-05-23,North,Technology,USB-C Dock,746.21,249.38,4
+2024-08-30,East,Office Supplies,Notebook Pack,138.33,59.29,5
+2024-04-27,West,Technology,Laptop Pro,6266.57,1499.75,5
+2025-09-12,South,Technology,Laptop Pro,4429.99,1248.12,4
+2024-09-09,East,Technology,Wireless Monitor,1385.69,409.74,3
+2025-02-01,South,Technology,USB-C Dock,883.85,289.88,6
+2025-06-27,East,Technology,Wireless Monitor,2253.79,676.89,5
+2025-09-30,West,Technology,Mechanical Keyboard,1099.39,394.83,7
+2024-12-25,East,Technology,USB-C Dock,1088.83,277.61,5
+2024-04-25,South,Office Supplies,Printer Toner,430.42,142.21,5
+2025-01-24,North,Office Supplies,Printer Toner,602.72,226.51,4
+2024-05-26,South,Office Supplies,Paper Case,153.55,58.8,3
+2024-07-30,South,Office Supplies,Paper Case,211.64,75.78,4
+2025-01-05,East,Furniture,Standing Desk,3450.21,484.42,5
+2024-06-23,North,Technology,Mechanical Keyboard,390.15,152.32,2
+2025-09-12,North,Furniture,Acoustic Panel,634.29,217.57,6
+2025-08-01,South,Office Supplies,Desk Organizer,157.36,68.56,4
+2025-09-04,North,Office Supplies,Notebook Pack,201.27,97.23,6
+2024-11-11,East,Office Supplies,Printer Toner,359.24,120.58,3
+2024-04-01,West,Technology,USB-C Dock,1109.25,413.6,6
+2025-03-23,North,Office Supplies,Desk Organizer,361.16,150.94,8
+2025-12-03,East,Technology,Mechanical Keyboard,198.65,56.48,1
+2025-02-10,North,Office Supplies,Notebook Pack,213.93,96.79,6
+2024-03-24,East,Office Supplies,Printer Toner,352.49,133.62,3
+2024-01-07,South,Technology,Mechanical Keyboard,131.08,38.19,1
+2024-10-08,North,Furniture,Standing Desk,8724.64,1810.22,8
+2025-08-01,West,Furniture,Acoustic Panel,510.79,168.52,4
+2025-04-14,South,Technology,Laptop Pro,7174.13,2205.05,6
+2025-01-29,South,Technology,Mechanical Keyboard,674.56,246.96,5
+2024-04-21,South,Technology,USB-C Dock,196.41,48.15,1
