@@ -2,6 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    { "source": "/alur-konversi", "destination": "/quick-start", "permanent": true },
+    { "source": "/alur-konversi.html", "destination": "/quick-start", "permanent": true },
+    { "source": "/pelengkap", "destination": "/architecture", "permanent": true },
+    { "source": "/pelengkap.html", "destination": "/architecture", "permanent": true }
+  ],
   "headers": [
     {
       "source": "/design-systems/(.*)\\.woff2",

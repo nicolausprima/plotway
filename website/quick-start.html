@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Quick Start &amp; Download · Plotway</title>
   <meta name="description" content="Download the Plotway Windows installer or build from source. Learn the 4-step workflow from local file to interactive dashboard." />
+  <meta property="og:url" content="https://plotway.vercel.app/quick-start" />
+  <meta property="og:image" content="https://plotway.vercel.app/assets/plotway-workspace.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#f8fafc" />
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
   <link rel="preload" href="/design-systems/tilework/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -25,16 +28,16 @@
         <a href="/#why">Why Plotway</a>
         <a href="/#features">Features</a>
         <a href="/#faq">FAQ</a>
-        <a class="active" href="/alur-konversi">Quick Start</a>
-        <a href="/pelengkap">Architecture</a>
+        <a class="active" href="/quick-start">Quick Start</a>
+        <a href="/architecture">Architecture</a>
       </nav>
 
       <a
         class="btn btn-accent btn-sm nav-cta"
         data-gh-download
-        href="https://github.com/nicolausprima/plotway/releases/download/v0.1.3/Plotway_0.1.3_x64-setup.exe"
+        href="https://github.com/nicolausprima/plotway/releases/download/v0.2.1/Plotway_0.2.1_x64-setup.exe"
       >
-        Download <span class="btn-meta" data-gh-version>v0.1.3</span>
+        Download <span class="btn-meta" data-gh-version>v0.2.1</span>
       </a>
 
       <button class="nav-toggle" type="button" aria-label="Open menu" aria-controls="nav-menu" aria-expanded="false">
@@ -50,7 +53,7 @@
       <div class="container reveal" style="max-width: 780px; margin-inline: auto; margin-left: max(0px, calc((100% - var(--page-max-width)) / 2)); display: flex; flex-direction: column; gap: 16px;">
         <p class="eyebrow">
           <span class="eyebrow-dot" aria-hidden="true"></span>
-          <span>Getting Started · Latest release <span data-gh-version>v0.1.3</span></span>
+          <span>Getting Started · Latest release <span data-gh-version>v0.2.1</span></span>
         </p>
         <h1 class="hero-title" style="font-size: clamp(36px, 5vw, 62px);">Four steps from raw file to finished chart.</h1>
         <p class="hero-sub">Install the Windows x64 package or run from source, then drag your first dataset onto the canvas.</p>
@@ -63,7 +66,7 @@
           <li class="card reveal">
             <span class="row-num">01</span>
             <h2 class="h3">Install or build.</h2>
-            <p class="muted">Run <code data-gh-asset-name>Plotway_0.1.3_x64-setup.exe</code> (<span data-gh-size>10.16 MiB</span>) or build locally with <code>npm run tauri build</code>.</p>
+            <p class="muted">Run <code data-gh-asset-name>Plotway_0.2.1_x64-setup.exe</code> (<span data-gh-size>10.21 MiB</span>) or build locally with <code>npm run tauri build</code>.</p>
             <span class="caption">Windows 10/11 x64</span>
           </li>
           <li class="card reveal reveal-delay-1">
@@ -100,17 +103,17 @@
 
           <div class="tab-panel" id="panel-dl" role="tabpanel" aria-labelledby="tab-dl">
             <p class="muted" style="margin-bottom: 16px;">
-              Latest release <strong style="color: var(--color-ink);" data-gh-version>v0.1.3</strong> is available on GitHub Releases (<span data-gh-size>10.16 MiB</span>, Windows x64). If Windows SmartScreen appears, click <strong>More info</strong> then <strong>Run anyway</strong>.
+              Latest release <strong style="color: var(--color-ink);" data-gh-version>v0.2.1</strong> is available on GitHub Releases (<span data-gh-size>10.21 MiB</span>, Windows x64). If Windows SmartScreen appears, click <strong>More info</strong> then <strong>Run anyway</strong>.
             </p>
             <div class="cta-row">
               <a
                 class="btn btn-brand"
                 data-gh-download
-                href="https://github.com/nicolausprima/plotway/releases/download/v0.1.3/Plotway_0.1.3_x64-setup.exe"
+                href="https://github.com/nicolausprima/plotway/releases/download/v0.2.1/Plotway_0.2.1_x64-setup.exe"
               >
-                Download Installer <span class="btn-meta" data-gh-version>v0.1.3</span>
+                Download Installer <span class="btn-meta" data-gh-version>v0.2.1</span>
               </a>
-              <a class="btn btn-outline" data-gh-release-url href="https://github.com/nicolausprima/plotway/releases/tag/v0.1.3" target="_blank" rel="noopener noreferrer">Release Notes</a>
+              <a class="btn btn-outline" data-gh-release-url href="https://github.com/nicolausprima/plotway/releases/tag/v0.2.1" target="_blank" rel="noopener noreferrer">Release Notes</a>
             </div>
             <p class="caption" style="margin-top: 12px;">
               Plotway checks GitHub Releases once on startup to notify you of updates. <span data-gh-downloads></span>
@@ -192,7 +195,7 @@ npm run tauri build</code>
       <p class="caption">Desktop visual analytics · Rust, Polars &amp; Tauri v2.</p>
       <div class="footer-links">
         <a href="/">Home</a>
-        <a href="/pelengkap">Architecture</a>
+        <a href="/architecture">Architecture</a>
         <a href="https://github.com/nicolausprima/plotway" target="_blank" rel="noopener noreferrer">GitHub</a>
         <span class="caption" style="display: inline-flex; align-items: center; min-height: 44px;">MIT License</span>
       </div>

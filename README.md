@@ -53,7 +53,7 @@ No Node.js, Rust, or Visual Studio Build Tools required for normal users:
 
 ## Measured 1M-Row Performance
 
-Tested locally using the included `perf_1m` integration benchmark on a 1-million-row CSV file:
+Tested locally on **Windows x64** (`13th Gen Intel Core i7-13650HX`, `16 GB RAM`, `SSD`) using the included `perf_1m` integration benchmark on a 1-million-row CSV file:
 
 | Metric | Measured Result |
 | :--- | :--- |
@@ -61,6 +61,7 @@ Tested locally using the included `perf_1m` integration benchmark on a 1-million
 | **Aggregations (1M rows)** | **`51-77 ms`** |
 | **Table Pagination (1M rows)** | **`46 ms`** |
 | **Windows Installer Size (`v0.2.1`)** | **`10.21 MiB`** (NSIS x64) |
+| **Peak RAM (1M rows)** | *Not yet formally benchmarked* |
 
 *Results vary by CPU and storage speed. RAM usage is intentionally kept low by using Windows WebView2 instead of a bundled Chromium runtime and returning only compact aggregated results to the UI.*
 
@@ -78,7 +79,7 @@ cargo test -p tabrust-connectors --test perf_1m -- --nocapture
 | Area | Capabilities |
 | :--- | :--- |
 | **Instant Onboarding** | Full-page Welcome Screen with **Try Sample Data** (500-row offline retail sales dataset + 3 pre-built sheets + Executive Dashboard), **Recent Files**, clickable logo home toggle, and a 5-step **Guided Tour** (`?`). |
-| **Data Sources** | CSV, TSV, JSON, NDJSON, Excel (`.xlsx` / `.xls`), Parquet, and **SQLite** (read-only). Optional feature-gated slots for DuckDB, PostgreSQL, and MySQL. |
+| **Data Sources** | CSV, TSV, JSON, NDJSON, Excel (`.xlsx` / `.xls`), Parquet, and **SQLite** (read-only). **Planned** (not yet enabled in the default installer): DuckDB, PostgreSQL, and MySQL. |
 | **Interactive Builder** | Pointer-based drag-and-drop for **Columns**, **Rows**, **Filters**, and **Marks** (`Color`, `Size`, `Label`). Works reliably on Windows WebView2. |
 | **Visualizations** | 14 types: Auto, Column, Bar, Stacked Bar, Line, Area, Scatter, Pie, Donut, Heatmap, Pivot Table, Map (offline schematic geo), Data Table (server-side pagination), and KPI Card with inline editable labels. |
 | **Advanced Analytics** | **Dual-Axis Chart**, **Average & Target Reference Lines**, linear regression **Trendline**, **KPI Delta (%)**, **Interactive Drill-Down** with breadcrumbs, `SUM`/`AVG`/`COUNT`/`COUNTD`/`MIN`/`MAX`/`MEDIAN`, **Quick Table Calculations**, **Date Drill-down**, **Calculated Fields** (`fx`, no `eval`), and **Joins**. |
