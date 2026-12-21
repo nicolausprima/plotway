@@ -518,12 +518,30 @@
       if (!path) return;
       loading = true;
       queryError = null;
+      const fromWelcome = showWelcome;
+      const isSampleWorkspace = sheets.some((s) => s.id.startsWith("sample_"));
       const meta = await loadDataset(path);
-      datasets = [...datasets.filter((d) => d.id !== meta.id), meta];
-      activeDatasetId = meta.id;
+      const next = createEmptySpec(meta.id);
+      if (fromWelcome || isSampleWorkspace) {
+        datasets = [meta];
+        activeDatasetId = meta.id;
+        sheets = [{ id: "sheet_1", name: "Sheet 1", spec: next }];
+        activeTab = "sheet_1";
+        savedDashboard = undefined;
+        crossFilter = null;
+        drillTrail = [];
+        sortField = "";
+        topN = "";
+        vizResult = null;
+        tablePage = null;
+        undoStack = [];
+        redoStack = [];
+      } else {
+        datasets = [...datasets.filter((d) => d.id !== meta.id), meta];
+        activeDatasetId = meta.id;
+      }
       showWelcome = false;
       recentFiles = pushRecentFile(path, "data");
-      const next = createEmptySpec(meta.id);
       commitSpec(next, false);
       if (meta.source_format !== "parquet" && meta.row_count >= 250_000) {
         showToast(
