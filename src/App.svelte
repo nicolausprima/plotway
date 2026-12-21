@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { listen } from "@tauri-apps/api/event";
   import {
     cacheDatasetParquet,
     cancelQuery,
@@ -125,6 +126,7 @@
   let toast = $state<string | null>(null);
   let updateInfo = $state<UpdateInfo | null>(null);
   let updatingApp = $state(false);
+  let updatePercent = $state<number | null>(null);
   let showWelcome = $state(true);
   let loadingSample = $state(false);
   let showTour = $state(false);
@@ -703,15 +705,22 @@
     e.preventDefault();
     if (!updateInfo || updatingApp) return;
     if (updateInfo.downloadUrl) {
+      let unlisten: (() => void) | null = null;
       try {
         updatingApp = true;
+        updatePercent = 0;
+        unlisten = await listen<{ percent: number }>("update-progress", (ev) => {
+          updatePercent = ev.payload.percent;
+        });
         showToast(`Downloading Plotway v${updateInfo.version}...`);
         await downloadAndInstallUpdate(updateInfo.downloadUrl);
       } catch {
         showToast("Direct update failed, opening release page...");
         openExternalUrl(updateInfo.url).catch(() => {});
       } finally {
+        unlisten?.();
         updatingApp = false;
+        updatePercent = null;
       }
       return;
     }
@@ -1132,7 +1141,7 @@
     <div class="toolbar-group toolbar-scroll">
       <button
         class="brand"
-        class:active={showWelcome}
+        class:welcome-brand={showWelcome}
         type="button"
         title={showWelcome ? "Back to workspace" : "Home / Recent Files"}
         aria-label={showWelcome ? "Back to workspace" : "Home and Recent Files"}
@@ -1254,7 +1263,11 @@
             rel="noopener noreferrer"
             onclick={handleUpdateClick}
           >
-            {updatingApp ? "Downloading..." : `Install v${updateInfo.version}`}
+            {updatingApp
+              ? updatePercent !== null && updatePercent > 0
+                ? `Downloading ${updatePercent}%...`
+                : "Downloading..."
+              : `Install v${updateInfo.version}`}
           </a>
           <button
             class="update-x"
@@ -1801,7 +1814,7 @@
   </div>
 
   <!-- Bottom Multi-Sheet Tabs + Dashboard + Status Bar (30px) -->
-  {#if !isFullscreen}
+  {#if !isFullscreen && !showWelcome}
   <footer class="statusbar">
     <div class="tabs">
       {#each sheets as sh (sh.id)}
@@ -2237,14 +2250,14 @@
     transition: background 120ms ease, border-color 120ms ease;
   }
 
-  .brand:hover {
+  .brand:hover:not(.welcome-brand) {
     background: var(--bg-surface-subtle);
     border-color: var(--border-subtle);
   }
 
-  .brand.active {
-    background: var(--bg-surface-subtle);
-    border-color: var(--border-default);
+  .brand.welcome-brand {
+    background: transparent;
+    border-color: transparent;
   }
 
   .brand-mark {
