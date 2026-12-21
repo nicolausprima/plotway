@@ -5,34 +5,40 @@
     selector: string;
     title: string;
     body: string;
+    view?: "sheet" | "dashboard";
   }
 
   interface Props {
     onClose: () => void;
+    onEnsureView?: (view: "sheet" | "dashboard") => void;
   }
 
-  let { onClose }: Props = $props();
+  let { onClose, onEnsureView }: Props = $props();
 
   const STEPS: TourStep[] = [
     {
       selector: '[data-tour="open-data"]',
       title: "1. Open Your Data",
       body: "Click + Data to load CSV, Excel, JSON, Parquet, or SQLite files locally, or use Sample Data from Welcome.",
+      view: "sheet",
     },
     {
       selector: '[data-tour="shelves"]',
       title: "2. Drag Fields to Shelves",
       body: "Drag dimensions and measures from the left Data Pane into Columns and Rows (or double-click any field).",
+      view: "sheet",
     },
     {
       selector: '[data-tour="chart-picker"]',
       title: "3. Pick Chart & Analytics",
       body: "Choose from 14 chart types, then scroll the Inspector for Themes, Legend & Grid, Dual-Axis, Trendline, and KPI Delta.",
+      view: "sheet",
     },
     {
       selector: '[data-tour="dashboard-tab"]',
       title: "4. Build a Dashboard",
       body: "Switch to Dashboard to arrange sheets in Tiled or Floating mode, add Global Filters, and cross-filter charts.",
+      view: "dashboard",
     },
     {
       selector: '[data-tour="export-btn"]',
@@ -46,13 +52,21 @@
   const step = $derived(STEPS[idx]);
 
   function measure() {
-    const el = document.querySelector(STEPS[idx].selector) as HTMLElement | null;
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
-      rect = el.getBoundingClientRect();
-    } else {
-      rect = null;
+    const current = STEPS[idx];
+    if (current.view && onEnsureView) {
+      onEnsureView(current.view);
     }
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const el = document.querySelector(current.selector) as HTMLElement | null;
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+          rect = el.getBoundingClientRect();
+        } else {
+          rect = null;
+        }
+      });
+    });
   }
 
   function next() {

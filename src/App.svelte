@@ -2117,7 +2117,18 @@
 {/if}
 
 {#if showTour}
-  <GuidedTour onClose={() => (showTour = false)} />
+  <GuidedTour
+    onClose={() => (showTour = false)}
+    onEnsureView={(view) => {
+      showWelcome = false;
+      if (view === "sheet") {
+        inspectorOpen = true;
+        if (isDashboard) switchToSheet(sheets[0].id);
+      } else if (view === "dashboard" && !isDashboard) {
+        switchToSheet("__dashboard__");
+      }
+    }}
+  />
 {/if}
 
 {#if dragSnap.active && dragSnap.payload}
