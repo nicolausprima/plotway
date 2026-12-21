@@ -2,25 +2,34 @@
   <img src="./src/assets/logo.svg" alt="Plotway logo" width="96" height="96" />
   <h1>Plotway</h1>
   <p>
-    <strong>Fast, lightweight desktop visual analytics powered by Rust, Polars, and Tauri v2.</strong>
+    <strong>Free, offline desktop visual analytics for 1M+ row datasets.</strong>
   </p>
+  <p>
+    Built with Rust, Polars, Tauri v2, Svelte 5, and Apache ECharts. Your data never leaves your computer.
+  </p>
+
+  <p>
+    <a href="https://github.com/nicolausprima/plotway/releases/download/v0.2.1/Plotway_0.2.1_x64-setup.exe">
+      <img src="https://img.shields.io/badge/Download%20for%20Windows-v0.2.1%20(x64)-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Download Plotway for Windows" />
+    </a>
+    <a href="https://plotway.vercel.app/">
+      <img src="https://img.shields.io/badge/Website-plotway.vercel.app-16A34A?style=for-the-badge" alt="Visit Plotway Website" />
+    </a>
+    <a href="https://github.com/nicolausprima/plotway/releases">
+      <img src="https://img.shields.io/badge/Releases-All%20Versions-18181B?style=for-the-badge&logo=github&logoColor=white" alt="All Releases" />
+    </a>
+  </p>
+
   <p>
     <img src="https://img.shields.io/badge/Tauri-v2-2563EB?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2" />
     <img src="https://img.shields.io/badge/Rust-1.80+-18181B?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
     <img src="https://img.shields.io/badge/Polars-0.46-16A34A?style=flat-square" alt="Polars" />
     <img src="https://img.shields.io/badge/Svelte-5-FF3E00?style=flat-square&logo=svelte&logoColor=white" alt="Svelte 5" />
-    <img src="https://img.shields.io/badge/Apache%20ECharts-Canvas-2563EB?style=flat-square" alt="Apache ECharts" />
     <img src="https://img.shields.io/badge/License-MIT-16A34A?style=flat-square" alt="MIT License" />
   </p>
 </div>
 
----
-
-## Overview
-
-**Plotway** is a local-first desktop BI and visual analytics app designed for analysts and developers who want fast exploratory charts without heavy RAM overhead.
-
-Every query, filter, join, aggregation, and export runs natively in **Rust (`Polars LazyFrame`)**. Only compact aggregated results are sent to the UI, keeping drag-and-drop interactions smooth even on large datasets (1M+ rows).
+> **Windows SmartScreen note:** Plotway builds are open source and not yet code-signed with a paid certificate. If Windows shows an "Unknown publisher" warning when opening the installer, click **More info -> Run anyway**.
 
 ---
 
@@ -32,17 +41,50 @@ Every query, filter, join, aggregation, and export runs natively in **Rust (`Pol
 
 ---
 
+## Quick Install (Windows x64)
+
+No Node.js, Rust, or Visual Studio Build Tools required for normal users:
+
+1. Download **[Plotway_0.2.1_x64-setup.exe](https://github.com/nicolausprima/plotway/releases/download/v0.2.1/Plotway_0.2.1_x64-setup.exe)** (~10.21 MiB).
+2. Run the installer (if Windows SmartScreen prompts, click **More info -> Run anyway**).
+3. Launch **Plotway** and click **Try Sample Data** to explore the built-in 500-row retail sales dashboard right away.
+
+---
+
+## Measured 1M-Row Performance
+
+Tested locally using the included `perf_1m` integration benchmark on a 1-million-row CSV file:
+
+| Metric | Measured Result |
+| :--- | :--- |
+| **Load 1M-row CSV** | **`312 ms`** |
+| **Aggregations (1M rows)** | **`51-77 ms`** |
+| **Table Pagination (1M rows)** | **`46 ms`** |
+| **Windows Installer Size (`v0.2.1`)** | **`10.21 MiB`** (NSIS x64) |
+
+*Results vary by CPU and storage speed. RAM usage is intentionally kept low by using Windows WebView2 instead of a bundled Chromium runtime and returning only compact aggregated results to the UI.*
+
+Reproduce on your own machine:
+
+```powershell
+$env:TABRUST_BENCH_CSV="C:\path\to\your_1m.csv"
+cargo test -p tabrust-connectors --test perf_1m -- --nocapture
+```
+
+---
+
 ## Highlights
 
 | Area | Capabilities |
 | :--- | :--- |
+| **Instant Onboarding** | Full-page Welcome Screen with **Try Sample Data** (500-row offline retail sales dataset + 3 pre-built sheets + Executive Dashboard), **Recent Files**, clickable logo home toggle, and a 5-step **Guided Tour** (`?`). |
 | **Data Sources** | CSV, TSV, JSON, NDJSON, Excel (`.xlsx` / `.xls`), Parquet, and **SQLite** (read-only). Optional feature-gated slots for DuckDB, PostgreSQL, and MySQL. |
 | **Interactive Builder** | Pointer-based drag-and-drop for **Columns**, **Rows**, **Filters**, and **Marks** (`Color`, `Size`, `Label`). Works reliably on Windows WebView2. |
-| **Visualizations** | Auto, Column, Bar, Stacked Bar, Line, Area, Scatter, Pie, Donut, Heatmap, Pivot Table, Map (offline schematic geo), Data Table (server-side pagination), and KPI Card. |
-| **Analytics** | `SUM`, `AVG`, `COUNT`, `COUNTD`, `MIN`, `MAX`, `MEDIAN`; **Quick Table Calculations** (`% of Total`, `Running Total`, `Diff vs Previous`); **Date Drill-down** (`Year -> Quarter -> Month -> Week -> Day -> Hour`); **Calculated Fields** (`fx`, safe parser compiled to Polars `Expr`, no `eval`); **Joins** (`Inner`, `Left`, `Right`, `Full`); Sorting & Top-N limits. |
-| **Dashboards** | Multi-sheet tabs (right-click for Rename / Duplicate / Delete); **Tiled** and **Floating** freeform drag/resize layouts; **Text**, **Divider**, and **Blank** objects; custom **Text Style** popover (font, size, bold/italic, align, color); Sheet visibility checklist; cross-filtering; and **Full Screen** presentation mode (`F11` / `Esc`). |
-| **Formatting & Export** | Per-sheet number formats (`Automatic`, `Number`, `Rupiah (IDR)`, `Percent`, `Compact`) with decimal control (`0-4`). Export to `CSV`, `Parquet`, `PNG`, `SVG`, and `PDF` (print). Save and reopen full `.plotway` workspaces including dashboard layouts. |
-| **Performance** | One-click **Cache to Parquet** (with auto-suggestion for files >= 250k rows), non-blocking async execution, and cancelable queries. |
+| **Visualizations** | 14 types: Auto, Column, Bar, Stacked Bar, Line, Area, Scatter, Pie, Donut, Heatmap, Pivot Table, Map (offline schematic geo), Data Table (server-side pagination), and KPI Card with inline editable labels. |
+| **Advanced Analytics** | **Dual-Axis Chart**, **Average & Target Reference Lines**, linear regression **Trendline**, **KPI Delta (%)**, **Interactive Drill-Down** with breadcrumbs, `SUM`/`AVG`/`COUNT`/`COUNTD`/`MIN`/`MAX`/`MEDIAN`, **Quick Table Calculations**, **Date Drill-down**, **Calculated Fields** (`fx`, no `eval`), and **Joins**. |
+| **Styling & Themes** | 6 one-click color palettes (`Default`, `Ocean`, `Warm`, `Forest`, `Mono`, `Vibrant`), Legend show/hide/position & label editor, Gridlines/Axis toggles, right-click quick controls, custom Canvas & Card backgrounds/borders, and custom Title Text Style popover. |
+| **Dashboards** | Multi-sheet tabs with custom **Rename Sheet** modal; **Tiled** and **Floating** freeform drag/resize layouts; **Text**, **Divider**, and **Blank** objects; sidebar **Global Filter**; click-outside cross-filter reset; synced **Sort & Top-N**; and edge-to-edge **Full Screen** presentation mode (`F11` / `Esc`). |
+| **Export & Updates** | Export to `CSV`, `Parquet`, `PNG`, `SVG`, `PDF` (print), and single-chart templates (`.pwviz`). Save full `.plotway` workspaces. Built-in **one-click in-app update installer** from GitHub Releases. |
 
 ---
 
@@ -56,7 +98,9 @@ Every query, filter, join, aggregation, and export runs natively in **Rust (`Pol
 
 ---
 
-## Quick Start
+## Build from Source (Developers)
+
+Only needed if you want to modify or compile Plotway yourself.
 
 ### Prerequisites
 
@@ -64,32 +108,14 @@ Every query, filter, join, aggregation, and export runs natively in **Rust (`Pol
 - **Rust** stable toolchain (`x86_64-pc-windows-msvc`)
 - **Visual Studio Build Tools** with **Desktop development with C++** (MSVC + Windows SDK)
 
-### Development
+### Commands
 
 ```powershell
 npm install
-npm run tauri dev
-```
-
-### Build Windows Installer (NSIS)
-
-```powershell
-npm run tauri build
-```
-
-### Checks & Benchmark
-
-```powershell
-npm run check
-npm run build
-cargo check --workspace
-```
-
-Run the optional 1M-row CSV benchmark:
-
-```powershell
-$env:TABRUST_BENCH_CSV="C:\path\to\your_1m.csv"
-cargo test -p tabrust-connectors --test perf_1m -- --nocapture
+npm run tauri dev     # Development with hot-reload
+npm run tauri build   # Build Windows NSIS installer
+npm run check         # TypeScript & Svelte checks
+cargo check --workspace --tests
 ```
 
 ---
@@ -101,17 +127,19 @@ cargo test -p tabrust-connectors --test perf_1m -- --nocapture
 ├── crates/
 │   ├── tabrust-core/        # VizSpec, schema inference, expr parser, join, Polars compiler, executor
 │   └── tabrust-connectors/  # CSV, JSON/NDJSON, Excel, Parquet, SQLite (read-only), DB guard
-├── src-tauri/               # Tauri v2 shell, IPC commands, dialogs, .plotway project I/O
-└── src/                     # Svelte 5 UI, pointer DnD, ECharts adapter, Dashboard builder, icons
+├── src-tauri/               # Tauri v2 shell, IPC commands, sample dataset, .plotway project I/O
+├── src/                     # Svelte 5 UI, pointer DnD, ECharts adapter, Dashboard builder, onboarding
+└── website/                 # Static marketing & download site (deployed on Vercel)
 ```
 
 ---
 
 ## Privacy & Security
 
-- **100% local processing:** No telemetry, no cloud uploads, and no external analytics calls.
+- **Local-first processing:** No telemetry, no cloud uploads, and no external analytics calls. The only network request checks GitHub Releases once on startup to notify you of new versions.
 - **No `eval`:** Calculated fields use a strict recursive-descent expression parser compiled directly to Polars expressions.
 - **Read-only SQL guard:** Database queries are restricted to `SELECT` and `WITH` statements.
+- **Allowlisted updater & links:** External links and direct installer downloads are strictly limited to `https://github.com/nicolausprima/plotway/`.
 - **Content Security Policy:** Configured in `src-tauri/tauri.conf.json`.
 
 ---
