@@ -118,7 +118,7 @@
     });
   });
 
-  // Live GitHub release & repo stats (graceful fallback to verified v0.1.3 values)
+  // Live GitHub release & repo stats (graceful fallback to verified v0.2.1 values)
   const formatMiB = (bytes) => `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
 
   async function hydrateGitHub() {
@@ -130,10 +130,10 @@
 
       if (relRes.ok) {
         const rel = await relRes.json();
-        const tag = rel.tag_name || "v0.1.3";
+        const tag = rel.tag_name || "v0.2.1";
         const asset = (rel.assets || []).find((a) => a.name && a.name.endsWith(".exe"));
         const dlUrl = asset?.browser_download_url || rel.html_url || `https://github.com/${REPO}/releases/latest`;
-        const sizeLabel = asset?.size ? formatMiB(asset.size) : "10.16 MiB";
+        const sizeLabel = asset?.size ? formatMiB(asset.size) : "10.21 MiB";
 
         document.querySelectorAll("[data-gh-version]").forEach((el) => {
           el.textContent = tag;
@@ -168,7 +168,7 @@
         }
       }
     } catch {
-      // Keep verified static v0.1.3 fallback values silently when offline.
+      // Keep verified static v0.2.1 fallback values silently when offline.
     }
   }
 

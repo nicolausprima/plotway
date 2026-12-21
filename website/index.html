@@ -8,7 +8,12 @@
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Plotway · Fast Desktop Visual Analytics" />
   <meta property="og:description" content="Drag fields onto shelves, query million-row CSV files locally with Polars, and build interactive dashboards without cloud uploads." />
-  <meta property="og:image" content="/assets/plotway-workspace.png" />
+  <meta property="og:url" content="https://plotway.vercel.app/" />
+  <meta property="og:image" content="https://plotway.vercel.app/assets/plotway-workspace.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Plotway · Fast Desktop Visual Analytics" />
+  <meta name="twitter:description" content="Drag fields onto shelves, query million-row CSV files locally with Polars, and build interactive dashboards without cloud uploads." />
+  <meta name="twitter:image" content="https://plotway.vercel.app/assets/plotway-workspace.png" />
   <meta name="theme-color" content="#f8fafc" />
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
   <link rel="preload" href="/design-systems/tilework/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -29,16 +34,16 @@
         <a href="#why">Why Plotway</a>
         <a href="#features">Features</a>
         <a href="#faq">FAQ</a>
-        <a href="/alur-konversi">Quick Start</a>
-        <a href="/pelengkap">Architecture</a>
+        <a href="/quick-start">Quick Start</a>
+        <a href="/architecture">Architecture</a>
       </nav>
 
       <a
         class="btn btn-accent btn-sm nav-cta"
         data-gh-download
-        href="https://github.com/nicolausprima/plotway/releases/download/v0.1.3/Plotway_0.1.3_x64-setup.exe"
+        href="https://github.com/nicolausprima/plotway/releases/download/v0.2.1/Plotway_0.2.1_x64-setup.exe"
       >
-        Download <span class="btn-meta" data-gh-version>v0.1.3</span>
+        Download <span class="btn-meta" data-gh-version>v0.2.1</span>
       </a>
 
       <button class="nav-toggle" type="button" aria-label="Open menu" aria-controls="nav-menu" aria-expanded="false">
@@ -66,19 +71,19 @@
             <a
               class="btn btn-brand"
               data-gh-download
-              href="https://github.com/nicolausprima/plotway/releases/download/v0.1.3/Plotway_0.1.3_x64-setup.exe"
+              href="https://github.com/nicolausprima/plotway/releases/download/v0.2.1/Plotway_0.2.1_x64-setup.exe"
             >
               <span>Download for Windows</span>
-              <span class="btn-meta" data-gh-version>v0.1.3</span>
+              <span class="btn-meta" data-gh-version>v0.2.1</span>
               <span class="btn-meta">·</span>
-              <span class="btn-meta" data-gh-size>10.16 MiB</span>
+              <span class="btn-meta" data-gh-size>10.21 MiB</span>
             </a>
-            <a class="btn btn-outline" href="/alur-konversi">Quick Start Guide</a>
+            <a class="btn btn-outline" href="/quick-start">Quick Start Guide</a>
           </div>
           <p class="live-meta">
             <span>Free &amp; offline-ready</span>
             <span aria-hidden="true">·</span>
-            <a data-gh-release-url href="https://github.com/nicolausprima/plotway/releases/tag/v0.1.3" target="_blank" rel="noopener noreferrer">Release Notes</a>
+            <a data-gh-release-url href="https://github.com/nicolausprima/plotway/releases/tag/v0.2.1" target="_blank" rel="noopener noreferrer">Release Notes</a>
             <span aria-hidden="true">·</span>
             <a href="https://github.com/nicolausprima/plotway" target="_blank" rel="noopener noreferrer">GitHub <span data-gh-stars></span></a>
             <span data-gh-downloads></span>
@@ -89,7 +94,7 @@
           <div class="preview-chrome" aria-hidden="true">
             <span class="chrome-dots"><span></span><span></span><span></span></span>
             <span>Plotway Workspace</span>
-            <span data-gh-version>v0.1.3</span>
+            <span data-gh-version>v0.2.1</span>
           </div>
           <img
             class="preview-img"
@@ -126,13 +131,13 @@
             <p class="muted">Paged table reads without slowing down the UI.</p>
           </div>
           <div class="stat-item">
-            <p class="stat-value" data-gh-size>10.16 MiB</p>
-            <p class="muted">Windows NSIS installer size (<span data-gh-version>v0.1.3</span>).</p>
+            <p class="stat-value" data-gh-size>10.21 MiB</p>
+            <p class="muted">Windows NSIS installer size (<span data-gh-version>v0.2.1</span>).</p>
           </div>
         </div>
 
         <p class="caption">
-          Results vary by CPU and storage speed. You can reproduce these numbers locally with the included <code>perf_1m</code> test.
+          Measured on Windows x64 (13th Gen Intel Core i7-13650HX, 16 GB RAM, SSD). Results vary by hardware. Reproduce locally with <code>perf_1m</code>.
         </p>
       </div>
     </section>
@@ -201,12 +206,12 @@
               <p class="lead">
                 Drop fields into Columns, Rows, Filters, and Marks (Color, Size, Label). Switch aggregations (SUM, AVG, COUNT, COUNTD, MIN, MAX, MEDIAN) or drill down by date with a click.
               </p>
-              <a href="/alur-konversi" style="color: var(--color-link); font-size: var(--text-body-sm); align-self: flex-start; text-decoration: underline; text-underline-offset: 4px;">See the 4-step workflow</a>
+              <a href="/quick-start" style="color: var(--color-link); font-size: var(--text-body-sm); align-self: flex-start; text-decoration: underline; text-underline-offset: 4px;">See the 4-step workflow</a>
             </div>
             <div style="flex: 1 1 260px; min-width: 0; max-width: 100%; padding-left: var(--space-md); border-left: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 8px;">
               <p style="margin: 0; font-size: var(--text-body-sm); color: var(--color-ink);">Supported local sources:</p>
               <p class="muted">CSV, TSV, JSON, NDJSON, Excel (.xlsx/.xls), Parquet, and read-only SQLite.</p>
-              <p class="caption">Optional connectors: DuckDB, PostgreSQL, and MySQL.</p>
+              <p class="caption">Planned (not yet in the default installer): DuckDB, PostgreSQL, and MySQL.</p>
             </div>
           </div>
         </article>
@@ -298,7 +303,7 @@ cargo test -p tabrust-connectors --test perf_1m -- --nocapture</code>
         <div class="faq-list reveal reveal-delay-1">
           <details class="faq-item">
             <summary>Does Plotway upload my data anywhere?</summary>
-            <p>No. Reading files, filtering, joining, aggregating, and exporting all run locally on your machine with zero telemetry. The only network request checks GitHub Releases once on startup to notify you when a new version is available.</p>
+            <p>No. Reading files, filtering, joining, aggregating, and exporting all run locally with zero telemetry, no analytics, and no dataset uploads. The only network request checks GitHub Releases once on startup for update notifications.</p>
           </details>
 
           <details class="faq-item">
@@ -336,11 +341,11 @@ cargo test -p tabrust-connectors --test perf_1m -- --nocapture</code>
             <a
               class="btn btn-brand"
               data-gh-download
-              href="https://github.com/nicolausprima/plotway/releases/download/v0.1.3/Plotway_0.1.3_x64-setup.exe"
+              href="https://github.com/nicolausprima/plotway/releases/download/v0.2.1/Plotway_0.2.1_x64-setup.exe"
             >
-              Download Plotway <span class="btn-meta" data-gh-version>v0.1.3</span>
+              Download Plotway <span class="btn-meta" data-gh-version>v0.2.1</span>
             </a>
-            <a class="btn btn-outline" href="/pelengkap">View Architecture</a>
+            <a class="btn btn-outline" href="/architecture">View Architecture</a>
           </div>
         </div>
       </div>
@@ -355,8 +360,8 @@ cargo test -p tabrust-connectors --test perf_1m -- --nocapture</code>
       </a>
       <p class="caption">Desktop visual analytics · Rust, Polars &amp; Tauri v2.</p>
       <div class="footer-links">
-        <a href="/alur-konversi">Quick Start</a>
-        <a href="/pelengkap">Architecture</a>
+        <a href="/quick-start">Quick Start</a>
+        <a href="/architecture">Architecture</a>
         <a href="https://github.com/nicolausprima/plotway" target="_blank" rel="noopener noreferrer">GitHub</a>
         <span class="caption" style="display: inline-flex; align-items: center; min-height: 44px;">MIT License</span>
       </div>

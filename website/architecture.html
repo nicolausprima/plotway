@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Architecture &amp; Benchmarks · Plotway</title>
   <meta name="description" content="Explore Plotway's three-layer architecture, benchmark numbers, development roadmap, and local-first security design." />
+  <meta property="og:url" content="https://plotway.vercel.app/architecture" />
+  <meta property="og:image" content="https://plotway.vercel.app/assets/plotway-workspace.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#f8fafc" />
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
   <link rel="preload" href="/design-systems/tilework/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -25,16 +28,16 @@
         <a href="/#why">Why Plotway</a>
         <a href="/#features">Features</a>
         <a href="/#faq">FAQ</a>
-        <a href="/alur-konversi">Quick Start</a>
-        <a class="active" href="/pelengkap">Architecture</a>
+        <a href="/quick-start">Quick Start</a>
+        <a class="active" href="/architecture">Architecture</a>
       </nav>
 
       <a
         class="btn btn-accent btn-sm nav-cta"
         data-gh-download
-        href="https://github.com/nicolausprima/plotway/releases/download/v0.1.3/Plotway_0.1.3_x64-setup.exe"
+        href="https://github.com/nicolausprima/plotway/releases/download/v0.2.1/Plotway_0.2.1_x64-setup.exe"
       >
-        Download <span class="btn-meta" data-gh-version>v0.1.3</span>
+        Download <span class="btn-meta" data-gh-version>v0.2.1</span>
       </a>
 
       <button class="nav-toggle" type="button" aria-label="Open menu" aria-controls="nav-menu" aria-expanded="false">
@@ -128,7 +131,7 @@
             <p class="muted">Read-only SQLite, Pivot &amp; Heatmap views, Tiled/Floating dashboards, cross-filtering, calculated fields, and joins.</p>
           </article>
           <article class="card reveal reveal-delay-3">
-            <span class="caption" style="color: var(--color-brand);">Phase 3 · Done (<span data-gh-version>v0.1.3</span>)</span>
+            <span class="caption" style="color: var(--color-brand);">Phase 3 · Done (<span data-gh-version>v0.2.1</span>)</span>
             <h3 class="h3">Polish &amp; Releases.</h3>
             <p class="muted">GitHub Actions CI/CD, Parquet cache, <code>.pwviz</code> templates, color themes, legend &amp; grid controls, and update alerts.</p>
           </article>
@@ -145,7 +148,7 @@
               <p class="muted">All datasets stay local and are protected by strict expression parsing, read-only SQL guards, and a tight Content Security Policy.</p>
             </div>
             <ul style="list-style: none; margin: 0; padding: 0; flex: 1 1 360px; max-width: 520px; display: flex; flex-direction: column; gap: 12px; font-size: var(--text-body-sm); color: var(--color-ink-muted);">
-              <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">No telemetry or dataset uploads. Only the startup update check queries GitHub Releases.</li>
+              <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">No telemetry, no analytics, and no dataset uploads. The only network request checks GitHub Releases once on startup for update notifications.</li>
               <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">Calculated fields compile via a strict recursive-descent parser directly into Polars expressions (no <code>eval</code>).</li>
               <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">Read-only SQL guard limits database queries to <code>SELECT</code> and <code>WITH</code> statements.</li>
               <li>External release links are strictly allowlisted to the official Plotway GitHub repository. MIT Licensed.</li>
@@ -154,7 +157,7 @@
         </div>
 
         <div class="cta-row reveal" style="margin-top: var(--space-xl);">
-          <a class="btn btn-brand" href="/alur-konversi">Go to Quick Start</a>
+          <a class="btn btn-brand" href="/quick-start">Go to Quick Start</a>
           <a class="btn btn-outline" href="/">Back to Home</a>
         </div>
       </div>
@@ -170,7 +173,7 @@
       <p class="caption">Desktop visual analytics · Rust, Polars &amp; Tauri v2.</p>
       <div class="footer-links">
         <a href="/">Home</a>
-        <a href="/alur-konversi">Quick Start</a>
+        <a href="/quick-start">Quick Start</a>
         <a href="https://github.com/nicolausprima/plotway" target="_blank" rel="noopener noreferrer">GitHub</a>
         <span class="caption" style="display: inline-flex; align-items: center; min-height: 44px;">MIT License</span>
       </div>
