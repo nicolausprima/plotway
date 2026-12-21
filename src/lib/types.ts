@@ -154,6 +154,12 @@ export interface VizOptions {
   show_gridlines?: boolean;
   show_axis_lines?: boolean;
   color_palette?: string;
+  dual_axis?: boolean;
+  show_avg_line?: boolean;
+  show_trendline?: boolean;
+  target_value?: number;
+  show_kpi_delta?: boolean;
+  drill_levels?: string[];
 }
 
 export interface CalcFieldSpec {

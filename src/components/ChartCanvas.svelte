@@ -24,6 +24,8 @@
     onPointClick?: (field: string, value: string) => void;
     crossFilter?: { field: string; value: string } | null;
     onClearCrossFilter?: () => void;
+    drillTrail?: Array<{ field: string; value: string }>;
+    onDrillUp?: (depth: number) => void;
   }
 
   let {
@@ -42,6 +44,8 @@
     onPointClick,
     crossFilter = null,
     onClearCrossFilter,
+    drillTrail = [],
+    onDrillUp,
   }: Props = $props();
   let titleStyleMenu = $state<{ x: number; y: number } | null>(null);
 
@@ -74,6 +78,31 @@
 
   function metricDisplayName(colName: string): string {
     return spec.options?.metric_labels?.[colName]?.trim() || colName;
+  }
+
+  function computeKpiDelta(colIdx: number): { text: string; positive: boolean } | null {
+    if (!spec.options?.show_kpi_delta || !result) return null;
+    const rawCurrent = result.rows[0]?.[colIdx];
+    const current = typeof rawCurrent === "number" ? rawCurrent : Number(rawCurrent);
+    if (!Number.isFinite(current)) return null;
+
+    if (typeof spec.options.target_value === "number" && spec.options.target_value !== 0) {
+      const target = spec.options.target_value;
+      const pct = ((current - target) / Math.abs(target)) * 100;
+      const sign = pct >= 0 ? "+" : "";
+      return { text: `${sign}${pct.toFixed(1)}% vs target`, positive: pct >= 0 };
+    }
+
+    if (result.rows.length >= 2) {
+      const rawPrev = result.rows[1]?.[colIdx];
+      const prev = typeof rawPrev === "number" ? rawPrev : Number(rawPrev);
+      if (Number.isFinite(prev) && prev !== 0) {
+        const pct = ((current - prev) / Math.abs(prev)) * 100;
+        const sign = pct >= 0 ? "+" : "";
+        return { text: `${sign}${pct.toFixed(1)}% vs prev`, positive: pct >= 0 };
+      }
+    }
+    return null;
   }
 
   export function exportChartUrl(type: "png" | "svg"): string | null {
@@ -165,6 +194,17 @@
   {/if}
 
   <div class="canvas-body">
+  {#if drillTrail.length > 0 && onDrillUp}
+    <div class="drill-bar" aria-label="Drill-down path">
+      <button type="button" class="drill-crumb" onclick={() => onDrillUp(0)}>All</button>
+      {#each drillTrail as step, i (`${step.field}-${step.value}-${i}`)}
+        <span class="drill-sep">/</span>
+        <button type="button" class="drill-crumb" onclick={() => onDrillUp(i + 1)}>
+          {step.field}: <strong>{step.value}</strong>
+        </button>
+      {/each}
+    </div>
+  {/if}
   {#if loading}
     <div class="progress-bar"></div>
     <div class="loading-badge">
@@ -211,6 +251,12 @@
           <div class="kpi-value tabular-nums">
             {result.rows[0] ? formatCell(result.rows[0][i], spec.options?.number_format, spec.options?.decimals) : "-"}
           </div>
+          {#if computeKpiDelta(i)}
+            {@const delta = computeKpiDelta(i)!}
+            <div class="kpi-delta" class:pos={delta.positive} class:neg={!delta.positive}>
+              {delta.text}
+            </div>
+          {/if}
         </div>
       {/each}
     </div>
@@ -477,6 +523,55 @@
     font-weight: 600;
     line-height: 1.15;
     color: var(--text-primary);
+  }
+
+  .kpi-delta {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .kpi-delta.pos {
+    background: #dcfce7;
+    color: #15803d;
+  }
+
+  .kpi-delta.neg {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+
+  .drill-bar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    padding: 4px 6px 6px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .drill-crumb {
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface-subtle);
+    font-size: 11px;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .drill-crumb:hover {
+    border-color: var(--accent);
+    color: var(--text-primary);
+  }
+
+  .drill-sep {
+    font-size: 11px;
+    color: var(--text-muted);
   }
 
   .empty-canvas {

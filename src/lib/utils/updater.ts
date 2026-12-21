@@ -1,6 +1,7 @@
 export interface UpdateInfo {
   version: string;
   url: string;
+  downloadUrl?: string;
 }
 
 const RELEASES_API = "https://api.github.com/repos/nicolausprima/plotway/releases/latest";
@@ -39,13 +40,19 @@ export async function checkForUpdate(currentVersion: string): Promise<UpdateInfo
       signal: controller.signal,
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { tag_name?: string; html_url?: string };
+    const data = (await res.json()) as {
+      tag_name?: string;
+      html_url?: string;
+      assets?: Array<{ name?: string; browser_download_url?: string }>;
+    };
     const tag = data.tag_name?.trim();
     if (!tag) return null;
     if (!isNewerVersion(tag, currentVersion)) return null;
+    const exeAsset = data.assets?.find((a) => a.name?.endsWith(".exe"));
     return {
       version: tag.replace(/^v/i, ""),
       url: data.html_url || RELEASES_PAGE,
+      downloadUrl: exeAsset?.browser_download_url,
     };
   } catch {
     return null;

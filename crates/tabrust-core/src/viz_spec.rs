@@ -198,6 +198,18 @@ pub struct VizOptions {
     pub show_axis_lines: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color_palette: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dual_axis: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_avg_line: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_trendline: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_value: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_kpi_delta: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drill_levels: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
