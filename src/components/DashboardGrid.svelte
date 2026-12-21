@@ -484,6 +484,41 @@
             />
           </div>
         </section>
+
+        {#if availableGlobalFields.length > 0}
+          <section class="side-sec" aria-label="Global Dashboard Filter">
+            <div class="panel-label">Global Filter</div>
+            <div class="gf-stack">
+              <select
+                class="gf-select"
+                bind:value={globalFilterField}
+                onchange={() => loadGlobalOptions(globalFilterField)}
+              >
+                <option value="">Select field...</option>
+                {#each availableGlobalFields as fld (fld)}
+                  <option value={fld}>{fld}</option>
+                {/each}
+              </select>
+              {#if globalFilterField}
+                <select class="gf-select" bind:value={globalFilterValue}>
+                  <option value="">All values</option>
+                  {#each globalFilterOptions as opt (opt)}
+                    <option value={opt}>{opt}</option>
+                  {/each}
+                </select>
+                {#if globalFilterValue}
+                  <button
+                    class="gf-clear"
+                    type="button"
+                    onclick={() => (globalFilterValue = "")}
+                  >
+                    Reset filter
+                  </button>
+                {/if}
+              {/if}
+            </div>
+          </section>
+        {/if}
       </div>
     {:else}
       <div class="side-body">
@@ -604,39 +639,6 @@
             />
           {:else}
             <span></span>
-          {/if}
-        </div>
-      {/if}
-
-      {#if !fullscreen && availableGlobalFields.length > 0}
-        <div class="global-filter-bar" aria-label="Global Dashboard Filter">
-          <span class="gf-label">Filter all sheets:</span>
-          <select
-            class="gf-select"
-            bind:value={globalFilterField}
-            onchange={() => loadGlobalOptions(globalFilterField)}
-          >
-            <option value="">Select field...</option>
-            {#each availableGlobalFields as fld (fld)}
-              <option value={fld}>{fld}</option>
-            {/each}
-          </select>
-          {#if globalFilterField}
-            <select class="gf-select" bind:value={globalFilterValue}>
-              <option value="">All values</option>
-              {#each globalFilterOptions as opt (opt)}
-                <option value={opt}>{opt}</option>
-              {/each}
-            </select>
-            {#if globalFilterValue}
-              <button
-                class="gf-clear"
-                type="button"
-                onclick={() => (globalFilterValue = "")}
-              >
-                Reset
-              </button>
-            {/if}
           {/if}
         </div>
       {/if}
@@ -1042,25 +1044,15 @@
     outline: none;
   }
 
-  .global-filter-bar {
+  .gf-stack {
     display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 7px 12px;
-    border-radius: var(--radius-sm);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-  }
-
-  .gf-label {
-    font-size: 11.5px;
-    font-weight: 500;
-    color: var(--text-secondary);
+    flex-direction: column;
+    gap: 6px;
   }
 
   .gf-select {
-    height: 26px;
+    width: 100%;
+    height: 28px;
     padding: 0 8px;
     border-radius: var(--radius-xs);
     border: 1px solid var(--border-default);
@@ -1070,6 +1062,7 @@
   }
 
   .gf-clear {
+    width: 100%;
     height: 26px;
     padding: 0 10px;
     border-radius: var(--radius-xs);
