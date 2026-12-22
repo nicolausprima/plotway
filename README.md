@@ -9,8 +9,8 @@
   </p>
 
   <p>
-    <a href="https://github.com/nicolausprima/plotway/releases/download/v0.2.1/Plotway_0.2.1_x64-setup.exe">
-      <img src="https://img.shields.io/badge/Download%20for%20Windows-v0.2.1%20(x64)-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Download Plotway for Windows" />
+    <a href="https://github.com/nicolausprima/plotway/releases/download/v0.3.0/Plotway_0.3.0_x64-setup.exe">
+      <img src="https://img.shields.io/badge/Download%20for%20Windows-v0.3.0%20(x64)-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Download Plotway for Windows" />
     </a>
     <a href="https://plotway.vercel.app/">
       <img src="https://img.shields.io/badge/Website-plotway.vercel.app-16A34A?style=for-the-badge" alt="Visit Plotway Website" />
@@ -45,7 +45,7 @@
 
 No Node.js, Rust, or Visual Studio Build Tools required for normal users:
 
-1. Download **[Plotway_0.2.1_x64-setup.exe](https://github.com/nicolausprima/plotway/releases/download/v0.2.1/Plotway_0.2.1_x64-setup.exe)** (~10.21 MiB).
+1. Download **[Plotway_0.3.0_x64-setup.exe](https://github.com/nicolausprima/plotway/releases/download/v0.3.0/Plotway_0.3.0_x64-setup.exe)** (~11 MiB).
 2. Run the installer (if Windows SmartScreen prompts, click **More info -> Run anyway**).
 3. Launch **Plotway** and click **Try Sample Data** to explore the built-in 500-row retail sales dashboard right away.
 
@@ -60,7 +60,7 @@ Tested locally on **Windows x64** (`13th Gen Intel Core i7-13650HX`, `16 GB RAM`
 | **Load 1M-row CSV** | **`312 ms`** |
 | **Aggregations (1M rows)** | **`51-77 ms`** |
 | **Table Pagination (1M rows)** | **`46 ms`** |
-| **Windows Installer Size (`v0.2.1`)** | **`10.21 MiB`** (NSIS x64) |
+| **Windows Installer Size (`v0.3.0`)** | **`~11 MiB`** (NSIS x64) |
 | **Peak RAM (1M rows)** | *Not yet formally benchmarked* |
 
 *Results vary by CPU and storage speed. RAM usage is intentionally kept low by using Windows WebView2 instead of a bundled Chromium runtime and returning only compact aggregated results to the UI.*
@@ -78,8 +78,8 @@ cargo test -p tabrust-connectors --test perf_1m -- --nocapture
 
 | Area | Capabilities |
 | :--- | :--- |
-| **Instant Onboarding** | Full-page Welcome Screen with **Try Sample Data** (500-row offline retail sales dataset + 3 pre-built sheets + Executive Dashboard), **Recent Files**, clickable logo home toggle, and a 5-step **Guided Tour** (`?`). |
-| **Data Sources** | CSV, TSV, JSON, NDJSON, Excel (`.xlsx` / `.xls`), Parquet, and **SQLite** (read-only). **Planned** (not yet enabled in the default installer): DuckDB, PostgreSQL, and MySQL. |
+| **Instant Onboarding** | Minimal Welcome Screen with **Try Sample Data** (500-row offline retail sales dataset + 3 pre-built sheets + Executive Dashboard), **Continue last session**, **Recent Files** (middle-truncated paths with hover tooltip), clickable logo home toggle, and a 5-step **Guided Tour** (`?`). |
+| **Data Sources** | CSV, TSV, JSON, NDJSON, Excel (`.xlsx` / `.xls`), Parquet, **SQLite**, **PostgreSQL**, and **MySQL / MariaDB** (all read-only). **Planned**: DuckDB. |
 | **Interactive Builder** | Pointer-based drag-and-drop for **Columns**, **Rows**, **Filters**, and **Marks** (`Color`, `Size`, `Label`). Works reliably on Windows WebView2. |
 | **Visualizations** | 14 types: Auto, Column, Bar, Stacked Bar, Line, Area, Scatter, Pie, Donut, Heatmap, Pivot Table, Map (offline schematic geo), Data Table (server-side pagination), and KPI Card with inline editable labels. |
 | **Advanced Analytics** | **Dual-Axis Chart**, **Average & Target Reference Lines**, linear regression **Trendline**, **KPI Delta (%)**, **Interactive Drill-Down** with breadcrumbs, `SUM`/`AVG`/`COUNT`/`COUNTD`/`MIN`/`MAX`/`MEDIAN`, **Quick Table Calculations**, **Date Drill-down**, **Calculated Fields** (`fx`, no `eval`), and **Joins**. |
@@ -93,7 +93,7 @@ cargo test -p tabrust-connectors --test perf_1m -- --nocapture
 
 - **Desktop Shell:** [Tauri v2](https://v2.tauri.app/) (Windows x64, WebView2)
 - **Data Engine:** [Rust](https://www.rust-lang.org/) + [Polars](https://pola.rs/) (`LazyFrame`, minimal features)
-- **Local Connectors:** [calamine](https://github.com/tafia/calamine) (Excel), [rusqlite](https://github.com/rusqlite/rusqlite) (bundled SQLite, read-only)
+- **Database Connectors:** [calamine](https://github.com/tafia/calamine) (Excel), [rusqlite](https://github.com/rusqlite/rusqlite) (bundled SQLite), [postgres](https://github.com/sfackler/rust-postgres) (PostgreSQL, read-only), [mysql](https://github.com/blackbeam/rust-mysql-simple) (MySQL / MariaDB, read-only)
 - **Frontend:** [Svelte 5](https://svelte.dev/) + TypeScript + [Vite](https://vite.dev/)
 - **Charting:** [Apache ECharts](https://echarts.apache.org/) (Canvas renderer)
 
@@ -127,7 +127,7 @@ cargo check --workspace --tests
 .
 ├── crates/
 │   ├── tabrust-core/        # VizSpec, schema inference, expr parser, join, Polars compiler, executor
-│   └── tabrust-connectors/  # CSV, JSON/NDJSON, Excel, Parquet, SQLite (read-only), DB guard
+│   └── tabrust-connectors/  # CSV, JSON/NDJSON, Excel, Parquet, SQLite, PostgreSQL, MySQL, DB guard
 ├── src-tauri/               # Tauri v2 shell, IPC commands, sample dataset, .plotway project I/O
 ├── src/                     # Svelte 5 UI, pointer DnD, ECharts adapter, Dashboard builder, onboarding
 └── website/                 # Static marketing & download site (deployed on Vercel)
@@ -139,7 +139,7 @@ cargo check --workspace --tests
 
 - **Local-first processing:** No telemetry, no cloud uploads, and no external analytics calls. The only network request checks GitHub Releases once on startup to notify you of new versions.
 - **No `eval`:** Calculated fields use a strict recursive-descent expression parser compiled directly to Polars expressions.
-- **Read-only SQL guard:** Database queries are restricted to `SELECT` and `WITH` statements.
+- **Read-only SQL guard & password redaction:** Database queries are restricted to `SELECT` and `WITH` statements inside read-only transactions (`ROLLBACK` after reading). Connection passwords are redacted and never saved inside `.plotway` project files.
 - **Allowlisted updater & links:** External links and direct installer downloads are strictly limited to `https://github.com/nicolausprima/plotway/`.
 - **Content Security Policy:** Configured in `src-tauri/tauri.conf.json`.
 
