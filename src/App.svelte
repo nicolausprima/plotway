@@ -1203,74 +1203,6 @@
         <Icon name="save" size={12} colored />
         <span>Save</span>
       </button>
-      <span class="divider-v" aria-hidden="true"></span>
-      <button
-        class="qb-btn"
-        type="button"
-        title="Refresh query (Ctrl+R)"
-        disabled={!activeDataset || isDashboard}
-        onclick={() => runQuery(0)}
-      >
-        <Icon name="refresh" size={12} colored />
-        <span>Refresh</span>
-      </button>
-      <button
-        class="qb-btn"
-        type="button"
-        title="Swap Columns ↔ Rows"
-        disabled={isDashboard || (spec.columns.length === 0 && spec.rows.length === 0)}
-        onclick={swapShelves}
-      >
-        <Icon name="join" size={12} colored />
-        <span>Swap</span>
-      </button>
-      <button
-        class="qb-btn"
-        type="button"
-        title="Sort descending (high → low)"
-        disabled={isDashboard || availableSortFields.length === 0}
-        onclick={() => quickSort("desc")}
-      >
-        <Icon name="column" size={12} colored />
-        <span>Desc</span>
-      </button>
-      <button
-        class="qb-btn"
-        type="button"
-        title="Sort ascending (low → high)"
-        disabled={isDashboard || availableSortFields.length === 0}
-        onclick={() => quickSort("asc")}
-      >
-        <Icon name="line" size={12} colored />
-        <span>Asc</span>
-      </button>
-      <button
-        class="qb-btn"
-        type="button"
-        title="Clear active sheet shelves & filters"
-        disabled={isDashboard || (spec.columns.length === 0 && spec.rows.length === 0 && spec.filters.length === 0)}
-        onclick={clearActiveSheet}
-      >
-        <span>Clear</span>
-      </button>
-      <button class="qb-btn" type="button" title="New sheet" onclick={addSheet}>
-        <Icon name="data" size={11} colored />
-        <span>Sheet</span>
-      </button>
-      <button
-        class="qb-btn"
-        class:active={isDashboard}
-        data-tour="dashboard-tab"
-        type="button"
-        title="Switch to / from Dashboard"
-        onclick={() => {
-          showWelcome = false;
-          switchToSheet(isDashboard ? sheets[0].id : "__dashboard__");
-        }}
-      >
-        <Icon name="pivot" size={12} colored={!isDashboard} />
-        <span>Dashboard</span>
-      </button>
       {/if}
     </div>
 
@@ -1879,6 +1811,7 @@
       <button
         class="tab dash-tab"
         class:active={isDashboard}
+        data-tour="dashboard-tab"
         type="button"
         onclick={() => switchToSheet("__dashboard__")}
       >
@@ -2231,39 +2164,6 @@
     padding: 0 7px;
     font-size: 11.5px;
     gap: 4px;
-  }
-
-  .qb-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    height: 22px;
-    padding: 0 7px;
-    border: none;
-    border-radius: var(--radius-xs);
-    background: transparent;
-    font-size: 11.5px;
-    font-weight: 500;
-    line-height: 1;
-    color: var(--text-secondary);
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  .qb-btn:hover:not(:disabled) {
-    background: var(--bg-surface);
-    color: var(--text-primary);
-  }
-
-  .qb-btn.active {
-    background: var(--accent);
-    color: var(--text-inverse);
-  }
-
-  .qb-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
   }
 
   .brand {
