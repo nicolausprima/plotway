@@ -4669,7 +4669,7 @@ dependencies = [
 
 [[package]]
 name = "tabrust"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4683,7 +4683,7 @@ dependencies = [
 
 [[package]]
 name = "tabrust-connectors"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "calamine",
  "mysql",
@@ -4696,7 +4696,7 @@ dependencies = [
 
 [[package]]
 name = "tabrust-core"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "polars",
  "serde",
