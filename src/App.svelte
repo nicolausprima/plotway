@@ -1244,33 +1244,6 @@
         <Icon name="line" size={12} colored />
         <span>Asc</span>
       </button>
-      <button
-        class="qb-btn"
-        type="button"
-        title="Clear active sheet shelves & filters"
-        disabled={isDashboard || (spec.columns.length === 0 && spec.rows.length === 0 && spec.filters.length === 0)}
-        onclick={clearActiveSheet}
-      >
-        <span>Clear</span>
-      </button>
-      <button class="qb-btn" type="button" title="New sheet" onclick={addSheet}>
-        <Icon name="data" size={11} colored />
-        <span>Sheet</span>
-      </button>
-      <button
-        class="qb-btn"
-        class:active={isDashboard}
-        data-tour="dashboard-tab"
-        type="button"
-        title="Switch to / from Dashboard"
-        onclick={() => {
-          showWelcome = false;
-          switchToSheet(isDashboard ? sheets[0].id : "__dashboard__");
-        }}
-      >
-        <Icon name="pivot" size={12} colored={!isDashboard} />
-        <span>Dashboard</span>
-      </button>
       {/if}
     </div>
 
@@ -1879,6 +1852,7 @@
       <button
         class="tab dash-tab"
         class:active={isDashboard}
+        data-tour="dashboard-tab"
         type="button"
         onclick={() => switchToSheet("__dashboard__")}
       >
@@ -2254,11 +2228,6 @@
   .qb-btn:hover:not(:disabled) {
     background: var(--bg-surface);
     color: var(--text-primary);
-  }
-
-  .qb-btn.active {
-    background: var(--accent);
-    color: var(--text-inverse);
   }
 
   .qb-btn:disabled {
