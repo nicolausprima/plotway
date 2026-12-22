@@ -17,4 +17,4 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ureq = "2"
 tabrust-core = { path = "../crates/tabrust-core" }
-tabrust-connectors = { path = "../crates/tabrust-connectors", features = ["excel", "sqlite"] }
+tabrust-connectors = { path = "../crates/tabrust-connectors", features = ["excel", "sqlite", "postgres", "mysql"] }

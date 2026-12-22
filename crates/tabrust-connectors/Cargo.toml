@@ -8,8 +8,8 @@ default = ["excel"]
 excel = ["dep:calamine"]
 sqlite = ["dep:rusqlite"]
 duckdb = []
-postgres = []
-mysql = []
+postgres = ["dep:postgres"]
+mysql = ["dep:mysql"]
 
 [dependencies]
 tabrust-core = { path = "../tabrust-core" }
@@ -25,4 +25,6 @@ polars = { version = "0.46", default-features = false, features = [
 ] }
 calamine = { version = "0.28", optional = true }
 rusqlite = { version = "0.32", features = ["bundled"], optional = true }
+postgres = { version = "0.19", optional = true }
+mysql = { version = "25", default-features = false, features = ["minimal-rust"], optional = true }
 uuid = { version = "1", features = ["v4"] }

@@ -5,11 +5,15 @@ mod excel_loader;
 mod json_loader;
 #[cfg(feature = "sqlite")]
 mod sqlite_loader;
+#[cfg(feature = "postgres")]
+mod postgres_loader;
+#[cfg(feature = "mysql")]
+mod mysql_loader;
 
 use std::path::Path;
 use tabrust_core::{CoreError, DatasetEntry};
 
-pub use db::{enabled_db_drivers, load_db_query, validate_readonly_sql};
+pub use db::{enabled_db_drivers, load_db_query, sanitize_connection_url, validate_readonly_sql};
 
 pub fn supported_formats() -> &'static [&'static str] {
     #[cfg(feature = "excel")]
