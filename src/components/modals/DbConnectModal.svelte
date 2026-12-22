@@ -16,6 +16,17 @@
   let enabledDrivers = $state<string[]>([]);
   let statusMsg = $state<string | null>(null);
   let error = $state<{ message: string; detail?: string } | null>(null);
+  let busy = $state<"test" | "load" | null>(null);
+
+  const connPlaceholder = $derived(
+    driver === "sqlite"
+      ? "C:\\data\\analytics.db"
+      : driver === "duckdb"
+        ? "C:\\data\\analytics.duckdb (planned)"
+        : driver === "mysql"
+          ? "mysql://user:pass@localhost:3306/dbname"
+          : "postgres://user:pass@localhost:5432/dbname"
+  );
 
   onMount(async () => {
     enabledDrivers = await getEnabledDbDrivers();
@@ -24,22 +35,28 @@
   async function handleTest() {
     error = null;
     statusMsg = null;
+    busy = "test";
     try {
       statusMsg = await testDbConnection(driver, connection, sql);
     } catch (err) {
       error = formatIpcError(err);
+    } finally {
+      busy = null;
     }
   }
 
   async function handleLoad() {
     error = null;
     statusMsg = null;
+    busy = "load";
     try {
       const meta = await loadDbQuery(driver, connection, sql);
       onLoaded(meta);
       onClose();
     } catch (err) {
       error = formatIpcError(err);
+    } finally {
+      busy = null;
     }
   }
 </script>
@@ -64,9 +81,9 @@
         Driver
         <select class="input" bind:value={driver}>
           <option value="sqlite">SQLite (local)</option>
-          <option value="duckdb">DuckDB (local)</option>
           <option value="postgres">PostgreSQL (remote)</option>
-          <option value="mysql">MySQL (remote)</option>
+          <option value="mysql">MySQL / MariaDB (remote)</option>
+          <option value="duckdb">DuckDB (planned)</option>
         </select>
       </label>
 
@@ -76,9 +93,7 @@
           class="input mono"
           type="text"
           bind:value={connection}
-          placeholder={driver === "sqlite" || driver === "duckdb"
-            ? "C:\\data\\analytics.db"
-            : "postgres://user:pass@localhost:5432/db"}
+          placeholder={connPlaceholder}
         />
       </label>
 
@@ -88,8 +103,8 @@
       </label>
 
       <p class="hint">
-        Enabled drivers in this build:
-        {enabledDrivers.length > 0 ? enabledDrivers.join(", ") : "none (lightweight dev build, enable Cargo feature when needed)"}.
+        Enabled drivers: {enabledDrivers.length > 0 ? enabledDrivers.join(", ") : "none"}.
+        Passwords are never saved in .plotway files.
       </p>
 
       {#if statusMsg}
@@ -106,8 +121,12 @@
     </div>
 
     <div class="modal-footer">
-      <button class="btn" type="button" onclick={handleTest}>Test Query</button>
-      <button class="btn btn-primary" type="button" onclick={handleLoad}>Load Data</button>
+      <button class="btn" type="button" onclick={handleTest} disabled={busy !== null}>
+        {busy === "test" ? "Testing..." : "Test Query"}
+      </button>
+      <button class="btn btn-primary" type="button" onclick={handleLoad} disabled={busy !== null}>
+        {busy === "load" ? "Loading..." : "Load Data"}
+      </button>
     </div>
   </div>
 </div>
