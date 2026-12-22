@@ -1203,47 +1203,6 @@
         <Icon name="save" size={12} colored />
         <span>Save</span>
       </button>
-      <span class="divider-v" aria-hidden="true"></span>
-      <button
-        class="qb-btn"
-        type="button"
-        title="Refresh query (Ctrl+R)"
-        disabled={!activeDataset || isDashboard}
-        onclick={() => runQuery(0)}
-      >
-        <Icon name="refresh" size={12} colored />
-        <span>Refresh</span>
-      </button>
-      <button
-        class="qb-btn"
-        type="button"
-        title="Swap Columns ↔ Rows"
-        disabled={isDashboard || (spec.columns.length === 0 && spec.rows.length === 0)}
-        onclick={swapShelves}
-      >
-        <Icon name="join" size={12} colored />
-        <span>Swap</span>
-      </button>
-      <button
-        class="qb-btn"
-        type="button"
-        title="Sort descending (high → low)"
-        disabled={isDashboard || availableSortFields.length === 0}
-        onclick={() => quickSort("desc")}
-      >
-        <Icon name="column" size={12} colored />
-        <span>Desc</span>
-      </button>
-      <button
-        class="qb-btn"
-        type="button"
-        title="Sort ascending (low → high)"
-        disabled={isDashboard || availableSortFields.length === 0}
-        onclick={() => quickSort("asc")}
-      >
-        <Icon name="line" size={12} colored />
-        <span>Asc</span>
-      </button>
       {/if}
     </div>
 
@@ -2205,34 +2164,6 @@
     padding: 0 7px;
     font-size: 11.5px;
     gap: 4px;
-  }
-
-  .qb-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    height: 22px;
-    padding: 0 7px;
-    border: none;
-    border-radius: var(--radius-xs);
-    background: transparent;
-    font-size: 11.5px;
-    font-weight: 500;
-    line-height: 1;
-    color: var(--text-secondary);
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  .qb-btn:hover:not(:disabled) {
-    background: var(--bg-surface);
-    color: var(--text-primary);
-  }
-
-  .qb-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
   }
 
   .brand {
