@@ -17,7 +17,7 @@ pub fn validate_calc_field(
     let reg = state
         .registry
         .read()
-        .map_err(|_| IpcError::from(CoreError::io("Gagal membaca dataset registry.", None)))?;
+        .map_err(|_| IpcError::from(CoreError::io("Failed to read dataset registry.", None)))?;
     let entry = reg.get(&dataset_id).map_err(IpcError::from)?;
     let mut effective_meta = entry.meta.clone();
     if let Some(calcs) = existing_calcs {
@@ -62,18 +62,18 @@ pub async fn create_join_dataset(
         let joined = {
             let reg = registry
                 .read()
-                .map_err(|_| CoreError::io("Gagal membaca dataset registry.", None))?;
+                .map_err(|_| CoreError::io("Failed to read dataset registry.", None))?;
             let left = reg.get(&left_id)?;
             let right = reg.get(&right_id)?;
             tabrust_core::create_joined_entry(left, right, &left_key, &right_key, kind, &name)?
         };
         let mut reg = registry
             .write()
-            .map_err(|_| CoreError::io("Gagal mengunci dataset registry.", None))?;
+            .map_err(|_| CoreError::io("Failed to lock dataset registry.", None))?;
         Ok(reg.insert(joined))
     })
     .await
-    .map_err(|e| IpcError::from(CoreError::io("Task join gagal.", Some(e.to_string()))))?
+    .map_err(|e| IpcError::from(CoreError::io("Join task failed.", Some(e.to_string()))))?
     .map_err(IpcError::from)
 }
 
@@ -115,10 +115,10 @@ pub async fn load_db_query(
         let entry = tabrust_connectors::load_db_query(&driver, &connection, &sql)?;
         let mut reg = registry
             .write()
-            .map_err(|_| CoreError::io("Gagal mengunci dataset registry.", None))?;
+            .map_err(|_| CoreError::io("Failed to lock dataset registry.", None))?;
         Ok(reg.insert(entry))
     })
     .await
-    .map_err(|e| IpcError::from(CoreError::io("Task DB gagal.", Some(e.to_string()))))?
+    .map_err(|e| IpcError::from(CoreError::io("DB query task failed.", Some(e.to_string()))))?
     .map_err(IpcError::from)
 }

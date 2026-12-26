@@ -86,7 +86,7 @@
       <button class="action-card" type="button" onclick={onOpenFile}>
         <span class="action-badge subtle">Local file</span>
         <strong>Open Data File</strong>
-        <span class="action-desc">CSV, TSV, JSON, NDJSON, Excel, Parquet, or read-only SQLite.</span>
+        <span class="action-desc">CSV, TSV, JSON, NDJSON, Excel, or Parquet. (Use DB for SQLite, PostgreSQL, or MySQL.)</span>
       </button>
 
       <button class="action-card" type="button" onclick={onOpenProject}>
@@ -122,7 +122,12 @@
     <div class="welcome-foot">
       <button class="link-btn strong" type="button" onclick={onStartTour}>Start Quick Tour (5 steps)</button>
       {#if hasActiveWorkspace}
-        <button class="continue-btn" type="button" onclick={onDismiss}>
+        <button
+          class="continue-btn"
+          type="button"
+          title="Return to your currently open workspace (in-memory session)"
+          onclick={onDismiss}
+        >
           Continue last session →
         </button>
       {:else}

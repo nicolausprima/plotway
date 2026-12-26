@@ -510,7 +510,12 @@
     } catch (err) {
       if (activeRequestId !== reqId) return;
       const formatted = formatIpcError(err);
-      if (formatted.message.includes("dibatalkan") || formatted.message.toLowerCase().includes("cancelled")) return;
+      if (
+        formatted.code === "QUERY_CANCELLED" ||
+        formatted.message.toLowerCase().includes("cancelled")
+      ) {
+        return;
+      }
       queryError = formatted;
     } finally {
       if (activeRequestId === reqId) {
@@ -1358,6 +1363,9 @@
     } else if (key === "r") {
       e.preventDefault();
       runQuery(0);
+    } else if (key === "p" && !showWelcome && activeDataset) {
+      e.preventDefault();
+      handleExport("pdf");
     }
   }
 

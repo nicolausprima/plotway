@@ -9,13 +9,13 @@ pub fn load_csv(path: &Path) -> Result<DatasetEntry, CoreError> {
         .with_infer_schema_length(Some(10_000))
         .with_try_parse_dates(true)
         .finish()
-        .map_err(|e| CoreError::connector("Gagal membuka file CSV.", Some(e.to_string())))?;
+        .map_err(|e| CoreError::connector("Failed to open CSV file.", Some(e.to_string())))?;
 
     let count_df = lf
         .clone()
         .select([len().alias("n")])
         .collect()
-        .map_err(|e| CoreError::connector("Gagal menghitung baris CSV.", Some(e.to_string())))?;
+        .map_err(|e| CoreError::connector("Failed to count CSV rows.", Some(e.to_string())))?;
     let row_count = count_df
         .column("n")
         .ok()

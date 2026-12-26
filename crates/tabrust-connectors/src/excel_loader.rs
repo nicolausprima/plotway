@@ -46,22 +46,22 @@ fn infer_col_kind(rows: &[&[Data]], col_idx: usize) -> ColKind {
 
 pub fn load_excel(path: &Path) -> Result<DatasetEntry, CoreError> {
     let mut workbook = open_workbook_auto(path)
-        .map_err(|e| CoreError::connector("Gagal membuka file Excel.", Some(e.to_string())))?;
+        .map_err(|e| CoreError::connector("Failed to open Excel file.", Some(e.to_string())))?;
 
     let sheet_name = workbook
         .sheet_names()
         .first()
         .cloned()
-        .ok_or_else(|| CoreError::connector("Workbook Excel tidak memiliki sheet.", None))?;
+        .ok_or_else(|| CoreError::connector("Excel workbook contains no sheets.", None))?;
 
     let range = workbook
         .worksheet_range(&sheet_name)
-        .map_err(|e| CoreError::connector("Gagal membaca sheet Excel.", Some(e.to_string())))?;
+        .map_err(|e| CoreError::connector("Failed to read Excel sheet.", Some(e.to_string())))?;
 
     let mut rows_iter = range.rows();
     let header_row = rows_iter
         .next()
-        .ok_or_else(|| CoreError::connector("Sheet Excel kosong.", None))?;
+        .ok_or_else(|| CoreError::connector("Excel sheet is empty.", None))?;
 
     let headers: Vec<String> = header_row
         .iter()
@@ -129,7 +129,7 @@ pub fn load_excel(path: &Path) -> Result<DatasetEntry, CoreError> {
     }
 
     let df = DataFrame::new(columns)
-        .map_err(|e| CoreError::connector("Gagal menyusun DataFrame dari Excel.", Some(e.to_string())))?;
+        .map_err(|e| CoreError::connector("Failed to build DataFrame from Excel file.", Some(e.to_string())))?;
 
     let name = path
         .file_name()

@@ -18,12 +18,12 @@ pub async fn execute_viz(
     let res = tauri::async_runtime::spawn_blocking(move || -> Result<VizResult, CoreError> {
         let reg = registry
             .read()
-            .map_err(|_| CoreError::io("Gagal membaca dataset registry.", None))?;
+            .map_err(|_| CoreError::io("Failed to read dataset registry.", None))?;
         let entry = reg.get(&spec.dataset_id)?;
         tabrust_core::execute_viz(entry, &spec, &token)
     })
     .await
-    .map_err(|e| IpcError::from(CoreError::io("Task query gagal.", Some(e.to_string()))))?;
+    .map_err(|e| IpcError::from(CoreError::io("Query task failed.", Some(e.to_string()))))?;
 
     cancels.finish(&req_id_done);
     res.map_err(IpcError::from)
@@ -45,12 +45,12 @@ pub async fn query_table_page(
     let res = tauri::async_runtime::spawn_blocking(move || -> Result<TablePage, CoreError> {
         let reg = registry
             .read()
-            .map_err(|_| CoreError::io("Gagal membaca dataset registry.", None))?;
+            .map_err(|_| CoreError::io("Failed to read dataset registry.", None))?;
         let entry = reg.get(&spec.dataset_id)?;
         tabrust_core::query_table_page(entry, &spec, offset, limit, &token)
     })
     .await
-    .map_err(|e| IpcError::from(CoreError::io("Task tabel gagal.", Some(e.to_string()))))?;
+    .map_err(|e| IpcError::from(CoreError::io("Table query task failed.", Some(e.to_string()))))?;
 
     cancels.finish(&req_id_done);
     res.map_err(IpcError::from)
@@ -69,12 +69,12 @@ pub async fn get_field_values(
     tauri::async_runtime::spawn_blocking(move || -> Result<Vec<String>, CoreError> {
         let reg = registry
             .read()
-            .map_err(|_| CoreError::io("Gagal membaca dataset registry.", None))?;
+            .map_err(|_| CoreError::io("Failed to read dataset registry.", None))?;
         let entry = reg.get(&dataset_id)?;
         tabrust_core::get_field_values(entry, &field, search.as_deref(), lim)
     })
     .await
-    .map_err(|e| IpcError::from(CoreError::io("Task ambil nilai gagal.", Some(e.to_string()))))?
+    .map_err(|e| IpcError::from(CoreError::io("Field values task failed.", Some(e.to_string()))))?
     .map_err(IpcError::from)
 }
 

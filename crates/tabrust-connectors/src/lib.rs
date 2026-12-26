@@ -18,11 +18,11 @@ pub use db::{enabled_db_drivers, load_db_query, sanitize_connection_url, validat
 pub fn supported_formats() -> &'static [&'static str] {
     #[cfg(feature = "excel")]
     {
-        &["csv", "json", "ndjson", "xlsx", "xls"]
+        &["csv", "tsv", "json", "ndjson", "parquet", "xlsx", "xls", "xlsm"]
     }
     #[cfg(not(feature = "excel"))]
     {
-        &["csv", "json", "ndjson"]
+        &["csv", "tsv", "json", "ndjson", "parquet"]
     }
 }
 
@@ -42,12 +42,12 @@ pub fn load_file(path: &str, format_override: Option<&str>) -> Result<DatasetEnt
         "parquet" | "pq" => {
             use polars::prelude::*;
             let lf = LazyFrame::scan_parquet(p, ScanArgsParquet::default())
-                .map_err(|e| CoreError::connector("Gagal membuka file Parquet.", Some(e.to_string())))?;
+                .map_err(|e| CoreError::connector("Failed to open Parquet file.", Some(e.to_string())))?;
             let count_df = lf
                 .clone()
                 .select([len().alias("n")])
                 .collect()
-                .map_err(|e| CoreError::connector("Gagal menghitung baris Parquet.", Some(e.to_string())))?;
+                .map_err(|e| CoreError::connector("Failed to count Parquet rows.", Some(e.to_string())))?;
             let row_count = count_df
                 .column("n")
                 .ok()

@@ -9,13 +9,13 @@ pub fn load_ndjson(path: &Path) -> Result<DatasetEntry, CoreError> {
     let lf = LazyJsonLineReader::new(path.to_path_buf())
         .with_infer_schema_length(NonZeroUsize::new(10_000))
         .finish()
-        .map_err(|e| CoreError::connector("Gagal membuka file NDJSON.", Some(e.to_string())))?;
+        .map_err(|e| CoreError::connector("Failed to open NDJSON file.", Some(e.to_string())))?;
 
     let count_df = lf
         .clone()
         .select([len().alias("n")])
         .collect()
-        .map_err(|e| CoreError::connector("Gagal menghitung baris NDJSON.", Some(e.to_string())))?;
+        .map_err(|e| CoreError::connector("Failed to count NDJSON rows.", Some(e.to_string())))?;
     let row_count = count_df
         .column("n")
         .ok()
@@ -45,10 +45,10 @@ pub fn load_ndjson(path: &Path) -> Result<DatasetEntry, CoreError> {
 
 pub fn load_json(path: &Path) -> Result<DatasetEntry, CoreError> {
     let file = File::open(path)
-        .map_err(|e| CoreError::io("Gagal membuka file JSON.", Some(e.to_string())))?;
+        .map_err(|e| CoreError::io("Failed to open JSON file.", Some(e.to_string())))?;
     let df = JsonReader::new(file)
         .finish()
-        .map_err(|e| CoreError::connector("Gagal mem-parse file JSON.", Some(e.to_string())))?;
+        .map_err(|e| CoreError::connector("Failed to parse JSON file.", Some(e.to_string())))?;
 
     let name = path
         .file_name()
