@@ -9,8 +9,8 @@
   </p>
 
   <p>
-    <a href="https://github.com/nicolausprima/plotway/releases/download/v0.3.0/Plotway_0.3.0_x64-setup.exe">
-      <img src="https://img.shields.io/badge/Download%20for%20Windows-v0.3.0%20(x64)-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Download Plotway for Windows" />
+    <a href="https://github.com/nicolausprima/plotway/releases/download/v0.3.1/Plotway_0.3.1_x64-setup.exe">
+      <img src="https://img.shields.io/badge/Download%20for%20Windows-v0.3.1%20(x64)-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Download Plotway for Windows" />
     </a>
     <a href="https://plotway.vercel.app/">
       <img src="https://img.shields.io/badge/Website-plotway.vercel.app-16A34A?style=for-the-badge" alt="Visit Plotway Website" />
@@ -45,7 +45,7 @@
 
 No Node.js, Rust, or Visual Studio Build Tools required for normal users:
 
-1. Download **[Plotway_0.3.0_x64-setup.exe](https://github.com/nicolausprima/plotway/releases/download/v0.3.0/Plotway_0.3.0_x64-setup.exe)** (11.19 MiB).
+1. Download **[Plotway_0.3.1_x64-setup.exe](https://github.com/nicolausprima/plotway/releases/download/v0.3.1/Plotway_0.3.1_x64-setup.exe)** (~11 MiB).
 2. Run the installer (if Windows SmartScreen prompts, click **More info -> Run anyway**).
 3. Launch **Plotway** and click **Try Sample Data** to explore the built-in 500-row retail sales dashboard right away.
 
@@ -60,7 +60,7 @@ Tested locally on **Windows x64** (`13th Gen Intel Core i7-13650HX`, `16 GB RAM`
 | **Load 1M-row CSV** | **`312 ms`** |
 | **Aggregations (1M rows)** | **`51-77 ms`** |
 | **Table Pagination (1M rows)** | **`46 ms`** |
-| **Windows Installer Size (`v0.3.0`)** | **`11.19 MiB`** (NSIS x64) |
+| **Windows Installer Size (`v0.3.1`)** | **`~11 MiB`** (NSIS x64) |
 | **Peak RAM (1M rows)** | *Not yet formally benchmarked* |
 
 *Results vary by CPU and storage speed. RAM usage is intentionally kept low by using Windows WebView2 instead of a bundled Chromium runtime and returning only compact aggregated results to the UI.*
