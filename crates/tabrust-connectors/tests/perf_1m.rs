@@ -170,6 +170,7 @@ fn end_to_end_and_1m_csv_benchmark() {
                 field: "region".into(),
                 values: vec!["Jakarta".into(), "Surabaya".into()],
                 exclude: false,
+                date_part: None,
             },
             FilterSpec::Range {
                 field: "sales".into(),

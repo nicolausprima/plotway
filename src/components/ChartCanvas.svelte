@@ -1,9 +1,9 @@
 <script lang="ts">
   import * as echarts from "echarts";
   import { onDestroy } from "svelte";
-  import type { TablePage, TextStyle, VizResult, VizSpec } from "../lib/types";
+  import type { DateGranularity, TablePage, TextStyle, VizResult, VizSpec } from "../lib/types";
   import { buildEChartsOption } from "../lib/charts/adapter";
-  import { formatCell } from "../lib/utils/format";
+  import { formatCell, shelfOutputName } from "../lib/utils/format";
   import DataTable from "./DataTable.svelte";
   import PivotTable from "./PivotTable.svelte";
   import TextStylePopover from "./TextStylePopover.svelte";
@@ -21,10 +21,10 @@
     error: { message: string; detail?: string } | null;
     onCancelQuery: () => void;
     onTablePageChange: (offset: number) => void;
-    onPointClick?: (field: string, value: string) => void;
-    crossFilter?: { field: string; value: string } | null;
+    onPointClick?: (field: string, value: string, datePart?: DateGranularity) => void;
+    crossFilter?: { field: string; value: string; date_part?: DateGranularity } | null;
     onClearCrossFilter?: () => void;
-    drillTrail?: Array<{ field: string; value: string }>;
+    drillTrail?: Array<{ field: string; value: string; date_part?: DateGranularity }>;
     onDrillUp?: (depth: number) => void;
   }
 
@@ -105,6 +105,24 @@
     return null;
   }
 
+  function resolveShelfItem(colName: string, currentSpec: VizSpec) {
+    const candidates = [
+      ...currentSpec.columns,
+      ...currentSpec.rows,
+      ...(currentSpec.marks.color ? [currentSpec.marks.color] : []),
+    ];
+    return (
+      candidates.find((item) => shelfOutputName(item, true) === colName) ??
+      candidates.find((item) => shelfOutputName(item, false) === colName) ??
+      candidates.find((item) => item.field === colName) ??
+      null
+    );
+  }
+
+  function formatDrillLabel(step: { field: string; value: string; date_part?: DateGranularity }): string {
+    return step.date_part ? `${step.date_part.toUpperCase()}(${step.field})` : step.field;
+  }
+
   export function exportChartUrl(type: "png" | "svg"): string | null {
     if (!chart) return null;
     return chart.getDataURL({
@@ -135,8 +153,9 @@
         if (!onPointClick || !result) return;
         const dimCol = result.columns.find((c) => c.role === "dimension");
         const val = params.name;
-        if (dimCol && val) {
-          onPointClick(dimCol.name, String(val));
+        if (dimCol && val !== undefined && val !== null && val !== "") {
+          const item = resolveShelfItem(dimCol.name, spec);
+          onPointClick(item ? item.field : dimCol.name, String(val), item?.date_part);
         }
       });
       chart.getZr().on("click", (params) => {
@@ -197,10 +216,10 @@
   {#if drillTrail.length > 0 && onDrillUp}
     <div class="drill-bar" aria-label="Drill-down path">
       <button type="button" class="drill-crumb" onclick={() => onDrillUp(0)}>All</button>
-      {#each drillTrail as step, i (`${step.field}-${step.value}-${i}`)}
+      {#each drillTrail as step, i (`${step.field}-${step.date_part ?? ""}-${step.value}-${i}`)}
         <span class="drill-sep">/</span>
         <button type="button" class="drill-crumb" onclick={() => onDrillUp(i + 1)}>
-          {step.field}: <strong>{step.value}</strong>
+          {formatDrillLabel(step)}: <strong>{step.value}</strong>
         </button>
       {/each}
     </div>
@@ -228,7 +247,7 @@
   {/if}
 
   {#if isPivot && result}
-    <PivotTable {result} numberFormat={spec.options?.number_format} decimals={spec.options?.decimals} />
+    <PivotTable {result} {spec} numberFormat={spec.options?.number_format} decimals={spec.options?.decimals} />
   {:else if tablePage && (spec.chart_type === "table" || result?.effective_chart === "table")}
     <DataTable page={tablePage} {loading} onPageChange={onTablePageChange} numberFormat={spec.options?.number_format} decimals={spec.options?.decimals} />
   {:else if isKpi && result}

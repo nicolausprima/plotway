@@ -137,6 +137,8 @@ pub enum FilterSpec {
         values: Vec<String>,
         #[serde(default)]
         exclude: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        date_part: Option<DateGranularity>,
     },
     Range {
         field: String,

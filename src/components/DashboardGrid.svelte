@@ -1,6 +1,14 @@
 <script lang="ts">
-  import { executeViz, getFieldValues } from "../lib/ipc";
-  import type { FilterSpec, ProjectDashboard, TextStyle, VizResult, VizSpec } from "../lib/types";
+  import { executeViz, getFieldValues, queryTablePage } from "../lib/ipc";
+  import type {
+    DateGranularity,
+    FilterSpec,
+    ProjectDashboard,
+    TablePage,
+    TextStyle,
+    VizResult,
+    VizSpec,
+  } from "../lib/types";
   import { makeRequestId } from "../lib/utils/format";
   import ChartCanvas from "./ChartCanvas.svelte";
   import Icon from "./Icon.svelte";
@@ -35,9 +43,9 @@
     sheets: DashboardSheetItem[];
     savedDashboard?: ProjectDashboard;
     onDashboardChange?: (dash: ProjectDashboard) => void;
-    crossFilter: { field: string; value: string } | null;
+    crossFilter: { field: string; value: string; date_part?: DateGranularity } | null;
     fullscreen?: boolean;
-    onCrossFilter: (filter: { field: string; value: string } | null) => void;
+    onCrossFilter: (filter: { field: string; value: string; date_part?: DateGranularity } | null) => void;
     onOpenSheet: (sheetId: string) => void;
   }
 
@@ -111,8 +119,10 @@
     const align = s?.align ?? "left";
     return `font-family:${family};font-size:${size}px;font-weight:${weight};font-style:${style};color:${color};text-align:${align};`;
   }
+  const DASH_TABLE_PAGE_SIZE = 50;
   let widgets = $state<DashWidget[]>([]);
   let results = $state<Record<string, VizResult | null>>({});
+  let tablePages = $state<Record<string, TablePage | null>>({});
 
   // Pointer drag / resize state for Floating mode
   let canvasEl = $state<HTMLDivElement | null>(null);
@@ -207,32 +217,92 @@
 
   const selectedWidget = $derived(widgets.find((w) => w.id === selectedId) ?? null);
 
+  function buildSheetFilters(sh: DashboardSheetItem): FilterSpec[] {
+    const filters: FilterSpec[] = [...sh.spec.filters];
+    if (globalFilterField && globalFilterValue) {
+      filters.push({ kind: "in", field: globalFilterField, values: [globalFilterValue] });
+    }
+    if (crossFilter) {
+      filters.push({
+        kind: "in",
+        field: crossFilter.field,
+        values: [crossFilter.value],
+        ...(crossFilter.date_part ? { date_part: crossFilter.date_part } : {}),
+      });
+    }
+    return filters;
+  }
+
   async function refreshAll() {
     const next: Record<string, VizResult | null> = {};
+    const nextPages: Record<string, TablePage | null> = {};
     for (const sh of sheets) {
       if (!sh.spec.dataset_id) {
         next[sh.id] = null;
+        nextPages[sh.id] = null;
         continue;
       }
       const hasFields = sh.spec.columns.length > 0 || sh.spec.rows.length > 0;
       if (!hasFields) {
         next[sh.id] = null;
+        nextPages[sh.id] = null;
         continue;
       }
-      const filters: FilterSpec[] = [...sh.spec.filters];
-      if (globalFilterField && globalFilterValue) {
-        filters.push({ kind: "in", field: globalFilterField, values: [globalFilterValue] });
-      }
-      if (crossFilter) {
-        filters.push({ kind: "in", field: crossFilter.field, values: [crossFilter.value] });
+      const specWithFilters: VizSpec = { ...sh.spec, filters: buildSheetFilters(sh) };
+      if (sh.spec.chart_type === "table") {
+        next[sh.id] = null;
+        try {
+          nextPages[sh.id] = await queryTablePage(
+            makeRequestId(),
+            specWithFilters,
+            0,
+            DASH_TABLE_PAGE_SIZE
+          );
+        } catch {
+          nextPages[sh.id] = null;
+        }
+        continue;
       }
       try {
-        next[sh.id] = await executeViz(makeRequestId(), { ...sh.spec, filters });
+        const res = await executeViz(makeRequestId(), specWithFilters);
+        next[sh.id] = res;
+        if (res.effective_chart === "table") {
+          try {
+            nextPages[sh.id] = await queryTablePage(
+              makeRequestId(),
+              specWithFilters,
+              0,
+              DASH_TABLE_PAGE_SIZE
+            );
+          } catch {
+            nextPages[sh.id] = null;
+          }
+        } else {
+          nextPages[sh.id] = null;
+        }
       } catch {
         next[sh.id] = null;
+        nextPages[sh.id] = null;
       }
     }
     results = next;
+    tablePages = nextPages;
+  }
+
+  async function handleTablePageChange(sh: DashboardSheetItem, offset: number) {
+    if (!sh.spec.dataset_id) return;
+    const specWithFilters: VizSpec = { ...sh.spec, filters: buildSheetFilters(sh) };
+    try {
+      const page = await queryTablePage(
+        makeRequestId(),
+        specWithFilters,
+        offset,
+        DASH_TABLE_PAGE_SIZE
+      );
+      tablePages = { ...tablePages, [sh.id]: page };
+    } catch {
+      tablePages = { ...tablePages, [sh.id]: null };
+    }
   }
 
   $effect(() => {
@@ -712,18 +782,25 @@
                   title={sh.name}
                   spec={sh.spec}
                   result={results[sh.id] ?? null}
-                  tablePage={null}
+                  tablePage={tablePages[sh.id] ?? null}
                   loading={false}
                   error={null}
                   onCancelQuery={() => {}}
-                  onTablePageChange={() => {}}
+                  onTablePageChange={(offset) => handleTablePageChange(sh, offset)}
                   {crossFilter}
                   onClearCrossFilter={() => onCrossFilter(null)}
-                  onPointClick={(field, value) => {
-                    if (crossFilter && crossFilter.field === field && crossFilter.value === value) {
+                  onPointClick={(field, value, datePart) => {
+                    if (
+                      crossFilter &&
+                      crossFilter.field === field &&
+                      crossFilter.value === value &&
+                      (crossFilter.date_part ?? undefined) === (datePart ?? undefined)
+                    ) {
                       onCrossFilter(null);
                     } else {
-                      onCrossFilter({ field, value });
+                      onCrossFilter(
+                        datePart ? { field, value, date_part: datePart } : { field, value }
+                      );
                     }
                   }}
                 />

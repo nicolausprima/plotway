@@ -4,7 +4,7 @@
   import { onMount } from "svelte";
 
   interface Props {
-    onLoaded: (meta: DatasetMeta) => void;
+    onLoaded: (meta: DatasetMeta, query?: string) => void;
     onClose: () => void;
   }
 
@@ -51,7 +51,7 @@
     busy = "load";
     try {
       const meta = await loadDbQuery(driver, connection, sql);
-      onLoaded(meta);
+      onLoaded(meta, sql);
       onClose();
     } catch (err) {
       error = formatIpcError(err);

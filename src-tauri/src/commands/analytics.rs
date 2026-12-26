@@ -58,24 +58,21 @@ pub fn get_enabled_db_drivers() -> Vec<String> {
 }
 
 #[tauri::command]
-pub fn test_db_connection(driver: String, connection: String, sql: String) -> Result<String, IpcError> {
-    let _safe = tabrust_connectors::validate_readonly_sql(&sql).map_err(IpcError::from)?;
-    if connection.trim().is_empty() {
-        return Err(IpcError::from(CoreError::validation(
-            "Connection string / path DB wajib diisi.",
-        )));
-    }
-    let enabled = tabrust_connectors::enabled_db_drivers();
-    if enabled.contains(&driver.to_lowercase().as_str()) {
-        Ok(format!("Driver '{driver}' siap digunakan."))
-    } else {
-        Err(IpcError::from(CoreError::connector(
-            format!("Query read-only valid, tetapi driver '{driver}' belum aktif pada build ini."),
-            Some(format!(
-                "Aktifkan feature '{driver}' di crates/tabrust-connectors/Cargo.toml."
-            )),
-        )))
-    }
+pub async fn test_db_connection(
+    driver: String,
+    connection: String,
+    sql: String,
+) -> Result<String, IpcError> {
+    let driver_label = driver.trim().to_string();
+    tauri::async_runtime::spawn_blocking(move || -> Result<String, CoreError> {
+        let entry = tabrust_connectors::load_db_query(&driver, &connection, &sql)?;
+        let rows = entry.meta.row_count;
+        let cols = entry.meta.fields.len();
+        Ok(format!("Connected ({driver_label}): {rows} rows, {cols} cols."))
+    })
+    .await
+    .map_err(|e| IpcError::from(CoreError::io("DB test task failed.", Some(e.to_string()))))?
+    .map_err(IpcError::from)
 }
 
 #[tauri::command]

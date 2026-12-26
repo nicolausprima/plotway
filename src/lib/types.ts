@@ -114,7 +114,7 @@ export interface MarksSpec {
 }
 
 export type FilterSpec =
-  | { kind: "in"; field: string; values: string[]; exclude?: boolean }
+  | { kind: "in"; field: string; values: string[]; exclude?: boolean; date_part?: DateGranularity }
   | { kind: "range"; field: string; min?: number; max?: number }
   | { kind: "date_range"; field: string; start?: string; end?: string }
   | { kind: "not_null"; field: string };
@@ -207,6 +207,8 @@ export interface ProjectDatasetRef {
   id: string;
   path: string;
   format: string;
+  driver?: string;
+  query?: string;
 }
 
 export interface ProjectSheet {

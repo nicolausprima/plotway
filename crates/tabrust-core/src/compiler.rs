@@ -24,6 +24,28 @@ fn ensure_field(meta: &DatasetMeta, name: &str) -> Result<(), CoreError> {
     }
 }
 
+fn is_date_only(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 10
+        && b[4] == b'-'
+        && b[7] == b'-'
+        && b[..4].iter().all(|c| c.is_ascii_digit())
+        && b[5..7].iter().all(|c| c.is_ascii_digit())
+        && b[8..10].iter().all(|c| c.is_ascii_digit())
+}
+
+fn apply_date_part(base: Expr, date_part: Option<DateGranularity>) -> Expr {
+    match date_part {
+        Some(DateGranularity::Year) => base.dt().year(),
+        Some(DateGranularity::Quarter) => base.dt().quarter(),
+        Some(DateGranularity::Month) => base.dt().month(),
+        Some(DateGranularity::Week) => base.dt().week(),
+        Some(DateGranularity::Day) => base.dt().day(),
+        Some(DateGranularity::Hour) => base.dt().hour(),
+        None => base,
+    }
+}
+
 fn apply_filters(mut lf: LazyFrame, filters: &[FilterSpec], meta: &DatasetMeta) -> Result<LazyFrame, CoreError> {
     for f in filters {
         match f {
@@ -31,13 +53,14 @@ fn apply_filters(mut lf: LazyFrame, filters: &[FilterSpec], meta: &DatasetMeta) 
                 field,
                 values,
                 exclude,
+                date_part,
             } => {
                 ensure_field(meta, field)?;
                 if values.is_empty() {
                     continue;
                 }
                 let s = Series::new("vals".into(), values.as_slice());
-                let expr = col(field)
+                let expr = apply_date_part(col(field), *date_part)
                     .cast(DataType::String)
                     .is_in(lit(s));
                 lf = if *exclude {
@@ -58,13 +81,31 @@ fn apply_filters(mut lf: LazyFrame, filters: &[FilterSpec], meta: &DatasetMeta) 
             FilterSpec::DateRange { field, start, end } => {
                 ensure_field(meta, field)?;
                 if let Some(s) = start {
+                    let s = s.trim();
                     if !s.is_empty() {
-                        lf = lf.filter(col(field).cast(DataType::String).gt_eq(lit(s.clone())));
+                        let col_expr = if is_date_only(s) {
+                            col(field)
+                                .cast(DataType::String)
+                                .str()
+                                .slice(lit(0i64), lit(10u64))
+                        } else {
+                            col(field).cast(DataType::String)
+                        };
+                        lf = lf.filter(col_expr.gt_eq(lit(s.to_string())));
                     }
                 }
                 if let Some(e) = end {
+                    let e = e.trim();
                     if !e.is_empty() {
-                        lf = lf.filter(col(field).cast(DataType::String).lt_eq(lit(e.clone())));
+                        let col_expr = if is_date_only(e) {
+                            col(field)
+                                .cast(DataType::String)
+                                .str()
+                                .slice(lit(0i64), lit(10u64))
+                        } else {
+                            col(field).cast(DataType::String)
+                        };
+                        lf = lf.filter(col_expr.lt_eq(lit(e.to_string())));
                     }
                 }
             }
@@ -78,17 +119,7 @@ fn apply_filters(mut lf: LazyFrame, filters: &[FilterSpec], meta: &DatasetMeta) 
 }
 
 fn dimension_expr(item: &ShelfItem, output_name: &str) -> Expr {
-    let base = col(&item.field);
-    let expr = match item.date_part {
-        Some(DateGranularity::Year) => base.dt().year(),
-        Some(DateGranularity::Quarter) => base.dt().quarter(),
-        Some(DateGranularity::Month) => base.dt().month(),
-        Some(DateGranularity::Week) => base.dt().week(),
-        Some(DateGranularity::Day) => base.dt().day(),
-        Some(DateGranularity::Hour) => base.dt().hour(),
-        None => base,
-    };
-    expr.alias(output_name)
+    apply_date_part(col(&item.field), item.date_part).alias(output_name)
 }
 
 fn measure_agg_expr(item: &ShelfItem, output_name: &str) -> Expr {
@@ -220,4 +251,124 @@ pub fn compile_viz(
     }
 
     Ok((lf, roles))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_meta(logical_type: LogicalType) -> DatasetMeta {
+        DatasetMeta {
+            id: "d1".into(),
+            name: "test".into(),
+            path: "test.csv".into(),
+            source_format: "csv".into(),
+            row_count: 5,
+            fields: vec![
+                FieldSchema {
+                    name: "id".into(),
+                    logical_type: LogicalType::Integer,
+                    role: FieldRole::Measure,
+                    nullable: false,
+                },
+                FieldSchema {
+                    name: "dt".into(),
+                    logical_type,
+                    role: FieldRole::Dimension,
+                    nullable: false,
+                },
+            ],
+        }
+    }
+
+    fn datetime_lf() -> LazyFrame {
+        let ts = vec![
+            1704067199000_i64, // 2023-12-31 23:59:59 UTC
+            1704067200000_i64, // 2024-01-01 00:00:00 UTC
+            1706702400000_i64, // 2024-01-31 12:00:00 UTC
+            1706745599000_i64, // 2024-01-31 23:59:59 UTC
+            1706745600000_i64, // 2024-02-01 00:00:00 UTC
+        ];
+        DataFrame::new(vec![
+            Column::new("id".into(), vec![1_i64, 2, 3, 4, 5]),
+            Column::new("dt".into(), ts),
+        ])
+        .expect("df")
+        .lazy()
+        .with_columns([col("dt").cast(DataType::Datetime(TimeUnit::Milliseconds, None))])
+    }
+
+    fn collect_ids(lf: LazyFrame) -> Vec<i64> {
+        let df = lf.collect().expect("collect");
+        df.column("id")
+            .expect("id col")
+            .i64()
+            .expect("i64")
+            .into_no_null_iter()
+            .collect()
+    }
+
+    #[test]
+    fn date_range_includes_full_end_day_for_datetime() {
+        let meta = test_meta(LogicalType::DateTime);
+        let filters = vec![FilterSpec::DateRange {
+            field: "dt".into(),
+            start: Some("2024-01-01".into()),
+            end: Some("2024-01-31".into()),
+        }];
+        let filtered = apply_filters(datetime_lf(), &filters, &meta).expect("apply_filters");
+        assert_eq!(collect_ids(filtered), vec![2, 3, 4]);
+    }
+
+    #[test]
+    fn date_range_includes_full_end_day_for_iso_string() {
+        let meta = test_meta(LogicalType::String);
+        let lf = DataFrame::new(vec![
+            Column::new("id".into(), vec![1_i64, 2, 3, 4, 5]),
+            Column::new(
+                "dt".into(),
+                vec![
+                    "2023-12-31T23:59:59Z",
+                    "2024-01-01T00:00:00Z",
+                    "2024-01-31T12:00:00Z",
+                    "2024-01-31T23:59:59Z",
+                    "2024-02-01T00:00:00Z",
+                ],
+            ),
+        ])
+        .expect("df")
+        .lazy();
+        let filters = vec![FilterSpec::DateRange {
+            field: "dt".into(),
+            start: Some("2024-01-01".into()),
+            end: Some("2024-01-31".into()),
+        }];
+        let filtered = apply_filters(lf, &filters, &meta).expect("apply_filters");
+        assert_eq!(collect_ids(filtered), vec![2, 3, 4]);
+    }
+
+    #[test]
+    fn filter_in_applies_date_part() {
+        let meta = test_meta(LogicalType::DateTime);
+        let include = vec![FilterSpec::In {
+            field: "dt".into(),
+            values: vec!["1".into()],
+            exclude: false,
+            date_part: Some(DateGranularity::Month),
+        }];
+        let exclude = vec![FilterSpec::In {
+            field: "dt".into(),
+            values: vec!["1".into()],
+            exclude: true,
+            date_part: Some(DateGranularity::Month),
+        }];
+        assert_eq!(
+            collect_ids(apply_filters(datetime_lf(), &include, &meta).expect("include")),
+            vec![2, 3, 4]
+        );
+        assert_eq!(
+            collect_ids(apply_filters(datetime_lf(), &exclude, &meta).expect("exclude")),
+            vec![1, 5]
+        );
+    }
 }

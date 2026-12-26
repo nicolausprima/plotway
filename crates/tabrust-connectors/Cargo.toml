@@ -8,7 +8,7 @@ default = ["excel"]
 excel = ["dep:calamine"]
 sqlite = ["dep:rusqlite"]
 duckdb = []
-postgres = ["dep:postgres"]
+postgres = ["dep:postgres", "dep:chrono", "dep:serde_json"]
 mysql = ["dep:mysql"]
 
 [dependencies]
@@ -25,6 +25,8 @@ polars = { version = "0.46", default-features = false, features = [
 ] }
 calamine = { version = "0.28", optional = true }
 rusqlite = { version = "0.32", features = ["bundled"], optional = true }
-postgres = { version = "0.19", optional = true }
+chrono = { version = "0.4", optional = true }
+postgres = { version = "0.19", optional = true, features = ["with-chrono-0_4", "with-serde_json-1", "with-uuid-1"] }
+serde_json = { version = "1", optional = true }
 mysql = { version = "25", default-features = false, features = ["minimal-rust"], optional = true }
 uuid = { version = "1", features = ["v4"] }

@@ -1,15 +1,90 @@
 <script lang="ts">
-  import type { NumberFormatKind, VizResult } from "../lib/types";
-  import { formatValueWithOptions } from "../lib/utils/format";
+  import type { Aggregation, NumberFormatKind, VizResult, VizSpec } from "../lib/types";
+  import { formatValueWithOptions, shelfOutputName } from "../lib/utils/format";
 
   interface Props {
     result: VizResult;
+    spec?: VizSpec;
     numberFormat?: NumberFormatKind;
     decimals?: number;
   }
 
-  let { result, numberFormat = "default", decimals }: Props = $props();
+  let { result, spec, numberFormat = "default", decimals }: Props = $props();
   const fmt = (n: number) => formatValueWithOptions(n, numberFormat, decimals);
+
+  function resolveAggMode(colName: string | undefined, currentSpec: VizSpec | undefined): Aggregation {
+    if (!currentSpec) return "sum";
+    const candidates = [
+      ...currentSpec.columns,
+      ...currentSpec.rows,
+      ...(currentSpec.marks.color ? [currentSpec.marks.color] : []),
+      ...(currentSpec.marks.size ? [currentSpec.marks.size] : []),
+      ...(currentSpec.marks.label ? [currentSpec.marks.label] : []),
+      ...(currentSpec.marks.tooltip ?? []),
+    ].filter((item) => item.role === "measure");
+
+    if (colName) {
+      const matched =
+        candidates.find((item) => shelfOutputName(item, true) === colName) ??
+        candidates.find((item) => shelfOutputName(item, false) === colName) ??
+        candidates.find((item) => item.field === colName);
+      if (matched) return matched.agg ?? "sum";
+    }
+    return candidates[0]?.agg ?? "sum";
+  }
+
+  function combineCellValues(values: number[], mode: Aggregation): number | null {
+    if (values.length === 0) {
+      return mode === "sum" || mode === "count" ? 0 : null;
+    }
+    if (values.length === 1) return values[0];
+    switch (mode) {
+      case "sum":
+      case "count":
+        return values.reduce((a, b) => a + b, 0);
+      case "avg":
+        return values.reduce((a, b) => a + b, 0) / values.length;
+      case "min":
+        return Math.min(...values);
+      case "max":
+        return Math.max(...values);
+      case "median": {
+        const sorted = [...values].sort((a, b) => a - b);
+        const mid = Math.floor(sorted.length / 2);
+        return sorted.length % 2 === 0
+          ? (sorted[mid - 1] + sorted[mid]) / 2
+          : sorted[mid];
+      }
+      case "count_distinct":
+      case "none":
+      default:
+        // Non-additive when multiple rows collapse into one cell
+        return null;
+    }
+  }
+
+  function computeTotal(values: (number | null)[], mode: Aggregation): number | null {
+    const nums = values.filter((v): v is number => v !== null && Number.isFinite(v));
+    if (nums.length === 0) return null;
+    switch (mode) {
+      case "sum":
+      case "count":
+        return nums.reduce((a, b) => a + b, 0);
+      case "min":
+        return Math.min(...nums);
+      case "max":
+        return Math.max(...nums);
+      case "avg":
+      case "median":
+      case "count_distinct":
+      case "none":
+      default:
+        // Not additive across pre-aggregated pivot cells
+        return null;
+    }
+  }
+
+  const NON_ADDITIVE_TOOLTIP = "Total not additive for this aggregation";
 
   const pivot = $derived.by(() => {
     const dims = result.columns
@@ -22,18 +97,34 @@
     const rowIdx = dims[0]?.i ?? -1;
     const colIdx = dims[1]?.i ?? -1;
     const valIdx = meas[0]?.i ?? -1;
+    const hasMeasure = valIdx >= 0;
+    const aggMode = resolveAggMode(meas[0]?.c.name, spec);
+
+    if (!hasMeasure) {
+      return {
+        hasMeasure: false,
+        aggMode,
+        rowLabel: rowIdx >= 0 ? result.columns[rowIdx].name : "Rows",
+        totalLabel: "Total",
+        colKeys: [] as string[],
+        rowKeys: [] as string[],
+        matrix: new Map<string, number | null>(),
+        rowTotals: [] as (number | null)[],
+        colTotals: [] as (number | null)[],
+        grandTotal: null as number | null,
+      };
+    }
 
     const rowKeys: string[] = [];
     const colKeys: string[] = [];
     const rowSet = new Set<string>();
     const colSet = new Set<string>();
-    const matrix = new Map<string, number>();
+    const cellBuckets = new Map<string, number[]>();
 
     for (const r of result.rows) {
       const rk = rowIdx >= 0 ? String(r[rowIdx] ?? "-") : "Total";
       const ck = colIdx >= 0 ? String(r[colIdx] ?? "-") : result.columns[valIdx]?.name ?? "Value";
-      const v = valIdx >= 0 && typeof r[valIdx] === "number" ? (r[valIdx] as number) : Number(r[valIdx] ?? 0);
-      const num = Number.isFinite(v) ? v : 0;
+      const raw = r[valIdx];
 
       if (!rowSet.has(rk)) {
         rowSet.add(rk);
@@ -43,20 +134,55 @@
         colSet.add(ck);
         colKeys.push(ck);
       }
-      const key = `${rk}\u0000${ck}`;
-      matrix.set(key, (matrix.get(key) ?? 0) + num);
+
+      if (raw !== null && raw !== undefined && raw !== "") {
+        const v = typeof raw === "number" ? raw : Number(raw);
+        if (Number.isFinite(v)) {
+          const key = `${rk}\u0000${ck}`;
+          const bucket = cellBuckets.get(key);
+          if (bucket) {
+            bucket.push(v);
+          } else {
+            cellBuckets.set(key, [v]);
+          }
+        }
+      }
+    }
+
+    const matrix = new Map<string, number | null>();
+    for (const rk of rowKeys) {
+      for (const ck of colKeys) {
+        const key = `${rk}\u0000${ck}`;
+        matrix.set(key, combineCellValues(cellBuckets.get(key) ?? [], aggMode));
+      }
     }
 
     const rowTotals = rowKeys.map((rk) =>
-      colKeys.reduce((acc, ck) => acc + (matrix.get(`${rk}\u0000${ck}`) ?? 0), 0)
+      computeTotal(
+        colKeys.map((ck) => matrix.get(`${rk}\u0000${ck}`) ?? null),
+        aggMode
+      )
     );
     const colTotals = colKeys.map((ck) =>
-      rowKeys.reduce((acc, rk) => acc + (matrix.get(`${rk}\u0000${ck}`) ?? 0), 0)
+      computeTotal(
+        rowKeys.map((rk) => matrix.get(`${rk}\u0000${ck}`) ?? null),
+        aggMode
+      )
     );
-    const grandTotal = rowTotals.reduce((a, b) => a + b, 0);
+    const allCells: (number | null)[] = [];
+    for (const rk of rowKeys) {
+      for (const ck of colKeys) {
+        allCells.push(matrix.get(`${rk}\u0000${ck}`) ?? null);
+      }
+    }
+    const grandTotal = computeTotal(allCells, aggMode);
+    const totalLabel = aggMode === "min" ? "Min" : aggMode === "max" ? "Max" : "Total";
 
     return {
-      rowLabel: rowIdx >= 0 ? result.columns[rowIdx].name : "Baris",
+      hasMeasure: true,
+      aggMode,
+      rowLabel: rowIdx >= 0 ? result.columns[rowIdx].name : "Rows",
+      totalLabel,
       colKeys,
       rowKeys,
       matrix,
@@ -68,39 +194,65 @@
 </script>
 
 <div class="pivot-wrap">
-  <table>
-    <thead>
-      <tr>
-        <th class="sticky-col">{pivot.rowLabel}</th>
-        {#each pivot.colKeys as ck (ck)}
-          <th class="num">{ck}</th>
-        {/each}
-        <th class="num total-hdr">Total</th>
-      </tr>
-    </thead>
-    <tbody>
-      {#each pivot.rowKeys as rk, rIdx (rk)}
+  {#if !pivot.hasMeasure}
+    <div class="pivot-empty">Add a measure to calculate values.</div>
+  {:else}
+    <table>
+      <thead>
         <tr>
-          <td class="sticky-col row-hdr">{rk}</td>
+          <th class="sticky-col">{pivot.rowLabel}</th>
           {#each pivot.colKeys as ck (ck)}
-            <td class="num tabular-nums">
-              {fmt(pivot.matrix.get(`${rk}\u0000${ck}`) ?? 0)}
-            </td>
+            <th class="num">{ck}</th>
           {/each}
-          <td class="num tabular-nums total-cell">{fmt(pivot.rowTotals[rIdx])}</td>
+          <th class="num total-hdr">{pivot.totalLabel}</th>
         </tr>
-      {/each}
-    </tbody>
-    <tfoot>
-      <tr>
-        <th class="sticky-col total-hdr">Total</th>
-        {#each pivot.colTotals as ct, cIdx (cIdx)}
-          <th class="num tabular-nums total-hdr">{fmt(ct)}</th>
+      </thead>
+      <tbody>
+        {#each pivot.rowKeys as rk, rIdx (rk)}
+          {@const rt = pivot.rowTotals[rIdx]}
+          <tr>
+            <td class="sticky-col row-hdr">{rk}</td>
+            {#each pivot.colKeys as ck (ck)}
+              {@const cellVal = pivot.matrix.get(`${rk}\u0000${ck}`) ?? null}
+              <td
+                class="num tabular-nums"
+                title={cellVal === null && (pivot.aggMode === "count_distinct" || pivot.aggMode === "none")
+                  ? NON_ADDITIVE_TOOLTIP
+                  : undefined}
+              >
+                {cellVal === null ? "-" : fmt(cellVal)}
+              </td>
+            {/each}
+            <td
+              class="num tabular-nums total-cell"
+              title={rt === null ? NON_ADDITIVE_TOOLTIP : undefined}
+            >
+              {rt === null ? "-" : fmt(rt)}
+            </td>
+          </tr>
         {/each}
-        <th class="num tabular-nums grand-total">{fmt(pivot.grandTotal)}</th>
-      </tr>
-    </tfoot>
-  </table>
+      </tbody>
+      <tfoot>
+        <tr>
+          <th class="sticky-col total-hdr">{pivot.totalLabel}</th>
+          {#each pivot.colTotals as ct, cIdx (cIdx)}
+            <th
+              class="num tabular-nums total-hdr"
+              title={ct === null ? NON_ADDITIVE_TOOLTIP : undefined}
+            >
+              {ct === null ? "-" : fmt(ct)}
+            </th>
+          {/each}
+          <th
+            class="num tabular-nums grand-total"
+            title={pivot.grandTotal === null ? NON_ADDITIVE_TOOLTIP : undefined}
+          >
+            {pivot.grandTotal === null ? "-" : fmt(pivot.grandTotal)}
+          </th>
+        </tr>
+      </tfoot>
+    </table>
+  {/if}
 </div>
 
 <style>
@@ -108,6 +260,19 @@
     width: 100%;
     height: 100%;
     overflow: auto;
+  }
+
+  .pivot-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-height: 120px;
+    padding: 16px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    text-align: center;
   }
 
   table {
