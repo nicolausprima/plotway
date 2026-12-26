@@ -93,6 +93,7 @@
   let activeTab = $state<string>("sheet_1"); // sheet id or "__dashboard__"
   let crossFilter = $state<{ field: string; value: string; date_part?: DateGranularity } | null>(null);
   let savedDashboard = $state<ProjectDashboard | undefined>(undefined);
+  let dashboardEpoch = $state(0);
 
   const isDashboard = $derived(activeTab === "__dashboard__");
   const activeSheet = $derived(
@@ -171,15 +172,27 @@
     });
   });
 
-  const availableSortFields = $derived.by(() => {
-    const items = [...spec.columns, ...spec.rows];
-    if (spec.marks.color) items.push(spec.marks.color);
-    if (spec.marks.size) items.push(spec.marks.size);
+  function computeSortFields(targetSpec: VizSpec): string[] {
+    const items = [...targetSpec.columns, ...targetSpec.rows];
+    if (targetSpec.marks.color) items.push(targetSpec.marks.color);
+    if (targetSpec.marks.size) items.push(targetSpec.marks.size);
     const agg =
-      spec.chart_type !== "table" ||
+      targetSpec.chart_type !== "table" ||
       items.some((i) => i.role === "measure" && i.agg && i.agg !== "none");
     return [...new Set(items.map((i) => shelfOutputName(i, agg)))];
-  });
+  }
+
+  const availableSortFields = $derived(computeSortFields(spec));
+
+  function pruneStaleSortField(targetSpec?: VizSpec) {
+    const fields = targetSpec ? computeSortFields(targetSpec) : availableSortFields;
+    if (sortField && !fields.includes(sortField)) {
+      sortField = "";
+    }
+    if (targetSpec?.sort?.length) {
+      targetSpec.sort = targetSpec.sort.filter((s) => fields.includes(s.field));
+    }
+  }
 
   const chartOptions: { id: ChartType; label: string }[] = [
     { id: "auto", label: "Auto" },
@@ -289,6 +302,7 @@
     sortField = target.spec.sort?.[0]?.field ?? "";
     sortDir = target.spec.sort?.[0]?.direction ?? "desc";
     topN = target.spec.limit !== undefined ? String(target.spec.limit) : "";
+    pruneStaleSortField(spec);
     if (target.spec.dataset_id) {
       activeDatasetId = target.spec.dataset_id;
     }
@@ -566,9 +580,32 @@
   async function handleTrySampleData() {
     try {
       loadingSample = true;
+      if (queryTimer) {
+        clearTimeout(queryTimer);
+        queryTimer = null;
+      }
+      if (activeRequestId) {
+        cancelQuery(activeRequestId).catch(() => {});
+        activeRequestId = null;
+      }
+      undoStack = [];
+      redoStack = [];
+      crossFilter = null;
+      drillTrail = [];
+      sortField = "";
+      sortDir = "desc";
+      topN = "";
+      vizResult = null;
+      tablePage = null;
       queryError = null;
+      datasetQueries = {};
+      savedDashboard = undefined;
       const meta = await loadSampleDataset();
-      datasets = [...datasets.filter((d) => d.id !== meta.id), meta];
+      const isSampleDs = (d: DatasetMeta) =>
+        d.id === meta.id ||
+        d.path.toLowerCase().includes("sample_retail_sales.csv") ||
+        d.name.toLowerCase().includes("sample_retail_sales.csv");
+      datasets = [...datasets.filter((d) => !isSampleDs(d)), meta];
       activeDatasetId = meta.id;
 
       const s1Spec: VizSpec = {
@@ -670,6 +707,7 @@
       };
 
       showWelcome = false;
+      dashboardEpoch += 1;
       activeTab = "__dashboard__";
       spec = cloneSpec(s1Spec);
       showToast("Sample retail dashboard ready (500 rows, 3 sheets)");
@@ -770,11 +808,23 @@
         delete rest[id];
         datasetQueries = rest;
       }
-      if (activeDatasetId === id) {
-        activeDatasetId = datasets[0]?.id ?? "";
+      const nextId = datasets[0]?.id ?? "";
+      const activeSheetAffected =
+        activeDatasetId === id || (!isDashboard && spec.dataset_id === id);
+      sheets = sheets.map((s) =>
+        s.spec.dataset_id === id ? { ...s, spec: createEmptySpec(nextId) } : s
+      );
+      if (activeSheetAffected) {
+        activeDatasetId = nextId;
+        sortField = "";
+        sortDir = "desc";
+        topN = "";
+        drillTrail = [];
+        undoStack = [];
+        redoStack = [];
         vizResult = null;
         tablePage = null;
-        commitSpec(createEmptySpec(activeDatasetId), false);
+        commitSpec(createEmptySpec(nextId), false);
       }
     } catch (err) {
       queryError = formatIpcError(err);
@@ -784,6 +834,10 @@
   function handleSelectDataset(id: string) {
     activeDatasetId = id;
     sortField = "";
+    topN = "";
+    undoStack = [];
+    redoStack = [];
+    tablePage = null;
     commitSpec(createEmptySpec(id), false);
   }
 
@@ -918,6 +972,7 @@
       }
 
       savedDashboard = proj.dashboard;
+      dashboardEpoch += 1;
       if (restoredSheets.length > 0) {
         sheets = restoredSheets;
         if (proj.active_sheet_id === "__dashboard__") {
@@ -928,6 +983,7 @@
             restoredSheets[0].spec.limit !== undefined
               ? String(restoredSheets[0].spec.limit)
               : "";
+          pruneStaleSortField(spec);
           activeDatasetId = restoredSheets[0].spec.dataset_id || loaded[0]?.id || "";
           activeTab = "__dashboard__";
         } else {
@@ -1006,9 +1062,33 @@
           return;
         }
         if (fmt === "svg") {
-          const decoded = url.startsWith("data:image/svg+xml")
-            ? decodeURIComponent(url.split(",")[1] ?? "")
-            : url;
+          if (!url.startsWith("data:image/svg+xml")) {
+            showToast("SVG export failed: renderer did not return SVG data.");
+            return;
+          }
+          let decoded: string;
+          try {
+            const commaIdx = url.indexOf(",");
+            if (commaIdx < 0) {
+              throw new Error("Malformed SVG data URL");
+            }
+            const header = url.slice(0, commaIdx);
+            const payload = url.slice(commaIdx + 1);
+            if (header.includes(";base64")) {
+              const binary = atob(payload);
+              const bytes = new Uint8Array(binary.length);
+              for (let i = 0; i < binary.length; i += 1) {
+                bytes[i] = binary.charCodeAt(i);
+              }
+              decoded = new TextDecoder("utf-8").decode(bytes);
+            } else {
+              decoded = decodeURIComponent(payload);
+            }
+          } catch (decodeErr) {
+            const formatted = formatIpcError(decodeErr);
+            showToast(`SVG export failed: ${formatted.message}`);
+            return;
+          }
           await saveTextFile(path, decoded);
         } else {
           await saveBinaryBase64(path, url);
@@ -1071,6 +1151,25 @@
     ];
     commitSpec(next);
     showToast(`Calculated field '${calc.name}' added`);
+  }
+
+  function handleRemoveCalcField(name: string) {
+    const next = cloneSpec(spec);
+    next.calculated_fields = (next.calculated_fields ?? []).filter(
+      (c) => c.name !== name
+    );
+    next.columns = next.columns.filter((c) => c.field !== name);
+    next.rows = next.rows.filter((c) => c.field !== name);
+    if (next.marks.color?.field === name) next.marks.color = undefined;
+    if (next.marks.size?.field === name) next.marks.size = undefined;
+    if (next.marks.label?.field === name) next.marks.label = undefined;
+    if (next.marks.tooltip) {
+      next.marks.tooltip = next.marks.tooltip.filter((t) => t.field !== name);
+    }
+    next.filters = next.filters.filter((f) => f.field !== name);
+    pruneStaleSortField(next);
+    commitSpec(next);
+    showToast(`Calculated field '${name}' removed`);
   }
 
   function handleJoined(meta: DatasetMeta) {
@@ -1160,6 +1259,7 @@
   function handleRemoveShelfItem(shelf: "columns" | "rows", idx: number) {
     const next = cloneSpec(spec);
     next[shelf].splice(idx, 1);
+    pruneStaleSortField(next);
     commitSpec(next);
   }
 
@@ -1444,15 +1544,18 @@
         onDismiss={() => (showWelcome = false)}
       />
     {:else if isDashboard}
-      <DashboardGrid
-        {sheets}
-        {savedDashboard}
-        onDashboardChange={(d) => (savedDashboard = d)}
-        {crossFilter}
-        fullscreen={isFullscreen}
-        onCrossFilter={(cf) => (crossFilter = cf)}
-        onOpenSheet={(id) => switchToSheet(id)}
-      />
+      {#key dashboardEpoch}
+        <DashboardGrid
+          {sheets}
+          {datasets}
+          {savedDashboard}
+          onDashboardChange={(d) => (savedDashboard = d)}
+          {crossFilter}
+          fullscreen={isFullscreen}
+          onCrossFilter={(cf) => (crossFilter = cf)}
+          onOpenSheet={(id) => switchToSheet(id)}
+        />
+      {/key}
     {:else}
       {#if !isFullscreen}
       <DataPane
@@ -1463,6 +1566,8 @@
         onRemoveDataset={handleRemoveDataset}
         onQuickAddField={handleQuickAddField}
         onDragStartField={handleDragStartField}
+        calcFieldNames={(spec.calculated_fields ?? []).map((c) => c.name)}
+        onRemoveCalc={handleRemoveCalcField}
       />
       {/if}
 
@@ -1542,6 +1647,7 @@
                           onclick={() => {
                             const next = cloneSpec(spec);
                             next.marks[mk] = undefined;
+                            pruneStaleSortField(next);
                             commitSpec(next);
                           }}
                         >
@@ -1985,7 +2091,9 @@
 {#if showCalcModal && activeDataset}
   <CalcFieldModal
     datasetId={activeDataset.id}
+    existingCalcs={spec.calculated_fields}
     onAdd={handleAddCalcField}
+    onRemove={handleRemoveCalcField}
     onClose={() => (showCalcModal = false)}
   />
 {/if}

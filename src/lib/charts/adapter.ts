@@ -1,6 +1,6 @@
 import * as echarts from "echarts";
 import type { EChartsOption, SeriesOption } from "echarts";
-import type { VizResult, VizSpec } from "../types";
+import type { DateGranularity, VizResult, VizSpec } from "../types";
 import { formatValueWithOptions, shelfOutputName } from "../utils/format";
 import { ID_GEO_JSON, ID_REGION_COORDS } from "./geo-id";
 
@@ -108,13 +108,52 @@ function toNumber(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+function crossFilterMatchesCol(
+  cf: { field: string; value: string; date_part?: DateGranularity } | null | undefined,
+  colName: string | undefined,
+  spec: VizSpec
+): boolean {
+  if (!cf || !colName) return false;
+  if (colName === cf.field && !cf.date_part) return true;
+  const cfOutName = cf.date_part
+    ? shelfOutputName({ field: cf.field, role: "dimension", date_part: cf.date_part }, true)
+    : cf.field;
+  if (colName === cfOutName) return true;
+  const candidates = [
+    ...spec.columns,
+    ...spec.rows,
+    ...(spec.marks.color ? [spec.marks.color] : []),
+  ];
+  const matched =
+    candidates.find((item) => shelfOutputName(item, true) === colName) ??
+    candidates.find((item) => shelfOutputName(item, false) === colName);
+  return (
+    !!matched &&
+    matched.field === cf.field &&
+    (matched.date_part ?? undefined) === (cf.date_part ?? undefined)
+  );
+}
+
 export function buildEChartsOption(
   result: VizResult,
   spec: VizSpec,
-  crossFilter?: { field: string; value: string } | null
+  crossFilter?: { field: string; value: string; date_part?: DateGranularity } | null
 ): EChartsOption {
   const chart = result.effective_chart;
-  const numFmtKind = spec.options?.number_format ?? "default";
+  const hasPercentOfTotal = [
+    ...spec.columns,
+    ...spec.rows,
+    ...(spec.marks.color ? [spec.marks.color] : []),
+    ...(spec.marks.size ? [spec.marks.size] : []),
+    ...(spec.marks.label ? [spec.marks.label] : []),
+    ...(spec.marks.tooltip ?? []),
+  ].some((item) => item.role === "measure" && item.table_calc === "percent_of_total");
+  const rawFmtKind = spec.options?.number_format;
+  const numFmtKind =
+    hasPercentOfTotal &&
+    (!rawFmtKind || rawFmtKind === "default" || (rawFmtKind as string) === "auto")
+      ? "percent"
+      : (rawFmtKind ?? "default");
   const numDecimals = spec.options?.decimals;
   const showLegendOpt = spec.options?.show_legend;
   const legendPos = spec.options?.legend_position ?? "top";
@@ -137,8 +176,7 @@ export function buildEChartsOption(
   const measCols = result.columns
     .map((c, i) => ({ c, i }))
     .filter((x) => x.c.role === "measure");
-  const cfMatchesDim =
-    !!crossFilter && dimCols[0] && dimCols[0].c.name === crossFilter.field;
+  const cfMatchesDim = crossFilterMatchesCol(crossFilter, dimCols[0]?.c.name, spec);
 
   const base: EChartsOption = {
     backgroundColor: "transparent",
@@ -395,7 +433,7 @@ export function buildEChartsOption(
   const xDim = dimCols[0];
   const colorName = spec.marks.color ? shelfOutputName(spec.marks.color, true) : undefined;
   let splitDimIdx = colIndex(result, colorName);
-  if (splitDimIdx < 0 && chart === "bar_stacked" && dimCols.length >= 2) {
+  if (splitDimIdx < 0 && dimCols.length >= 2) {
     splitDimIdx = dimCols[1].i;
   }
 
@@ -406,7 +444,11 @@ export function buildEChartsOption(
   const isHorizontal = chart === "bar";
   const seriesType = chart === "line" || chart === "area" ? "line" : "bar";
   const shouldStack = chart === "bar_stacked";
+  const normalizeStack = shouldStack && !!(spec.options?.normalize_stack);
   const series: SeriesOption[] = [];
+  const cfMatchesSplitDim =
+    splitDimIdx >= 0 &&
+    crossFilterMatchesCol(crossFilter, result.columns[splitDimIdx]?.name, spec);
 
   if (splitDimIdx >= 0 && measCols.length >= 1) {
     const mCol = measCols[0];
@@ -417,18 +459,55 @@ export function buildEChartsOption(
       const grp = String(r[splitDimIdx] ?? "-");
       lookup.set(`${grp}::${cat}`, (lookup.get(`${grp}::${cat}`) ?? 0) + toNumber(r[mCol.i]));
     }
+    const catTotals = new Map<string, number>();
+    if (normalizeStack) {
+      for (const c of categories) {
+        let sum = 0;
+        for (const grp of groups) {
+          sum += lookup.get(`${grp}::${c}`) ?? 0;
+        }
+        catTotals.set(c, sum);
+      }
+    }
     for (const grp of groups) {
+      const dimGroup = cfMatchesSplitDim && grp !== crossFilter!.value;
       series.push({
         name: grp,
         type: seriesType,
         stack: shouldStack ? "total" : undefined,
         smooth: seriesType === "line" ? 0.2 : undefined,
-        areaStyle: chart === "area" ? { opacity: 0.14 } : undefined,
+        areaStyle: chart === "area" ? { opacity: dimGroup ? 0.05 : 0.14 } : undefined,
+        ...(dimGroup ? { itemStyle: { opacity: 0.3 }, lineStyle: { opacity: 0.3 } } : {}),
         barMaxWidth: 42,
-        data: categories.map((c) => lookup.get(`${grp}::${c}`) ?? 0),
+        data: categories.map((c) => {
+          const raw = lookup.get(`${grp}::${c}`) ?? 0;
+          const total = normalizeStack ? (catTotals.get(c) ?? 0) : 0;
+          const val = normalizeStack
+            ? total !== 0
+              ? Number(((raw / total) * 100).toFixed(4))
+              : 0
+            : raw;
+          if ((cfMatchesDim && c !== crossFilter!.value) || dimGroup) {
+            return { value: val, itemStyle: { opacity: 0.3 } };
+          }
+          return val;
+        }),
       });
     }
   } else {
+    const catTotals = new Map<string, number>();
+    if (normalizeStack && measCols.length >= 1) {
+      for (const cat of categories) {
+        const row = xDim
+          ? result.rows.find((r) => String(r[xDim.i] ?? "-") === cat)
+          : undefined;
+        let sum = 0;
+        for (const mCol of measCols) {
+          sum += row ? toNumber(row[mCol.i]) : 0;
+        }
+        catTotals.set(cat, sum);
+      }
+    }
     for (const mCol of measCols) {
       series.push({
         name: labelFor(mCol.c.name),
@@ -441,7 +520,13 @@ export function buildEChartsOption(
           const row = xDim
             ? result.rows.find((r) => String(r[xDim.i] ?? "-") === cat)
             : undefined;
-          const val = row ? toNumber(row[mCol.i]) : 0;
+          const raw = row ? toNumber(row[mCol.i]) : 0;
+          const total = normalizeStack ? (catTotals.get(cat) ?? 0) : 0;
+          const val = normalizeStack
+            ? total !== 0
+              ? Number(((raw / total) * 100).toFixed(4))
+              : 0
+            : raw;
           if (cfMatchesDim && cat !== crossFilter!.value) {
             return { value: val, itemStyle: { opacity: 0.3 } };
           }
@@ -558,9 +643,14 @@ export function buildEChartsOption(
   };
   const valueAxis = {
     type: "value" as const,
+    ...(normalizeStack ? { min: 0, max: 100 } : {}),
     axisLine: { show: false },
     splitLine: { show: showGridlines, lineStyle: { color: GRID_COLOR } },
-    axisLabel: { color: LABEL_COLOR, fontSize: 11, formatter: (v: number) => fmtAxis(v) },
+    axisLabel: {
+      color: LABEL_COLOR,
+      fontSize: 11,
+      formatter: normalizeStack ? (v: number) => `${v}%` : (v: number) => fmtAxis(v),
+    },
   };
   const secondaryValueAxis = {
     type: "value" as const,
@@ -568,9 +658,19 @@ export function buildEChartsOption(
     splitLine: { show: false },
     axisLabel: { color: LABEL_COLOR, fontSize: 11, formatter: (v: number) => fmtAxis(v) },
   };
+  const tooltipConfig = normalizeStack
+    ? {
+        ...(base.tooltip as Record<string, unknown>),
+        valueFormatter: (v: unknown) => {
+          const n = typeof v === "number" ? v : Number(v);
+          return Number.isFinite(n) ? `${n.toFixed(numDecimals ?? 1)}%` : String(v ?? "-");
+        },
+      }
+    : base.tooltip;
 
   return {
     ...base,
+    tooltip: tooltipConfig,
     grid: buildGridConfig(effectiveShowLegend, legendPos),
     legend: buildLegendConfig(effectiveShowLegend, legendPos),
     xAxis: isHorizontal ? valueAxis : categoryAxis,

@@ -1,6 +1,8 @@
 use std::sync::Arc;
 use tauri::State;
-use tabrust_core::{CoreError, DatasetMeta, IpcError, JoinKind};
+use tabrust_core::{
+    CalcFieldSpec, CoreError, DatasetMeta, FieldRole, FieldSchema, IpcError, JoinKind, LogicalType,
+};
 
 use crate::state::AppState;
 
@@ -9,6 +11,7 @@ pub fn validate_calc_field(
     dataset_id: String,
     name: String,
     expression: String,
+    existing_calcs: Option<Vec<CalcFieldSpec>>,
     state: State<'_, AppState>,
 ) -> Result<(), IpcError> {
     let reg = state
@@ -16,7 +19,32 @@ pub fn validate_calc_field(
         .read()
         .map_err(|_| IpcError::from(CoreError::io("Gagal membaca dataset registry.", None)))?;
     let entry = reg.get(&dataset_id).map_err(IpcError::from)?;
-    tabrust_core::validate_calc_field(&name, &expression, &entry.meta).map_err(IpcError::from)
+    let mut effective_meta = entry.meta.clone();
+    if let Some(calcs) = existing_calcs {
+        let trimmed_name = name.trim();
+        for cf in &calcs {
+            if cf.name.trim().is_empty()
+                || cf.name == trimmed_name
+                || effective_meta.fields.iter().any(|f| f.name == cf.name)
+            {
+                continue;
+            }
+            if tabrust_core::validate_calc_field(&cf.name, &cf.expression, &effective_meta).is_ok()
+            {
+                effective_meta.fields.push(FieldSchema {
+                    name: cf.name.clone(),
+                    logical_type: if cf.role == FieldRole::Measure {
+                        LogicalType::Float
+                    } else {
+                        LogicalType::String
+                    },
+                    role: cf.role,
+                    nullable: true,
+                });
+            }
+        }
+    }
+    tabrust_core::validate_calc_field(&name, &expression, &effective_meta).map_err(IpcError::from)
 }
 
 #[tauri::command]

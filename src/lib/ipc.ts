@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
   AppInfo,
+  CalcFieldSpec,
   DatasetMeta,
   IpcError,
   JoinKind,
@@ -171,9 +172,15 @@ export async function saveBinaryBase64(path: string, dataUrl: string): Promise<v
 export async function validateCalcField(
   datasetId: string,
   name: string,
-  expression: string
+  expression: string,
+  existingCalcs?: CalcFieldSpec[]
 ): Promise<void> {
-  return invoke<void>("validate_calc_field", { datasetId, name, expression });
+  return invoke<void>("validate_calc_field", {
+    datasetId,
+    name,
+    expression,
+    existingCalcs,
+  });
 }
 
 export async function createJoinDataset(

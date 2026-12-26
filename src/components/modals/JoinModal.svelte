@@ -28,10 +28,43 @@
   const leftDs = $derived(datasets.find((d) => d.id === leftId) ?? null);
   const rightDs = $derived(datasets.find((d) => d.id === rightId) ?? null);
 
+  $effect(() => {
+    if (leftKey && (!leftDs || !leftDs.fields.some((f) => f.name === leftKey))) {
+      leftKey = "";
+    }
+    if (rightKey && (!rightDs || !rightDs.fields.some((f) => f.name === rightKey))) {
+      rightKey = "";
+    }
+  });
+
+  function handleLeftDatasetChange() {
+    leftKey = "";
+    error = null;
+  }
+
+  function handleRightDatasetChange() {
+    rightKey = "";
+    error = null;
+  }
+
   async function submit() {
     error = null;
-    if (!leftId || !rightId || !leftKey || !rightKey) {
-      error = "Select datasets and key columns on both sides.";
+    if (!leftId || !rightId || !leftDs || !rightDs) {
+      error = "Select datasets on both sides.";
+      return;
+    }
+    if (!leftKey || !rightKey) {
+      error = "Select key columns on both sides.";
+      return;
+    }
+    if (!leftDs.fields.some((f) => f.name === leftKey)) {
+      leftKey = "";
+      error = "Selected left key column does not exist in the left dataset.";
+      return;
+    }
+    if (!rightDs.fields.some((f) => f.name === rightKey)) {
+      rightKey = "";
+      error = "Selected right key column does not exist in the right dataset.";
       return;
     }
     busy = true;
@@ -66,7 +99,7 @@
       <div class="row-2">
         <label class="field-lbl">
           Left Dataset
-          <select class="input" bind:value={leftId}>
+          <select class="input" bind:value={leftId} onchange={handleLeftDatasetChange}>
             {#each datasets as ds (ds.id)}
               <option value={ds.id}>{ds.name}</option>
             {/each}
@@ -86,7 +119,7 @@
       <div class="row-2">
         <label class="field-lbl">
           Right Dataset
-          <select class="input" bind:value={rightId}>
+          <select class="input" bind:value={rightId} onchange={handleRightDatasetChange}>
             {#each datasets as ds (ds.id)}
               <option value={ds.id}>{ds.name}</option>
             {/each}
@@ -120,7 +153,7 @@
       </div>
 
       {#if error}
-        <div class="err-box">{error}</div>
+        <div class="err-box" role="alert">{error}</div>
       {/if}
     </div>
 

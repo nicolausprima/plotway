@@ -230,6 +230,20 @@ pub fn compile_viz(
     }
 
     if !spec.sort.is_empty() {
+        let check_all_fields = raw_mode && items.is_empty();
+        for s in &spec.sort {
+            let valid = if check_all_fields {
+                effective_meta.fields.iter().any(|f| f.name == s.field)
+            } else {
+                seen_names.contains(&s.field)
+            };
+            if !valid {
+                return Err(CoreError::validation(format!(
+                    "Sort field '{}' is not present in the current chart output.",
+                    s.field
+                )));
+            }
+        }
         let by: Vec<String> = spec.sort.iter().map(|s| s.field.clone()).collect();
         let desc: Vec<bool> = spec
             .sort
@@ -370,5 +384,73 @@ mod tests {
             collect_ids(apply_filters(datetime_lf(), &exclude, &meta).expect("exclude")),
             vec![1, 5]
         );
+    }
+
+    #[test]
+    fn sort_rejects_missing_output_field() {
+        use crate::viz_spec::{ChartType, MarksSpec, SortSpec};
+
+        let meta = test_meta(LogicalType::DateTime);
+        let spec = VizSpec {
+            version: 1,
+            dataset_id: "d1".into(),
+            chart_type: ChartType::Bar,
+            columns: vec![ShelfItem {
+                field: "dt".into(),
+                role: FieldRole::Dimension,
+                agg: None,
+                date_part: None,
+                table_calc: None,
+                alias: None,
+            }],
+            rows: vec![ShelfItem {
+                field: "id".into(),
+                role: FieldRole::Measure,
+                agg: Some(Aggregation::Sum),
+                date_part: None,
+                table_calc: None,
+                alias: None,
+            }],
+            marks: MarksSpec::default(),
+            filters: vec![],
+            sort: vec![SortSpec {
+                field: "missing_col".into(),
+                direction: SortDirection::Desc,
+            }],
+            limit: None,
+            calculated_fields: vec![],
+            options: None,
+        };
+        let err = compile_viz(datetime_lf(), &meta, &spec, true)
+            .err()
+            .expect("missing sort field should fail");
+        let msg = err.to_string();
+        assert!(
+            msg.contains("missing_col") && msg.contains("not present in the current chart output"),
+            "unexpected message: {msg}"
+        );
+
+        let mut valid_spec = spec;
+        valid_spec.sort[0].field = "SUM(id)".into();
+        assert!(compile_viz(datetime_lf(), &meta, &valid_spec, true).is_ok());
+
+        // Empty-shelf raw table mode keeps all dataset fields.
+        let raw_spec = VizSpec {
+            version: 1,
+            dataset_id: "d1".into(),
+            chart_type: ChartType::Table,
+            columns: vec![],
+            rows: vec![],
+            marks: MarksSpec::default(),
+            filters: vec![],
+            sort: vec![SortSpec {
+                field: "id".into(),
+                direction: SortDirection::Asc,
+            }],
+            limit: None,
+            calculated_fields: vec![],
+            options: None,
+        };
+        assert!(compile_viz(datetime_lf(), &meta, &raw_spec, false).is_ok());
     }
 }

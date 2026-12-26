@@ -13,24 +13,30 @@
   interface Props {
     datasets: DatasetMeta[];
     activeDatasetId: string;
+    calcFieldNames?: string[];
     onSelectDataset: (id: string) => void;
     onOpenFile: () => void;
     onRemoveDataset: (id: string) => void;
     onQuickAddField: (field: FieldSchema) => void;
     onDragStartField: (e: PointerEvent, field: FieldSchema) => void;
+    onRemoveCalc?: (name: string) => void;
   }
 
   let {
     datasets,
     activeDatasetId,
+    calcFieldNames = [],
     onSelectDataset,
     onOpenFile,
     onRemoveDataset,
     onQuickAddField,
     onDragStartField,
+    onRemoveCalc,
   }: Props = $props();
 
   let search = $state("");
+
+  const calcNameSet = $derived(new Set(calcFieldNames));
 
   const activeDataset = $derived(
     datasets.find((d) => d.id === activeDatasetId) ?? null
@@ -116,6 +122,21 @@
           >
             <span class="field-icon dim-icon"><Icon name={iconName(f.logical_type)} size={12} /></span>
             <span class="field-name">{f.name}</span>
+            {#if onRemoveCalc && calcNameSet.has(f.name)}
+              <button
+                class="calc-del"
+                type="button"
+                aria-label="Remove calculated field {f.name}"
+                title="Remove calculated field"
+                onpointerdown={(e) => e.stopPropagation()}
+                ondblclick={(e) => e.stopPropagation()}
+                onkeydown={(e) => (e.key === "Enter" || e.key === " ") && e.stopPropagation()}
+                onclick={(e) => {
+                  e.stopPropagation();
+                  onRemoveCalc(f.name);
+                }}
+              >×</button>
+            {/if}
           </div>
         {/each}
       </div>
@@ -136,6 +157,21 @@
           >
             <span class="field-icon meas-icon"><Icon name={iconName(f.logical_type)} size={12} /></span>
             <span class="field-name">{f.name}</span>
+            {#if onRemoveCalc && calcNameSet.has(f.name)}
+              <button
+                class="calc-del"
+                type="button"
+                aria-label="Remove calculated field {f.name}"
+                title="Remove calculated field"
+                onpointerdown={(e) => e.stopPropagation()}
+                ondblclick={(e) => e.stopPropagation()}
+                onkeydown={(e) => (e.key === "Enter" || e.key === " ") && e.stopPropagation()}
+                onclick={(e) => {
+                  e.stopPropagation();
+                  onRemoveCalc(f.name);
+                }}
+              >×</button>
+            {/if}
           </div>
         {/each}
       </div>
@@ -281,8 +317,33 @@
   }
 
   .field-name {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .calc-del {
+    padding: 0 3px;
+    border: none;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.45;
+    flex-shrink: 0;
+  }
+
+  .field-item:hover .calc-del,
+  .calc-del:focus-visible {
+    opacity: 1;
+  }
+
+  .calc-del:hover {
+    color: var(--status-danger);
+    background: var(--status-danger-bg);
   }
 </style>

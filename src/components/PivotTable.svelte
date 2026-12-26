@@ -10,7 +10,27 @@
   }
 
   let { result, spec, numberFormat = "default", decimals }: Props = $props();
-  const fmt = (n: number) => formatValueWithOptions(n, numberFormat, decimals);
+  const hasPercentOfTotal = $derived.by(() => {
+    if (!spec) return false;
+    const candidates = [
+      ...spec.columns,
+      ...spec.rows,
+      ...(spec.marks.color ? [spec.marks.color] : []),
+      ...(spec.marks.size ? [spec.marks.size] : []),
+      ...(spec.marks.label ? [spec.marks.label] : []),
+      ...(spec.marks.tooltip ?? []),
+    ];
+    return candidates.some(
+      (item) => item.role === "measure" && item.table_calc === "percent_of_total"
+    );
+  });
+  const effectiveNumberFormat = $derived<NumberFormatKind>(
+    hasPercentOfTotal &&
+      (!numberFormat || numberFormat === "default" || (numberFormat as string) === "auto")
+      ? "percent"
+      : numberFormat
+  );
+  const fmt = (n: number) => formatValueWithOptions(n, effectiveNumberFormat, decimals);
 
   function resolveAggMode(colName: string | undefined, currentSpec: VizSpec | undefined): Aggregation {
     if (!currentSpec) return "sum";

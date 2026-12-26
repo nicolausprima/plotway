@@ -4,11 +4,13 @@
 
   interface Props {
     datasetId: string;
+    existingCalcs?: CalcFieldSpec[];
     onAdd: (calc: CalcFieldSpec) => void;
+    onRemove?: (name: string) => void;
     onClose: () => void;
   }
 
-  let { datasetId, onAdd, onClose }: Props = $props();
+  let { datasetId, existingCalcs = [], onAdd, onRemove, onClose }: Props = $props();
 
   let name = $state("");
   let expression = $state("");
@@ -20,7 +22,7 @@
     error = null;
     checking = true;
     try {
-      await validateCalcField(datasetId, name, expression);
+      await validateCalcField(datasetId, name, expression, existingCalcs);
       onAdd({ name: name.trim(), expression: expression.trim(), role });
       onClose();
     } catch (err) {
@@ -74,8 +76,37 @@
         Operators: <code>+ - * / ( )</code> · Functions: <code>abs, round, lower, upper, coalesce</code>
       </p>
 
+      {#if existingCalcs.length > 0}
+        <div class="existing-calcs">
+          <div class="existing-title">Existing fields ({existingCalcs.length})</div>
+          <div class="existing-list">
+            {#each existingCalcs as calc (calc.name)}
+              <div class="existing-item">
+                <div class="existing-meta">
+                  <span
+                    class="existing-name"
+                    class:dim-text={calc.role === "dimension"}
+                    class:meas-text={calc.role === "measure"}
+                  >{calc.name}</span>
+                  <code class="existing-expr mono" title={calc.expression}>{calc.expression}</code>
+                </div>
+                {#if onRemove}
+                  <button
+                    class="existing-del"
+                    type="button"
+                    aria-label="Remove calculated field {calc.name}"
+                    title="Remove {calc.name}"
+                    onclick={() => onRemove(calc.name)}
+                  >×</button>
+                {/if}
+              </div>
+            {/each}
+          </div>
+        </div>
+      {/if}
+
       {#if error}
-        <div class="err-box">{error}</div>
+        <div class="err-box" role="alert">{error}</div>
       {/if}
     </div>
 
@@ -152,6 +183,87 @@
     margin: 0;
     font-size: 11px;
     color: var(--text-muted);
+  }
+
+  .existing-calcs {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 8px;
+  }
+
+  .existing-title {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .existing-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 120px;
+    overflow-y: auto;
+  }
+
+  .existing-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-app);
+  }
+
+  .existing-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .existing-name {
+    font-size: 11.5px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dim-text {
+    color: var(--pill-dim-icon);
+  }
+
+  .meas-text {
+    color: var(--pill-meas-icon);
+  }
+
+  .existing-expr {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .existing-del {
+    padding: 0 4px;
+    border: none;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .existing-del:hover {
+    color: var(--status-danger);
+    background: var(--status-danger-bg);
   }
 
   .err-box {

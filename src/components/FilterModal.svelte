@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getFieldValues } from "../lib/ipc";
+  import { formatIpcError, getFieldValues } from "../lib/ipc";
   import type { FieldSchema, FilterSpec } from "../lib/types";
 
   interface Props {
@@ -15,26 +15,41 @@
   let values = $state<string[]>([]);
   let selected = $state<Set<string>>(new Set());
   let exclude = $state(false);
-  let minVal = $state("");
-  let maxVal = $state("");
+  let minVal = $state<string | number | null>("");
+  let maxVal = $state<string | number | null>("");
   let startDate = $state("");
   let endDate = $state("");
   let loadingVals = $state(false);
+  let error = $state<string | null>(null);
+  let fetchError = $state<string | null>(null);
+  let fetchSeq = 0;
 
   const isNumeric = $derived(field.logical_type === "integer" || field.logical_type === "float");
   const isDate = $derived(field.logical_type === "date" || field.logical_type === "date_time");
 
   async function fetchValues() {
     if (isNumeric || isDate) return;
+    const seq = ++fetchSeq;
     loadingVals = true;
+    fetchError = null;
     try {
-      values = await getFieldValues(datasetId, field.name, search, 200);
+      const next = await getFieldValues(datasetId, field.name, search, 200);
+      if (seq !== fetchSeq) return;
+      values = next;
+    } catch (err) {
+      if (seq !== fetchSeq) return;
+      values = [];
+      fetchError = formatIpcError(err).message || "Failed to load field values.";
     } finally {
-      loadingVals = false;
+      if (seq === fetchSeq) {
+        loadingVals = false;
+      }
     }
   }
 
   $effect(() => {
+    void datasetId;
+    void field.name;
     void search;
     fetchValues();
   });
@@ -44,21 +59,51 @@
     if (next.has(val)) next.delete(val);
     else next.add(val);
     selected = next;
+    if (error && next.size > 0) error = null;
   }
 
   function submit() {
+    error = null;
     if (isNumeric) {
-      const min = minVal.trim() === "" ? undefined : Number(minVal);
-      const max = maxVal.trim() === "" ? undefined : Number(maxVal);
+      const minText = String(minVal ?? "").trim();
+      const maxText = String(maxVal ?? "").trim();
+      if (minText === "" && maxText === "") {
+        error = "Enter a minimum value, a maximum value, or both.";
+        return;
+      }
+      const min = minText === "" ? undefined : Number(minText);
+      const max = maxText === "" ? undefined : Number(maxText);
+      if ((min !== undefined && !Number.isFinite(min)) || (max !== undefined && !Number.isFinite(max))) {
+        error = "Enter valid finite numbers for the range bounds.";
+        return;
+      }
+      if (min !== undefined && max !== undefined && min > max) {
+        error = "Minimum must be less than or equal to maximum.";
+        return;
+      }
       onApply({ kind: "range", field: field.name, min, max });
     } else if (isDate) {
+      const start = startDate.trim();
+      const end = endDate.trim();
+      if (!start && !end) {
+        error = "Select a start date, an end date, or both.";
+        return;
+      }
+      if (start && end && start > end) {
+        error = "Start date must be on or before end date.";
+        return;
+      }
       onApply({
         kind: "date_range",
         field: field.name,
-        start: startDate || undefined,
-        end: endDate || undefined,
+        start: start || undefined,
+        end: end || undefined,
       });
     } else {
+      if (selected.size === 0) {
+        error = "Select at least one value before applying the filter.";
+        return;
+      }
       onApply({
         kind: "in",
         field: field.name,
@@ -109,6 +154,8 @@
         <div class="val-list">
           {#if loadingVals}
             <p class="muted-msg">Loading values...</p>
+          {:else if fetchError}
+            <div class="err-box fetch-err" role="alert">{fetchError}</div>
           {:else if values.length === 0}
             <p class="muted-msg">No values found.</p>
           {:else}
@@ -120,6 +167,9 @@
             {/each}
           {/if}
         </div>
+      {/if}
+      {#if error}
+        <div class="err-box" role="alert">{error}</div>
       {/if}
     </div>
 
@@ -220,6 +270,19 @@
     margin: 8px;
     font-size: 11.5px;
     color: var(--text-muted);
+  }
+
+  .err-box {
+    padding: 6px 8px;
+    border-radius: var(--radius-xs);
+    border: 1px solid #fecaca;
+    background: var(--status-danger-bg);
+    color: var(--status-danger);
+    font-size: 11.5px;
+  }
+
+  .fetch-err {
+    margin: 4px;
   }
 
   .modal-footer {

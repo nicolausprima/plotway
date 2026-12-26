@@ -1,6 +1,7 @@
 <script lang="ts">
   import { executeViz, getFieldValues, queryTablePage } from "../lib/ipc";
   import type {
+    DatasetMeta,
     DateGranularity,
     FilterSpec,
     ProjectDashboard,
@@ -41,6 +42,7 @@
 
   interface Props {
     sheets: DashboardSheetItem[];
+    datasets?: DatasetMeta[];
     savedDashboard?: ProjectDashboard;
     onDashboardChange?: (dash: ProjectDashboard) => void;
     crossFilter: { field: string; value: string; date_part?: DateGranularity } | null;
@@ -51,6 +53,7 @@
 
   let {
     sheets,
+    datasets = [],
     savedDashboard,
     onDashboardChange,
     crossFilter,
@@ -86,18 +89,51 @@
     return [...set];
   });
 
+  function sheetHasField(sh: DashboardSheetItem, fieldName: string): boolean {
+    if (!fieldName) return false;
+    if (sh.spec.calculated_fields?.some((cf) => cf.name === fieldName)) {
+      return true;
+    }
+    const ds = datasets.find((d) => d.id === sh.spec.dataset_id);
+    if (ds) {
+      return ds.fields.some((f) => f.name === fieldName);
+    }
+    // Fallback when datasets prop is not supplied
+    if (sh.spec.columns.some((c) => c.field === fieldName)) return true;
+    if (sh.spec.rows.some((r) => r.field === fieldName)) return true;
+    if (sh.spec.marks.color?.field === fieldName) return true;
+    if (sh.spec.marks.size?.field === fieldName) return true;
+    if (sh.spec.marks.label?.field === fieldName) return true;
+    if (sh.spec.marks.tooltip?.some((t) => t.field === fieldName)) return true;
+    if (sh.spec.filters.some((f) => f.field === fieldName)) return true;
+    return false;
+  }
+
+  let globalOptSeq = 0;
   async function loadGlobalOptions(field: string) {
     globalFilterValue = "";
+    const seq = ++globalOptSeq;
     if (!field) {
       globalFilterOptions = [];
       return;
     }
-    const dsId = sheets.find((s) => s.spec.dataset_id)?.spec.dataset_id;
-    if (!dsId) return;
-    try {
-      globalFilterOptions = await getFieldValues(dsId, field, undefined, 100);
-    } catch {
+    const ownerSheet = sheets.find(
+      (s) => s.spec.dataset_id && sheetHasField(s, field)
+    );
+    const dsId = ownerSheet?.spec.dataset_id;
+    if (!dsId) {
       globalFilterOptions = [];
+      return;
+    }
+    try {
+      const vals = await getFieldValues(dsId, field, undefined, 100);
+      if (seq === globalOptSeq) {
+        globalFilterOptions = vals;
+      }
+    } catch {
+      if (seq === globalOptSeq) {
+        globalFilterOptions = [];
+      }
     }
   }
   let styleMenu = $state<{ target: "title" | string; x: number; y: number } | null>(null);
@@ -141,7 +177,7 @@
   let initialized = false;
   $effect(() => {
     if (!initialized) {
-      if (savedDashboard && savedDashboard.widgets.length > 0) {
+      if (savedDashboard) {
         initialized = true;
         layoutMode = savedDashboard.layout_mode || "tiled";
         sizeMode = savedDashboard.size_mode || "auto";
@@ -217,12 +253,18 @@
 
   const selectedWidget = $derived(widgets.find((w) => w.id === selectedId) ?? null);
 
+  let refreshSeq = 0;
+
   function buildSheetFilters(sh: DashboardSheetItem): FilterSpec[] {
     const filters: FilterSpec[] = [...sh.spec.filters];
-    if (globalFilterField && globalFilterValue) {
+    if (
+      globalFilterField &&
+      globalFilterValue &&
+      sheetHasField(sh, globalFilterField)
+    ) {
       filters.push({ kind: "in", field: globalFilterField, values: [globalFilterValue] });
     }
-    if (crossFilter) {
+    if (crossFilter && sheetHasField(sh, crossFilter.field)) {
       filters.push({
         kind: "in",
         field: crossFilter.field,
@@ -234,9 +276,11 @@
   }
 
   async function refreshAll() {
+    const seq = ++refreshSeq;
     const next: Record<string, VizResult | null> = {};
     const nextPages: Record<string, TablePage | null> = {};
     for (const sh of sheets) {
+      if (seq !== refreshSeq) return;
       if (!sh.spec.dataset_id) {
         next[sh.id] = null;
         nextPages[sh.id] = null;
@@ -265,6 +309,7 @@
       }
       try {
         const res = await executeViz(makeRequestId(), specWithFilters);
+        if (seq !== refreshSeq) return;
         next[sh.id] = res;
         if (res.effective_chart === "table") {
           try {
@@ -285,12 +330,14 @@
         nextPages[sh.id] = null;
       }
     }
+    if (seq !== refreshSeq) return;
     results = next;
     tablePages = nextPages;
   }
 
   async function handleTablePageChange(sh: DashboardSheetItem, offset: number) {
     if (!sh.spec.dataset_id) return;
+    const seq = refreshSeq;
     const specWithFilters: VizSpec = { ...sh.spec, filters: buildSheetFilters(sh) };
     try {
       const page = await queryTablePage(
@@ -299,8 +346,10 @@
         offset,
         DASH_TABLE_PAGE_SIZE
       );
+      if (seq !== refreshSeq) return;
       tablePages = { ...tablePages, [sh.id]: page };
     } catch {
+      if (seq !== refreshSeq) return;
       tablePages = { ...tablePages, [sh.id]: null };
     }
   }
