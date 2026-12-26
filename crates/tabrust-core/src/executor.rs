@@ -119,7 +119,7 @@ fn apply_table_calcs(columns: &[ColumnMeta], rows: &mut [Vec<CellValue>], spec: 
                 if total != 0.0 {
                     for r in rows.iter_mut() {
                         if let Some(v) = r.get(col_idx).and_then(cell_as_f64) {
-                            r[col_idx] = CellValue::Float((v / total) * 100.0);
+                            r[col_idx] = CellValue::Float(v / total);
                         }
                     }
                 }
@@ -365,4 +365,64 @@ pub fn cache_dataset_to_parquet(
         lf,
         entry.meta.row_count,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::schema::LogicalType;
+    use crate::viz_spec::{Aggregation, ChartType, MarksSpec, ShelfItem};
+
+    #[test]
+    fn percent_of_total_outputs_unit_fraction() {
+        let columns = vec![
+            ColumnMeta {
+                name: "cat".into(),
+                logical_type: LogicalType::String,
+                role: FieldRole::Dimension,
+            },
+            ColumnMeta {
+                name: "SUM(sales)".into(),
+                logical_type: LogicalType::Float,
+                role: FieldRole::Measure,
+            },
+        ];
+        let mut rows = vec![
+            vec![CellValue::String("A".into()), CellValue::Float(25.0)],
+            vec![CellValue::String("B".into()), CellValue::Float(75.0)],
+        ];
+        let spec = VizSpec {
+            version: 1,
+            dataset_id: "d1".into(),
+            chart_type: ChartType::Bar,
+            columns: vec![ShelfItem {
+                field: "cat".into(),
+                role: FieldRole::Dimension,
+                agg: None,
+                date_part: None,
+                table_calc: None,
+                alias: None,
+            }],
+            rows: vec![ShelfItem {
+                field: "sales".into(),
+                role: FieldRole::Measure,
+                agg: Some(Aggregation::Sum),
+                date_part: None,
+                table_calc: Some(TableCalc::PercentOfTotal),
+                alias: None,
+            }],
+            marks: MarksSpec::default(),
+            filters: vec![],
+            sort: vec![],
+            limit: None,
+            calculated_fields: vec![],
+            options: None,
+        };
+        apply_table_calcs(&columns, &mut rows, &spec);
+        let a = cell_as_f64(&rows[0][1]).expect("float A");
+        let b = cell_as_f64(&rows[1][1]).expect("float B");
+        assert!((a - 0.25).abs() < 1e-12, "expected 0.25, got {a}");
+        assert!((b - 0.75).abs() < 1e-12, "expected 0.75, got {b}");
+        assert!(((a + b) - 1.0).abs() < 1e-12);
+    }
 }

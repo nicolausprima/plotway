@@ -37,11 +37,11 @@ pub async fn load_dataset(
         let entry = tabrust_connectors::load_file(&path, format.as_deref())?;
         let mut reg = registry
             .write()
-            .map_err(|_| CoreError::io("Gagal mengunci dataset registry.", None))?;
+            .map_err(|_| CoreError::io("Failed to lock dataset registry.", None))?;
         Ok(reg.insert(entry))
     })
     .await
-    .map_err(|e| IpcError::from(CoreError::io("Task gagal dijalankan.", Some(e.to_string()))))?
+    .map_err(|e| IpcError::from(CoreError::io("Dataset load task failed.", Some(e.to_string()))))?
     .map_err(IpcError::from)
 }
 
@@ -50,7 +50,7 @@ pub fn list_datasets(state: State<'_, AppState>) -> Result<Vec<DatasetMeta>, Ipc
     let reg = state
         .registry
         .read()
-        .map_err(|_| IpcError::from(CoreError::io("Gagal membaca dataset registry.", None)))?;
+        .map_err(|_| IpcError::from(CoreError::io("Failed to read dataset registry.", None)))?;
     Ok(reg.list())
 }
 
@@ -59,7 +59,7 @@ pub fn remove_dataset(dataset_id: String, state: State<'_, AppState>) -> Result<
     let mut reg = state
         .registry
         .write()
-        .map_err(|_| IpcError::from(CoreError::io("Gagal mengunci dataset registry.", None)))?;
+        .map_err(|_| IpcError::from(CoreError::io("Failed to lock dataset registry.", None)))?;
     Ok(reg.remove(&dataset_id))
 }
 
@@ -76,12 +76,12 @@ pub async fn preview_dataset(
     tauri::async_runtime::spawn_blocking(move || -> Result<TablePage, CoreError> {
         let reg = registry
             .read()
-            .map_err(|_| CoreError::io("Gagal membaca dataset registry.", None))?;
+            .map_err(|_| CoreError::io("Failed to read dataset registry.", None))?;
         let entry = reg.get(&dataset_id)?;
         tabrust_core::preview_dataset(entry, off, lim)
     })
     .await
-    .map_err(|e| IpcError::from(CoreError::io("Task preview gagal.", Some(e.to_string()))))?
+    .map_err(|e| IpcError::from(CoreError::io("Preview task failed.", Some(e.to_string()))))?
     .map_err(IpcError::from)
 }
 
@@ -94,9 +94,9 @@ pub async fn cache_dataset_parquet(
     let cache_dir: PathBuf = app
         .path()
         .app_cache_dir()
-        .map_err(|e| IpcError::from(CoreError::io("Gagal akses folder cache app.", Some(e.to_string()))))?;
+        .map_err(|e| IpcError::from(CoreError::io("Failed to access app cache directory.", Some(e.to_string()))))?;
     std::fs::create_dir_all(&cache_dir)
-        .map_err(|e| IpcError::from(CoreError::io("Gagal membuat folder cache.", Some(e.to_string()))))?;
+        .map_err(|e| IpcError::from(CoreError::io("Failed to create cache directory.", Some(e.to_string()))))?;
     let cache_path = cache_dir.join(format!("{dataset_id}.parquet"));
     let cache_path_str = cache_path.to_string_lossy().into_owned();
 
@@ -105,16 +105,16 @@ pub async fn cache_dataset_parquet(
         let cached = {
             let reg = registry
                 .read()
-                .map_err(|_| CoreError::io("Gagal membaca dataset registry.", None))?;
+                .map_err(|_| CoreError::io("Failed to read dataset registry.", None))?;
             let entry = reg.get(&dataset_id)?;
             tabrust_core::cache_dataset_to_parquet(entry, &cache_path_str)?
         };
         let mut reg = registry
             .write()
-            .map_err(|_| CoreError::io("Gagal mengunci dataset registry.", None))?;
+            .map_err(|_| CoreError::io("Failed to lock dataset registry.", None))?;
         Ok(reg.insert(cached))
     })
     .await
-    .map_err(|e| IpcError::from(CoreError::io("Task cache Parquet gagal.", Some(e.to_string()))))?
+    .map_err(|e| IpcError::from(CoreError::io("Parquet cache task failed.", Some(e.to_string()))))?
     .map_err(IpcError::from)
 }

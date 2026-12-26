@@ -103,4 +103,9 @@ export const ID_REGION_COORDS: Record<string, [number, number]> = {
   kalimantan: [114.0, -0.5],
   sulawesi: [120.5, -2.5],
   papua: [137.0, -4.5],
+  // Schematic quadrant coordinates for sample_retail_sales.csv regions (North, East, South, West)
+  north: [116.5, 2.0],
+  east: [133.5, -3.5],
+  south: [116.0, -7.8],
+  west: [102.5, -1.5],
 };

@@ -16,21 +16,21 @@ pub fn load_sqlite(db_path: &str, sql: &str) -> Result<DatasetEntry, CoreError> 
     let p = Path::new(db_path);
     if !p.exists() {
         return Err(CoreError::not_found(format!(
-            "File SQLite tidak ditemukan: {db_path}"
+            "SQLite file not found: {db_path}"
         )));
     }
 
     let conn = Connection::open_with_flags(p, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|e| CoreError::connector("Gagal membuka database SQLite.", Some(e.to_string())))?;
+        .map_err(|e| CoreError::connector("Failed to open SQLite database.", Some(e.to_string())))?;
 
     let mut stmt = conn
         .prepare(sql)
-        .map_err(|e| CoreError::connector("Query SQLite tidak valid.", Some(e.to_string())))?;
+        .map_err(|e| CoreError::connector("Invalid SQLite query.", Some(e.to_string())))?;
 
     let col_names: Vec<String> = stmt.column_names().iter().map(|s| (*s).to_string()).collect();
     let n_cols = col_names.len();
     if n_cols == 0 {
-        return Err(CoreError::connector("Query tidak mengembalikan kolom.", None));
+        return Err(CoreError::connector("Query returned no columns.", None));
     }
 
     let mut kinds: Vec<Option<SqlColKind>> = vec![None; n_cols];
@@ -38,17 +38,17 @@ pub fn load_sqlite(db_path: &str, sql: &str) -> Result<DatasetEntry, CoreError> 
 
     let mut rows = stmt
         .query([])
-        .map_err(|e| CoreError::connector("Gagal menjalankan query SQLite.", Some(e.to_string())))?;
+        .map_err(|e| CoreError::connector("Failed to execute SQLite query.", Some(e.to_string())))?;
 
     while let Some(row) = rows
         .next()
-        .map_err(|e| CoreError::connector("Gagal membaca baris SQLite.", Some(e.to_string())))?
+        .map_err(|e| CoreError::connector("Failed to read SQLite row.", Some(e.to_string())))?
     {
         let mut r = Vec::with_capacity(n_cols);
         for (i, kind_slot) in kinds.iter_mut().enumerate() {
             let vref = row
                 .get_ref(i)
-                .map_err(|e| CoreError::connector("Gagal membaca nilai kolom.", Some(e.to_string())))?;
+                .map_err(|e| CoreError::connector("Failed to read column value.", Some(e.to_string())))?;
             let owned = match vref {
                 ValueRef::Null => None,
                 ValueRef::Integer(n) => {
@@ -121,7 +121,7 @@ pub fn load_sqlite(db_path: &str, sql: &str) -> Result<DatasetEntry, CoreError> 
     }
 
     let df = DataFrame::new(columns)
-        .map_err(|e| CoreError::connector("Gagal menyusun DataFrame dari SQLite.", Some(e.to_string())))?;
+        .map_err(|e| CoreError::connector("Failed to build DataFrame from SQLite result.", Some(e.to_string())))?;
 
     let display_name = p
         .file_name()

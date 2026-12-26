@@ -11,6 +11,7 @@
     getAppInfo,
     listDatasets,
     loadDataset,
+    loadDbQuery,
     loadProject,
     loadSampleDataset,
     openExternalUrl,
@@ -32,6 +33,7 @@
     type CalcFieldSpec,
     type ChartType,
     type DatasetMeta,
+    type DateGranularity,
     type FieldSchema,
     type FilterSpec,
     type NumberFormatKind,
@@ -78,7 +80,10 @@
     spec: VizSpec;
   }
 
+  const DB_FORMATS = new Set(["sqlite", "postgres", "mysql"]);
+
   let datasets = $state<DatasetMeta[]>([]);
+  let datasetQueries = $state<Record<string, string>>({});
   let activeDatasetId = $state("");
 
   // Multi-sheet + Dashboard state
@@ -86,8 +91,9 @@
     { id: "sheet_1", name: "Sheet 1", spec: createEmptySpec("") },
   ]);
   let activeTab = $state<string>("sheet_1"); // sheet id or "__dashboard__"
-  let crossFilter = $state<{ field: string; value: string } | null>(null);
+  let crossFilter = $state<{ field: string; value: string; date_part?: DateGranularity } | null>(null);
   let savedDashboard = $state<ProjectDashboard | undefined>(undefined);
+  let dashboardEpoch = $state(0);
 
   const isDashboard = $derived(activeTab === "__dashboard__");
   const activeSheet = $derived(
@@ -131,7 +137,7 @@
   let loadingSample = $state(false);
   let showTour = $state(false);
   let recentFiles = $state<RecentFileEntry[]>(loadRecentFiles());
-  let drillTrail = $state<Array<{ field: string; value: string }>>([]);
+  let drillTrail = $state<Array<{ field: string; value: string; date_part?: DateGranularity }>>([]);
   let dragSnap = $state<PointerDragSnapshot>({
     active: false,
     payload: null,
@@ -166,15 +172,27 @@
     });
   });
 
-  const availableSortFields = $derived.by(() => {
-    const items = [...spec.columns, ...spec.rows];
-    if (spec.marks.color) items.push(spec.marks.color);
-    if (spec.marks.size) items.push(spec.marks.size);
+  function computeSortFields(targetSpec: VizSpec): string[] {
+    const items = [...targetSpec.columns, ...targetSpec.rows];
+    if (targetSpec.marks.color) items.push(targetSpec.marks.color);
+    if (targetSpec.marks.size) items.push(targetSpec.marks.size);
     const agg =
-      spec.chart_type !== "table" ||
+      targetSpec.chart_type !== "table" ||
       items.some((i) => i.role === "measure" && i.agg && i.agg !== "none");
     return [...new Set(items.map((i) => shelfOutputName(i, agg)))];
-  });
+  }
+
+  const availableSortFields = $derived(computeSortFields(spec));
+
+  function pruneStaleSortField(targetSpec?: VizSpec) {
+    const fields = targetSpec ? computeSortFields(targetSpec) : availableSortFields;
+    if (sortField && !fields.includes(sortField)) {
+      sortField = "";
+    }
+    if (targetSpec?.sort?.length) {
+      targetSpec.sort = targetSpec.sort.filter((s) => fields.includes(s.field));
+    }
+  }
 
   const chartOptions: { id: ChartType; label: string }[] = [
     { id: "auto", label: "Auto" },
@@ -197,11 +215,11 @@
     return JSON.parse(JSON.stringify(s)) as VizSpec;
   }
 
-  function showToast(msg: string) {
+  function showToast(msg: string, durationMs = 3000) {
     toast = msg;
     setTimeout(() => {
       if (toast === msg) toast = null;
-    }, 3000);
+    }, durationMs);
   }
 
   function syncActiveSheet(nextSpec: VizSpec) {
@@ -284,6 +302,7 @@
     sortField = target.spec.sort?.[0]?.field ?? "";
     sortDir = target.spec.sort?.[0]?.direction ?? "desc";
     topN = target.spec.limit !== undefined ? String(target.spec.limit) : "";
+    pruneStaleSortField(spec);
     if (target.spec.dataset_id) {
       activeDatasetId = target.spec.dataset_id;
     }
@@ -491,7 +510,12 @@
     } catch (err) {
       if (activeRequestId !== reqId) return;
       const formatted = formatIpcError(err);
-      if (formatted.message.includes("dibatalkan") || formatted.message.toLowerCase().includes("cancelled")) return;
+      if (
+        formatted.code === "QUERY_CANCELLED" ||
+        formatted.message.toLowerCase().includes("cancelled")
+      ) {
+        return;
+      }
       queryError = formatted;
     } finally {
       if (activeRequestId === reqId) {
@@ -524,6 +548,7 @@
       const next = createEmptySpec(meta.id);
       if (fromWelcome || isSampleWorkspace) {
         datasets = [meta];
+        datasetQueries = {};
         activeDatasetId = meta.id;
         sheets = [{ id: "sheet_1", name: "Sheet 1", spec: next }];
         activeTab = "sheet_1";
@@ -560,9 +585,32 @@
   async function handleTrySampleData() {
     try {
       loadingSample = true;
+      if (queryTimer) {
+        clearTimeout(queryTimer);
+        queryTimer = null;
+      }
+      if (activeRequestId) {
+        cancelQuery(activeRequestId).catch(() => {});
+        activeRequestId = null;
+      }
+      undoStack = [];
+      redoStack = [];
+      crossFilter = null;
+      drillTrail = [];
+      sortField = "";
+      sortDir = "desc";
+      topN = "";
+      vizResult = null;
+      tablePage = null;
       queryError = null;
+      datasetQueries = {};
+      savedDashboard = undefined;
       const meta = await loadSampleDataset();
-      datasets = [...datasets.filter((d) => d.id !== meta.id), meta];
+      const isSampleDs = (d: DatasetMeta) =>
+        d.id === meta.id ||
+        d.path.toLowerCase().includes("sample_retail_sales.csv") ||
+        d.name.toLowerCase().includes("sample_retail_sales.csv");
+      datasets = [...datasets.filter((d) => !isSampleDs(d)), meta];
       activeDatasetId = meta.id;
 
       const s1Spec: VizSpec = {
@@ -664,6 +712,7 @@
       };
 
       showWelcome = false;
+      dashboardEpoch += 1;
       activeTab = "__dashboard__";
       spec = cloneSpec(s1Spec);
       showToast("Sample retail dashboard ready (500 rows, 3 sheets)");
@@ -682,21 +731,27 @@
     }
   }
 
-  function handleDrillPointClick(field: string, value: string) {
+  function handleDrillPointClick(field: string, value: string, datePart?: DateGranularity) {
     const levels = spec.options?.drill_levels;
     if (!levels || levels.length < 2) return;
     const currentIdx = levels.indexOf(field);
     if (currentIdx < 0 || currentIdx >= levels.length - 1) return;
     const nextField = levels[currentIdx + 1];
     const next = cloneSpec(spec);
+    const filterItem: FilterSpec = datePart
+      ? { kind: "in", field, values: [value], date_part: datePart }
+      : { kind: "in", field, values: [value] };
     next.filters = [
       ...next.filters.filter((f) => f.field !== field),
-      { kind: "in", field, values: [value] },
+      filterItem,
     ];
     next.columns = next.columns.map((c) =>
       c.field === field ? { ...c, field: nextField, date_part: undefined } : c
     );
-    drillTrail = [...drillTrail, { field, value }];
+    drillTrail = [
+      ...drillTrail,
+      datePart ? { field, value, date_part: datePart } : { field, value },
+    ];
     commitSpec(next);
   }
 
@@ -706,13 +761,17 @@
     const targetTrail = drillTrail.slice(0, depth);
     const removed = drillTrail.slice(depth);
     const removedFields = new Set(removed.map((r) => r.field));
-    const restoreField = removed[0]?.field ?? levels[0];
+    const restoreEntry = removed[0];
+    const restoreField = restoreEntry?.field ?? levels[0];
+    const restoreDatePart = restoreEntry?.date_part;
     const prevField = spec.columns.find((c) => c.role === "dimension")?.field;
     const next = cloneSpec(spec);
     next.filters = next.filters.filter((f) => !removedFields.has(f.field));
     if (prevField && restoreField) {
       next.columns = next.columns.map((c) =>
-        c.field === prevField ? { ...c, field: restoreField } : c
+        c.field === prevField
+          ? { ...c, field: restoreField, date_part: restoreDatePart }
+          : c
       );
     }
     drillTrail = targetTrail;
@@ -749,11 +808,28 @@
     try {
       await removeDataset(id);
       datasets = datasets.filter((d) => d.id !== id);
-      if (activeDatasetId === id) {
-        activeDatasetId = datasets[0]?.id ?? "";
+      if (id in datasetQueries) {
+        const rest = { ...datasetQueries };
+        delete rest[id];
+        datasetQueries = rest;
+      }
+      const nextId = datasets[0]?.id ?? "";
+      const activeSheetAffected =
+        activeDatasetId === id || (!isDashboard && spec.dataset_id === id);
+      sheets = sheets.map((s) =>
+        s.spec.dataset_id === id ? { ...s, spec: createEmptySpec(nextId) } : s
+      );
+      if (activeSheetAffected) {
+        activeDatasetId = nextId;
+        sortField = "";
+        sortDir = "desc";
+        topN = "";
+        drillTrail = [];
+        undoStack = [];
+        redoStack = [];
         vizResult = null;
         tablePage = null;
-        commitSpec(createEmptySpec(activeDatasetId), false);
+        commitSpec(createEmptySpec(nextId), false);
       }
     } catch (err) {
       queryError = formatIpcError(err);
@@ -763,6 +839,10 @@
   function handleSelectDataset(id: string) {
     activeDatasetId = id;
     sortField = "";
+    topN = "";
+    undoStack = [];
+    redoStack = [];
+    tablePage = null;
     commitSpec(createEmptySpec(id), false);
   }
 
@@ -775,17 +855,24 @@
         name: "Plotway workspace",
         datasets: datasets
           .filter((d) => d.source_format !== "join")
-          .map((d) => ({
-            id: d.id,
-            path: d.path,
-            format: d.source_format,
-          })),
+          .map((d) => {
+            const fmt = d.source_format.toLowerCase();
+            const isDb = DB_FORMATS.has(fmt);
+            const q = datasetQueries[d.id];
+            return {
+              id: d.id,
+              path: d.path,
+              format: d.source_format,
+              ...(isDb ? { driver: fmt } : {}),
+              ...(isDb && q ? { query: q } : {}),
+            };
+          }),
         sheets: sheets.map((s) => ({
           id: s.id,
           name: s.name,
           spec: cloneSpec(s.spec),
         })),
-        active_sheet_id: isDashboard ? sheets[0].id : activeTab,
+        active_sheet_id: isDashboard ? "__dashboard__" : activeTab,
         dashboard: savedDashboard,
       };
       await saveProject(path, project);
@@ -805,35 +892,135 @@
       if (!path) return;
       loading = true;
       const proj = await loadProject(path);
+
+      if (queryTimer) {
+        clearTimeout(queryTimer);
+        queryTimer = null;
+      }
+      if (activeRequestId) {
+        cancelQuery(activeRequestId).catch(() => {});
+        activeRequestId = null;
+      }
+
+      // Reset all workspace state before applying loaded project
+      savedDashboard = undefined;
+      crossFilter = null;
+      drillTrail = [];
+      sortField = "";
+      sortDir = "desc";
+      topN = "";
+      undoStack = [];
+      redoStack = [];
+      vizResult = null;
+      tablePage = null;
+      queryError = null;
+      datasetQueries = {};
+
       const idMap = new Map<string, string>();
       const loaded: DatasetMeta[] = [];
+      const nextQueries: Record<string, string> = {};
+      const warnings: string[] = [];
+
       for (const ref of proj.datasets) {
-        const meta = await loadDataset(ref.path, ref.format);
-        idMap.set(ref.id, meta.id);
-        loaded.push(meta);
+        const fmt = (ref.driver || ref.format || "").toLowerCase();
+        try {
+          if (fmt === "sqlite") {
+            if (ref.query) {
+              const meta = await loadDbQuery("sqlite", ref.path, ref.query);
+              idMap.set(ref.id, meta.id);
+              loaded.push(meta);
+              nextQueries[meta.id] = ref.query;
+            } else {
+              warnings.push("SQLite dataset skipped (saved query missing): reconnect via Database modal.");
+            }
+          } else if (fmt === "postgres" || fmt === "mysql") {
+            if (ref.path.includes("***") || !ref.query) {
+              const reason = !ref.query ? "saved query missing" : "password redacted";
+              warnings.push(`DB dataset (${fmt}) skipped (${reason}): reconnect via Database modal.`);
+            } else {
+              const meta = await loadDbQuery(fmt, ref.path, ref.query);
+              idMap.set(ref.id, meta.id);
+              loaded.push(meta);
+              nextQueries[meta.id] = ref.query;
+            }
+          } else {
+            const meta = await loadDataset(ref.path, ref.format);
+            idMap.set(ref.id, meta.id);
+            loaded.push(meta);
+          }
+        } catch (dsErr) {
+          const formatted = formatIpcError(dsErr);
+          warnings.push(`Failed to load ${ref.path}: ${formatted.message}`);
+        }
       }
+
       datasets = loaded;
-      const restoredSheets: SheetState[] = proj.sheets.map((s) => ({
-        id: s.id,
-        name: s.name,
-        spec: {
-          ...s.spec,
-          dataset_id: idMap.get(s.spec.dataset_id) ?? loaded[0]?.id ?? "",
-        },
-      }));
-      if (proj.dashboard) {
-        savedDashboard = proj.dashboard;
+      datasetQueries = nextQueries;
+
+      let unlinkedCount = 0;
+      const restoredSheets: SheetState[] = proj.sheets.map((s) => {
+        const mappedId = s.spec.dataset_id ? idMap.get(s.spec.dataset_id) ?? "" : "";
+        if (s.spec.dataset_id && !mappedId) {
+          unlinkedCount += 1;
+        }
+        return {
+          id: s.id,
+          name: s.name,
+          spec: {
+            ...s.spec,
+            dataset_id: mappedId,
+          },
+        };
+      });
+      if (unlinkedCount > 0) {
+        warnings.push(`${unlinkedCount} sheet(s) unlinked because their dataset could not be restored.`);
       }
+
+      savedDashboard = proj.dashboard;
+      dashboardEpoch += 1;
       if (restoredSheets.length > 0) {
         sheets = restoredSheets;
-        const target =
-          restoredSheets.find((s) => s.id === proj.active_sheet_id) ??
-          restoredSheets[0];
-        switchToSheet(target.id);
+        if (proj.active_sheet_id === "__dashboard__") {
+          spec = cloneSpec(restoredSheets[0].spec);
+          sortField = restoredSheets[0].spec.sort?.[0]?.field ?? "";
+          sortDir = restoredSheets[0].spec.sort?.[0]?.direction ?? "desc";
+          topN =
+            restoredSheets[0].spec.limit !== undefined
+              ? String(restoredSheets[0].spec.limit)
+              : "";
+          pruneStaleSortField(spec);
+          activeDatasetId = restoredSheets[0].spec.dataset_id || loaded[0]?.id || "";
+          activeTab = "__dashboard__";
+        } else {
+          const target =
+            restoredSheets.find((s) => s.id === proj.active_sheet_id) ??
+            restoredSheets[0];
+          activeDatasetId = target.spec.dataset_id;
+          switchToSheet(target.id);
+        }
+      } else {
+        activeDatasetId = loaded[0]?.id ?? "";
+        if (proj.active_sheet_id === "__dashboard__") {
+          activeTab = "__dashboard__";
+        }
       }
+
       showWelcome = false;
       recentFiles = pushRecentFile(path, "project");
-      showToast(`Project opened (${restoredSheets.length} sheets)`);
+      if (warnings.length > 0) {
+        if (isDashboard || !activeDatasetId) {
+          queryError = {
+            message: `Project opened with ${warnings.length} warning(s)`,
+            detail: warnings.join(" | "),
+          };
+        }
+        showToast(
+          `Project opened (${restoredSheets.length} sheets, ${warnings.length} warning(s)): ${warnings[0]}`,
+          7000
+        );
+      } else {
+        showToast(`Project opened (${restoredSheets.length} sheets)`);
+      }
     } catch (err) {
       queryError = formatIpcError(err);
     } finally {
@@ -880,9 +1067,33 @@
           return;
         }
         if (fmt === "svg") {
-          const decoded = url.startsWith("data:image/svg+xml")
-            ? decodeURIComponent(url.split(",")[1] ?? "")
-            : url;
+          if (!url.startsWith("data:image/svg+xml")) {
+            showToast("SVG export failed: renderer did not return SVG data.");
+            return;
+          }
+          let decoded: string;
+          try {
+            const commaIdx = url.indexOf(",");
+            if (commaIdx < 0) {
+              throw new Error("Malformed SVG data URL");
+            }
+            const header = url.slice(0, commaIdx);
+            const payload = url.slice(commaIdx + 1);
+            if (header.includes(";base64")) {
+              const binary = atob(payload);
+              const bytes = new Uint8Array(binary.length);
+              for (let i = 0; i < binary.length; i += 1) {
+                bytes[i] = binary.charCodeAt(i);
+              }
+              decoded = new TextDecoder("utf-8").decode(bytes);
+            } else {
+              decoded = decodeURIComponent(payload);
+            }
+          } catch (decodeErr) {
+            const formatted = formatIpcError(decodeErr);
+            showToast(`SVG export failed: ${formatted.message}`);
+            return;
+          }
           await saveTextFile(path, decoded);
         } else {
           await saveBinaryBase64(path, url);
@@ -947,11 +1158,40 @@
     showToast(`Calculated field '${calc.name}' added`);
   }
 
+  function handleRemoveCalcField(name: string) {
+    const next = cloneSpec(spec);
+    next.calculated_fields = (next.calculated_fields ?? []).filter(
+      (c) => c.name !== name
+    );
+    next.columns = next.columns.filter((c) => c.field !== name);
+    next.rows = next.rows.filter((c) => c.field !== name);
+    if (next.marks.color?.field === name) next.marks.color = undefined;
+    if (next.marks.size?.field === name) next.marks.size = undefined;
+    if (next.marks.label?.field === name) next.marks.label = undefined;
+    if (next.marks.tooltip) {
+      next.marks.tooltip = next.marks.tooltip.filter((t) => t.field !== name);
+    }
+    next.filters = next.filters.filter((f) => f.field !== name);
+    pruneStaleSortField(next);
+    commitSpec(next);
+    showToast(`Calculated field '${name}' removed`);
+  }
+
   function handleJoined(meta: DatasetMeta) {
     datasets = [...datasets, meta];
     activeDatasetId = meta.id;
     commitSpec(createEmptySpec(meta.id), false);
     showToast(`Join created: ${meta.name} (${formatRowCount(meta.row_count)} rows)`);
+  }
+
+  function handleDbLoaded(meta: DatasetMeta, query?: string) {
+    if (query) {
+      datasetQueries = { ...datasetQueries, [meta.id]: query };
+    }
+    datasets = [...datasets.filter((d) => d.id !== meta.id), meta];
+    activeDatasetId = meta.id;
+    commitSpec(createEmptySpec(meta.id), false);
+    showToast(`Database loaded: ${meta.name} (${formatRowCount(meta.row_count)} rows)`);
   }
 
   function fieldToShelfItem(field: FieldSchema): ShelfItem {
@@ -1024,6 +1264,7 @@
   function handleRemoveShelfItem(shelf: "columns" | "rows", idx: number) {
     const next = cloneSpec(spec);
     next[shelf].splice(idx, 1);
+    pruneStaleSortField(next);
     commitSpec(next);
   }
 
@@ -1122,6 +1363,9 @@
     } else if (key === "r") {
       e.preventDefault();
       runQuery(0);
+    } else if (key === "p" && !showWelcome && activeDataset) {
+      e.preventDefault();
+      handleExport("pdf");
     }
   }
 
@@ -1308,15 +1552,18 @@
         onDismiss={() => (showWelcome = false)}
       />
     {:else if isDashboard}
-      <DashboardGrid
-        {sheets}
-        {savedDashboard}
-        onDashboardChange={(d) => (savedDashboard = d)}
-        {crossFilter}
-        fullscreen={isFullscreen}
-        onCrossFilter={(cf) => (crossFilter = cf)}
-        onOpenSheet={(id) => switchToSheet(id)}
-      />
+      {#key dashboardEpoch}
+        <DashboardGrid
+          {sheets}
+          {datasets}
+          {savedDashboard}
+          onDashboardChange={(d) => (savedDashboard = d)}
+          {crossFilter}
+          fullscreen={isFullscreen}
+          onCrossFilter={(cf) => (crossFilter = cf)}
+          onOpenSheet={(id) => switchToSheet(id)}
+        />
+      {/key}
     {:else}
       {#if !isFullscreen}
       <DataPane
@@ -1327,6 +1574,8 @@
         onRemoveDataset={handleRemoveDataset}
         onQuickAddField={handleQuickAddField}
         onDragStartField={handleDragStartField}
+        calcFieldNames={(spec.calculated_fields ?? []).map((c) => c.name)}
+        onRemoveCalc={handleRemoveCalcField}
       />
       {/if}
 
@@ -1406,6 +1655,7 @@
                           onclick={() => {
                             const next = cloneSpec(spec);
                             next.marks[mk] = undefined;
+                            pruneStaleSortField(next);
                             commitSpec(next);
                           }}
                         >
@@ -1849,7 +2099,9 @@
 {#if showCalcModal && activeDataset}
   <CalcFieldModal
     datasetId={activeDataset.id}
+    existingCalcs={spec.calculated_fields}
     onAdd={handleAddCalcField}
+    onRemove={handleRemoveCalcField}
     onClose={() => (showCalcModal = false)}
   />
 {/if}
@@ -1864,7 +2116,7 @@
 
 {#if showDbModal}
   <DbConnectModal
-    onLoaded={handleJoined}
+    onLoaded={handleDbLoaded}
     onClose={() => (showDbModal = false)}
   />
 {/if}

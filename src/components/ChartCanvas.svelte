@@ -1,9 +1,9 @@
 <script lang="ts">
   import * as echarts from "echarts";
   import { onDestroy } from "svelte";
-  import type { TablePage, TextStyle, VizResult, VizSpec } from "../lib/types";
+  import type { DateGranularity, TablePage, TextStyle, VizResult, VizSpec } from "../lib/types";
   import { buildEChartsOption } from "../lib/charts/adapter";
-  import { formatCell } from "../lib/utils/format";
+  import { formatCell, shelfOutputName } from "../lib/utils/format";
   import DataTable from "./DataTable.svelte";
   import PivotTable from "./PivotTable.svelte";
   import TextStylePopover from "./TextStylePopover.svelte";
@@ -21,10 +21,10 @@
     error: { message: string; detail?: string } | null;
     onCancelQuery: () => void;
     onTablePageChange: (offset: number) => void;
-    onPointClick?: (field: string, value: string) => void;
-    crossFilter?: { field: string; value: string } | null;
+    onPointClick?: (field: string, value: string, datePart?: DateGranularity) => void;
+    crossFilter?: { field: string; value: string; date_part?: DateGranularity } | null;
     onClearCrossFilter?: () => void;
-    drillTrail?: Array<{ field: string; value: string }>;
+    drillTrail?: Array<{ field: string; value: string; date_part?: DateGranularity }>;
     onDrillUp?: (depth: number) => void;
   }
 
@@ -80,7 +80,7 @@
     return spec.options?.metric_labels?.[colName]?.trim() || colName;
   }
 
-  function computeKpiDelta(colIdx: number): { text: string; positive: boolean } | null {
+  function computeKpiDelta(colIdx: number): { text: string; positive: boolean; title?: string } | null {
     if (!spec.options?.show_kpi_delta || !result) return null;
     const rawCurrent = result.rows[0]?.[colIdx];
     const current = typeof rawCurrent === "number" ? rawCurrent : Number(rawCurrent);
@@ -99,14 +99,69 @@
       if (Number.isFinite(prev) && prev !== 0) {
         const pct = ((current - prev) / Math.abs(prev)) * 100;
         const sign = pct >= 0 ? "+" : "";
-        return { text: `${sign}${pct.toFixed(1)}% vs prev`, positive: pct >= 0 };
+        const isSorted = (spec.sort?.length ?? 0) > 0;
+        return {
+          text: isSorted
+            ? `${sign}${pct.toFixed(1)}% vs prev (row 2)`
+            : `${sign}${pct.toFixed(1)}% vs row 2 (unsorted)`,
+          positive: pct >= 0,
+          title: "Compares row 1 vs row 2 in current sort order",
+        };
       }
     }
     return null;
   }
 
+  function resolveShelfItem(colName: string, currentSpec: VizSpec) {
+    const candidates = [
+      ...currentSpec.columns,
+      ...currentSpec.rows,
+      ...(currentSpec.marks.color ? [currentSpec.marks.color] : []),
+    ];
+    return (
+      candidates.find((item) => shelfOutputName(item, true) === colName) ??
+      candidates.find((item) => shelfOutputName(item, false) === colName) ??
+      candidates.find((item) => item.field === colName) ??
+      null
+    );
+  }
+
+  function formatDrillLabel(step: { field: string; value: string; date_part?: DateGranularity }): string {
+    return step.date_part ? `${step.date_part.toUpperCase()}(${step.field})` : step.field;
+  }
+
   export function exportChartUrl(type: "png" | "svg"): string | null {
     if (!chart) return null;
+    if (type === "svg") {
+      const width = Math.max(100, chart.getWidth() || chartEl?.clientWidth || 800);
+      const height = Math.max(100, chart.getHeight() || chartEl?.clientHeight || 500);
+      const tmpEl = document.createElement("div");
+      tmpEl.style.position = "fixed";
+      tmpEl.style.left = "-9999px";
+      tmpEl.style.top = "-9999px";
+      tmpEl.style.width = `${width}px`;
+      tmpEl.style.height = `${height}px`;
+      tmpEl.style.pointerEvents = "none";
+      tmpEl.style.visibility = "hidden";
+      document.body.appendChild(tmpEl);
+      let tmpChart: echarts.ECharts | null = null;
+      try {
+        tmpChart = echarts.init(tmpEl, undefined, { renderer: "svg", width, height });
+        const opt = result
+          ? { ...buildEChartsOption(result, spec, crossFilter), animation: false }
+          : { ...(chart.getOption() as echarts.EChartsOption), animation: false };
+        tmpChart.setOption(opt, { notMerge: true });
+        return tmpChart.getDataURL({
+          type: "svg",
+          backgroundColor: "#ffffff",
+        });
+      } catch {
+        return null;
+      } finally {
+        tmpChart?.dispose();
+        tmpEl.remove();
+      }
+    }
     return chart.getDataURL({
       type,
       pixelRatio: 2,
@@ -135,8 +190,9 @@
         if (!onPointClick || !result) return;
         const dimCol = result.columns.find((c) => c.role === "dimension");
         const val = params.name;
-        if (dimCol && val) {
-          onPointClick(dimCol.name, String(val));
+        if (dimCol && val !== undefined && val !== null && val !== "") {
+          const item = resolveShelfItem(dimCol.name, spec);
+          onPointClick(item ? item.field : dimCol.name, String(val), item?.date_part);
         }
       });
       chart.getZr().on("click", (params) => {
@@ -197,10 +253,10 @@
   {#if drillTrail.length > 0 && onDrillUp}
     <div class="drill-bar" aria-label="Drill-down path">
       <button type="button" class="drill-crumb" onclick={() => onDrillUp(0)}>All</button>
-      {#each drillTrail as step, i (`${step.field}-${step.value}-${i}`)}
+      {#each drillTrail as step, i (`${step.field}-${step.date_part ?? ""}-${step.value}-${i}`)}
         <span class="drill-sep">/</span>
         <button type="button" class="drill-crumb" onclick={() => onDrillUp(i + 1)}>
-          {step.field}: <strong>{step.value}</strong>
+          {formatDrillLabel(step)}: <strong>{step.value}</strong>
         </button>
       {/each}
     </div>
@@ -228,7 +284,7 @@
   {/if}
 
   {#if isPivot && result}
-    <PivotTable {result} numberFormat={spec.options?.number_format} decimals={spec.options?.decimals} />
+    <PivotTable {result} {spec} numberFormat={spec.options?.number_format} decimals={spec.options?.decimals} />
   {:else if tablePage && (spec.chart_type === "table" || result?.effective_chart === "table")}
     <DataTable page={tablePage} {loading} onPageChange={onTablePageChange} numberFormat={spec.options?.number_format} decimals={spec.options?.decimals} />
   {:else if isKpi && result}
@@ -256,13 +312,21 @@
           </div>
           {#if computeKpiDelta(i)}
             {@const delta = computeKpiDelta(i)!}
-            <div class="kpi-delta" class:pos={delta.positive} class:neg={!delta.positive}>
+            <div
+              class="kpi-delta"
+              class:pos={delta.positive}
+              class:neg={!delta.positive}
+              title={delta.title}
+            >
               {delta.text}
             </div>
           {/if}
         </div>
       {/each}
     </div>
+    {#if result.rows.length > 1}
+      <div class="kpi-note">Showing first row ({result.rows.length} rows)</div>
+    {/if}
   {:else if result && !isTable && !isKpi && !isPivot}
     <div class="chart-wrap">
       <div class="echarts-host" bind:this={chartEl}></div>
@@ -541,6 +605,13 @@
   .kpi-delta.neg {
     background: #fee2e2;
     color: #b91c1c;
+  }
+
+  .kpi-note {
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: center;
   }
 
   .drill-bar {

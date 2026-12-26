@@ -64,7 +64,7 @@ fn tokenize(input: &str) -> Result<Vec<Token>, CoreError> {
                     i += 1;
                 }
                 if i >= chars.len() {
-                    return Err(CoreError::validation("Kurung siku '[' tidak ditutup."));
+                    return Err(CoreError::validation("Unclosed '[' bracket."));
                 }
                 let name: String = chars[start..i].iter().collect();
                 i += 1;
@@ -78,7 +78,7 @@ fn tokenize(input: &str) -> Result<Vec<Token>, CoreError> {
                 let s: String = chars[start..i].iter().collect();
                 let n = s
                     .parse::<f64>()
-                    .map_err(|_| CoreError::validation(format!("Angka tidak valid: '{s}'")))?;
+                    .map_err(|_| CoreError::validation(format!("Invalid number: '{s}'")))?;
                 tokens.push(Token::Number(n));
             }
             c if c.is_alphabetic() || c == '_' => {
@@ -93,7 +93,7 @@ fn tokenize(input: &str) -> Result<Vec<Token>, CoreError> {
             }
             other => {
                 return Err(CoreError::validation(format!(
-                    "Karakter tidak dikenali dalam ekspresi: '{other}'"
+                    "Unrecognized character in expression: '{other}'"
                 )));
             }
         }
@@ -181,7 +181,7 @@ impl<'a> Parser<'a> {
             Token::LParen => {
                 let inner = self.parse_expr()?;
                 if !matches!(self.bump(), Token::RParen) {
-                    return Err(CoreError::validation("Kurung '(' tidak ditutup dengan ')'."));
+                    return Err(CoreError::validation("Unclosed '(' parenthesis."));
                 }
                 Ok(inner)
             }
@@ -189,9 +189,13 @@ impl<'a> Parser<'a> {
                 if matches!(self.peek(), Token::LParen) {
                     self.bump();
                     let mut args = Vec::new();
+                    let mut arg_spans = Vec::new();
                     if !matches!(self.peek(), Token::RParen) {
                         loop {
+                            let start = self.pos;
                             args.push(self.parse_expr()?);
+                            let end = self.pos;
+                            arg_spans.push((start, end));
                             if matches!(self.peek(), Token::Comma) {
                                 self.bump();
                             } else {
@@ -201,14 +205,14 @@ impl<'a> Parser<'a> {
                     }
                     if !matches!(self.bump(), Token::RParen) {
                         return Err(CoreError::validation(format!(
-                            "Kurung tutup ')' hilang pada fungsi '{name}'."
+                            "Missing closing ')' for function '{name}'."
                         )));
                     }
-                    self.build_func(&name, args)
+                    self.build_func(&name, args, &arg_spans)
                 } else {
                     if !self.meta.fields.iter().any(|f| f.name == name) {
                         return Err(CoreError::validation(format!(
-                            "Kolom '{name}' tidak ditemukan pada dataset '{}'.",
+                            "Column '{name}' not found in dataset '{}'.",
                             self.meta.name
                         )));
                     }
@@ -216,16 +220,21 @@ impl<'a> Parser<'a> {
                 }
             }
             other => Err(CoreError::validation(format!(
-                "Token tidak terduga: {other:?}"
+                "Unexpected token: {other:?}"
             ))),
         }
     }
 
-    fn build_func(&self, name: &str, mut args: Vec<Expr>) -> Result<Expr, CoreError> {
+    fn build_func(
+        &self,
+        name: &str,
+        mut args: Vec<Expr>,
+        arg_spans: &[(usize, usize)],
+    ) -> Result<Expr, CoreError> {
         match name.to_lowercase().as_str() {
             "abs" => {
                 if args.len() != 1 {
-                    return Err(CoreError::validation("abs(x) membutuhkan 1 argumen."));
+                    return Err(CoreError::validation("abs(x) requires 1 argument."));
                 }
                 Ok(args.remove(0).abs())
             }
@@ -233,32 +242,48 @@ impl<'a> Parser<'a> {
                 if args.len() == 1 {
                     Ok(args.remove(0).round(0))
                 } else if args.len() == 2 {
+                    let (start, end) = arg_spans[1];
+                    let decimals = match self.tokens.get(start..end) {
+                        Some([Token::Number(n)])
+                            if n.is_finite()
+                                && n.fract() == 0.0
+                                && *n >= 0.0
+                                && *n <= 15.0 =>
+                        {
+                            *n as u32
+                        }
+                        _ => {
+                            return Err(CoreError::validation(
+                                "round(x, n) requires n to be a non-negative integer literal between 0 and 15.",
+                            ));
+                        }
+                    };
                     let expr = args.remove(0);
-                    Ok(expr.round(2))
+                    Ok(expr.round(decimals))
                 } else {
-                    Err(CoreError::validation("round(x) membutuhkan 1 atau 2 argumen."))
+                    Err(CoreError::validation("round(x) requires 1 or 2 arguments."))
                 }
             }
             "lower" => {
                 if args.len() != 1 {
-                    return Err(CoreError::validation("lower(s) membutuhkan 1 argumen."));
+                    return Err(CoreError::validation("lower(s) requires 1 argument."));
                 }
                 Ok(args.remove(0).str().to_lowercase())
             }
             "upper" => {
                 if args.len() != 1 {
-                    return Err(CoreError::validation("upper(s) membutuhkan 1 argumen."));
+                    return Err(CoreError::validation("upper(s) requires 1 argument."));
                 }
                 Ok(args.remove(0).str().to_uppercase())
             }
             "coalesce" => {
                 if args.len() < 2 {
-                    return Err(CoreError::validation("coalesce(a, b, ...) membutuhkan minimal 2 argumen."));
+                    return Err(CoreError::validation("coalesce(a, b, ...) requires at least 2 arguments."));
                 }
                 Ok(coalesce(&args))
             }
             other => Err(CoreError::validation(format!(
-                "Fungsi '{other}' tidak didukung. Gunakan: abs, round, lower, upper, coalesce."
+                "Unsupported function '{other}'. Use: abs, round, lower, upper, coalesce."
             ))),
         }
     }
@@ -272,11 +297,11 @@ pub fn compile_calc_expr(
 ) -> Result<Expr, CoreError> {
     let trimmed = expression.trim();
     if trimmed.is_empty() {
-        return Err(CoreError::validation("Ekspresi tidak boleh kosong."));
+        return Err(CoreError::validation("Expression cannot be empty."));
     }
     let name = alias.trim();
     if name.is_empty() {
-        return Err(CoreError::validation("Nama calculated field tidak boleh kosong."));
+        return Err(CoreError::validation("Calculated field name cannot be empty."));
     }
     let tokens = tokenize(trimmed)?;
     let mut parser = Parser {
@@ -286,7 +311,7 @@ pub fn compile_calc_expr(
     };
     let expr = parser.parse_expr()?;
     if !matches!(parser.peek(), Token::Eof) {
-        return Err(CoreError::validation("Ada sintaks ekstra di akhir ekspresi."));
+        return Err(CoreError::validation("Unexpected extra syntax at the end of expression."));
     }
     Ok(expr.alias(name))
 }
@@ -299,4 +324,64 @@ pub fn validate_calc_field(
 ) -> Result<(), CoreError> {
     let _ = compile_calc_expr(expression, name, meta)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::schema::{FieldRole, FieldSchema, LogicalType};
+
+    fn test_meta() -> DatasetMeta {
+        DatasetMeta {
+            id: "d1".into(),
+            name: "test".into(),
+            path: "test.csv".into(),
+            source_format: "csv".into(),
+            row_count: 1,
+            fields: vec![FieldSchema {
+                name: "val".into(),
+                logical_type: LogicalType::Float,
+                role: FieldRole::Measure,
+                nullable: false,
+            }],
+        }
+    }
+
+    fn eval_round(expr: &str) -> f64 {
+        let meta = test_meta();
+        let compiled = compile_calc_expr(expr, "out", &meta).expect("should compile");
+        let df = DataFrame::new(vec![Column::new("val".into(), vec![1.23456_f64])])
+            .expect("df");
+        let out = df.lazy().select([compiled]).collect().expect("collect");
+        out.column("out").expect("col").f64().expect("f64").get(0).expect("val")
+    }
+
+    #[test]
+    fn round_uses_explicit_decimal_places() {
+        assert!((eval_round("round(val)") - 1.0).abs() < 1e-12);
+        assert!((eval_round("round(val, 0)") - 1.0).abs() < 1e-12);
+        assert!((eval_round("round(val, 1)") - 1.2).abs() < 1e-12);
+        assert!((eval_round("round(val, 3)") - 1.235).abs() < 1e-12);
+        assert!((eval_round("round(val, 15)") - 1.23456).abs() < 1e-12);
+    }
+
+    #[test]
+    fn round_rejects_invalid_second_arg() {
+        let meta = test_meta();
+        for bad in [
+            "round(val, -1)",
+            "round(val, 16)",
+            "round(val, 2.5)",
+            "round(val, 1 + 1)",
+            "round(val, val)",
+        ] {
+            let err = compile_calc_expr(bad, "out", &meta)
+                .expect_err(&format!("{bad} should fail"));
+            let msg = err.to_string();
+            assert!(
+                msg.contains("between 0 and 15"),
+                "unexpected message for {bad}: {msg}"
+            );
+        }
+    }
 }

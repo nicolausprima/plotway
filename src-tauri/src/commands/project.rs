@@ -7,6 +7,10 @@ pub struct ProjectDatasetRef {
     pub id: String,
     pub path: String,
     pub format: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub driver: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub query: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -70,7 +74,15 @@ pub struct ProjectFile {
 }
 
 #[tauri::command]
-pub fn save_project(path: String, project: ProjectFile) -> Result<(), IpcError> {
+pub fn save_project(path: String, mut project: ProjectFile) -> Result<(), IpcError> {
+    for ds in &mut project.datasets {
+        let fmt = ds.format.to_ascii_lowercase();
+        let is_db = ds.driver.is_some()
+            || matches!(fmt.as_str(), "postgres" | "mysql" | "sqlite" | "duckdb");
+        if is_db {
+            ds.path = tabrust_connectors::sanitize_connection_url(&ds.path);
+        }
+    }
     let json = serde_json::to_string_pretty(&project)
         .map_err(|e| IpcError::from(CoreError::io("Failed to serialize project.", Some(e.to_string()))))?;
     fs::write(&path, json)

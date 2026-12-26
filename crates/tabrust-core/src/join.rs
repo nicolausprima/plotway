@@ -35,13 +35,13 @@ pub fn create_joined_entry(
 ) -> Result<DatasetEntry, CoreError> {
     if !left.meta.fields.iter().any(|f| f.name == left_key) {
         return Err(CoreError::validation(format!(
-            "Key kiri '{left_key}' tidak ada pada dataset '{}'.",
+            "Left key '{left_key}' does not exist in dataset '{}'.",
             left.meta.name
         )));
     }
     if !right.meta.fields.iter().any(|f| f.name == right_key) {
         return Err(CoreError::validation(format!(
-            "Key kanan '{right_key}' tidak ada pada dataset '{}'.",
+            "Right key '{right_key}' does not exist in dataset '{}'.",
             right.meta.name
         )));
     }
@@ -55,7 +55,7 @@ pub fn create_joined_entry(
             JoinArgs::new(kind.to_polars()),
         )
         .collect()
-        .map_err(|e| CoreError::query("Gagal menggabungkan dataset.", Some(e.to_string())))?;
+        .map_err(|e| CoreError::query("Failed to join datasets.", Some(e.to_string())))?;
 
     let display_name = if name.trim().is_empty() {
         format!("{} ⋈ {}", left.meta.name, right.meta.name)

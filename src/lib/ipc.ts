@@ -2,7 +2,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
   AppInfo,
+  CalcFieldSpec,
   DatasetMeta,
+  ErrorCode,
   IpcError,
   JoinKind,
   ProjectFile,
@@ -15,10 +17,14 @@ function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-export function formatIpcError(err: unknown): { message: string; detail?: string } {
+export function formatIpcError(err: unknown): {
+  code?: ErrorCode;
+  message: string;
+  detail?: string;
+} {
   if (typeof err === "object" && err !== null && "message" in err) {
     const e = err as IpcError;
-    return { message: String(e.message), detail: e.detail };
+    return { code: e.code, message: String(e.message), detail: e.detail };
   }
   return { message: err instanceof Error ? err.message : String(err) };
 }
@@ -27,10 +33,10 @@ export async function getAppInfo(): Promise<AppInfo> {
   if (!isTauri()) {
     return {
       name: "Plotway",
-      version: "0.1.0",
+      version: "0.3.0",
       polars_version: "0.46",
       os: "browser-preview",
-      supported_formats: ["csv", "json", "ndjson", "xlsx"],
+      supported_formats: ["csv", "tsv", "json", "ndjson", "parquet", "xlsx", "xls", "xlsm"],
     };
   }
   return invoke<AppInfo>("get_app_info");
@@ -43,7 +49,7 @@ export async function pickDataFile(): Promise<string | null> {
     filters: [
       {
         name: "Data Files",
-        extensions: ["csv", "tsv", "json", "ndjson", "jsonl", "xlsx", "xls"],
+        extensions: ["csv", "tsv", "json", "ndjson", "jsonl", "xlsx", "xls", "xlsm", "parquet", "pq"],
       },
     ],
   });
@@ -171,9 +177,15 @@ export async function saveBinaryBase64(path: string, dataUrl: string): Promise<v
 export async function validateCalcField(
   datasetId: string,
   name: string,
-  expression: string
+  expression: string,
+  existingCalcs?: CalcFieldSpec[]
 ): Promise<void> {
-  return invoke<void>("validate_calc_field", { datasetId, name, expression });
+  return invoke<void>("validate_calc_field", {
+    datasetId,
+    name,
+    expression,
+    existingCalcs,
+  });
 }
 
 export async function createJoinDataset(

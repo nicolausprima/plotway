@@ -1,7 +1,32 @@
+use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, SecondsFormat, Utc};
 use polars::prelude::*;
-use postgres::{types::Type, Client, NoTls};
+use postgres::{
+    types::{FromSql, Type},
+    Client, NoTls,
+};
 use tabrust_core::{CoreError, DatasetEntry};
 use uuid::Uuid;
+
+/// Probes whether a PostgreSQL cell of any type is SQL NULL without failing
+/// `FromSql::accepts` on unsupported types such as NUMERIC.
+struct PgNullProbe(bool);
+
+impl<'a> FromSql<'a> for PgNullProbe {
+    fn from_sql(
+        _ty: &Type,
+        _raw: &'a [u8],
+    ) -> Result<Self, Box<dyn std::error::Error + Sync + Send>> {
+        Ok(Self(false))
+    }
+
+    fn from_sql_null(_ty: &Type) -> Result<Self, Box<dyn std::error::Error + Sync + Send>> {
+        Ok(Self(true))
+    }
+
+    fn accepts(_ty: &Type) -> bool {
+        true
+    }
+}
 
 use crate::db::{extract_db_display_name, sanitize_connection_url};
 
@@ -172,6 +197,30 @@ fn read_pg_cell(row: &postgres::Row, idx: usize, ty: &Type) -> Result<Option<PgC
             .try_get::<_, Option<bool>>(idx)
             .map(|o| o.map(|v| PgCell::Text(if v { "true" } else { "false" }.to_string())))
             .map_err(|e| cell_err(idx, e)),
+        Type::DATE => row
+            .try_get::<_, Option<NaiveDate>>(idx)
+            .map(|o| o.map(|v| PgCell::Text(v.format("%Y-%m-%d").to_string())))
+            .map_err(|e| cell_err(idx, e)),
+        Type::TIMESTAMP => row
+            .try_get::<_, Option<NaiveDateTime>>(idx)
+            .map(|o| o.map(|v| PgCell::Text(v.format("%Y-%m-%d %H:%M:%S%.f").to_string())))
+            .map_err(|e| cell_err(idx, e)),
+        Type::TIMESTAMPTZ => row
+            .try_get::<_, Option<DateTime<Utc>>>(idx)
+            .map(|o| o.map(|v| PgCell::Text(v.to_rfc3339_opts(SecondsFormat::AutoSi, true))))
+            .map_err(|e| cell_err(idx, e)),
+        Type::TIME => row
+            .try_get::<_, Option<NaiveTime>>(idx)
+            .map(|o| o.map(|v| PgCell::Text(v.format("%H:%M:%S%.f").to_string())))
+            .map_err(|e| cell_err(idx, e)),
+        Type::UUID => row
+            .try_get::<_, Option<Uuid>>(idx)
+            .map(|o| o.map(|v| PgCell::Text(v.to_string())))
+            .map_err(|e| cell_err(idx, e)),
+        Type::JSON | Type::JSONB => row
+            .try_get::<_, Option<serde_json::Value>>(idx)
+            .map(|o| o.map(|v| PgCell::Text(v.to_string())))
+            .map_err(|e| cell_err(idx, e)),
         Type::BYTEA => row
             .try_get::<_, Option<Vec<u8>>>(idx)
             .map(|o| o.map(|_| PgCell::Text("[blob]".to_string())))
@@ -181,6 +230,10 @@ fn read_pg_cell(row: &postgres::Row, idx: usize, ty: &Type) -> Result<Option<PgC
             .map(|o| o.map(PgCell::Text))
             .map_err(|e| cell_err(idx, e)),
         _ => {
+            // Check SQL NULL before typed decoding so NULL never renders as "[type]".
+            if matches!(row.try_get::<_, PgNullProbe>(idx), Ok(PgNullProbe(true))) {
+                return Ok(None);
+            }
             if let Ok(opt) = row.try_get::<_, Option<String>>(idx) {
                 return Ok(opt.map(PgCell::Text));
             }
@@ -190,6 +243,7 @@ fn read_pg_cell(row: &postgres::Row, idx: usize, ty: &Type) -> Result<Option<PgC
             if let Ok(opt) = row.try_get::<_, Option<i64>>(idx) {
                 return Ok(opt.map(PgCell::Int));
             }
+            // Note: NUMERIC is not decoded yet without adding `rust_decimal`.
             Ok(Some(PgCell::Text(format!("[{}]", ty.name()))))
         }
     }

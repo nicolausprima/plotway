@@ -17,12 +17,12 @@ pub async fn export_data(
     tauri::async_runtime::spawn_blocking(move || -> Result<(), CoreError> {
         let reg = registry
             .read()
-            .map_err(|_| CoreError::io("Gagal membaca dataset registry.", None))?;
+            .map_err(|_| CoreError::io("Failed to read dataset registry.", None))?;
         let entry = reg.get(&spec.dataset_id)?;
         tabrust_core::export_viz_to_file(entry, &spec, &path, &format)
     })
     .await
-    .map_err(|e| IpcError::from(CoreError::io("Task export gagal.", Some(e.to_string()))))?
+    .map_err(|e| IpcError::from(CoreError::io("Export task failed.", Some(e.to_string()))))?
     .map_err(IpcError::from)
 }
 
@@ -47,7 +47,7 @@ pub fn save_binary_base64(path: String, data_url: String) -> Result<(), IpcError
     let bytes = decode_base64(payload)
         .map_err(|msg| IpcError::from(CoreError::validation(msg)))?;
     fs::write(&path, bytes)
-        .map_err(|e| IpcError::from(CoreError::io("Gagal menyimpan file gambar.", Some(e.to_string()))))
+        .map_err(|e| IpcError::from(CoreError::io("Failed to save image file.", Some(e.to_string()))))
 }
 
 fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
@@ -56,7 +56,7 @@ fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
         .filter(|b| !b.is_ascii_whitespace())
         .collect();
     if cleaned.len() % 4 != 0 {
-        return Err("Data base64 tidak valid (panjang bukan kelipatan 4).".to_string());
+        return Err("Invalid base64 data (length is not a multiple of 4).".to_string());
     }
 
     fn val(b: u8) -> Result<u8, String> {
@@ -66,7 +66,7 @@ fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
             b'0'..=b'9' => Ok(b - b'0' + 52),
             b'+' => Ok(62),
             b'/' => Ok(63),
-            _ => Err("Karakter base64 tidak valid.".to_string()),
+            _ => Err("Invalid base64 character.".to_string()),
         }
     }
 

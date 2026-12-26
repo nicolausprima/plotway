@@ -53,9 +53,9 @@
 **Tujuan:** Multi-sumber data (DB lokal & remote), visualisasi lengkap, dashboard interaktif, dan export utama.
 
 ### Konektor Database (feature-gated)
-- [ ] **2.1** Konektor `SQLite` (`rusqlite`) *(scaffold + read-only guard siap; driver feature-gated belum diaktifkan agar build dev cepat)*.
+- [x] **2.1** Konektor `SQLite` (`rusqlite`, read-only, aktif di v0.3.0).
 - [ ] **2.2** Konektor `DuckDB` lokal *(scaffold + read-only guard siap; driver feature-gated belum diaktifkan)*.
-- [ ] **2.3** Konektor `PostgreSQL` & `MySQL` *(scaffold + read-only guard siap; driver feature-gated belum diaktifkan)*.
+- [x] **2.3** Konektor `PostgreSQL` & `MySQL` (read-only, aktif di v0.3.0).
 - [x] **2.4** UI Connection Manager + validasi SQL read-only (`SELECT` / `WITH`).
 
 ### Visualisasi & Dashboard
