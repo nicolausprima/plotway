@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="360" height="360" fill="none">
+  <!-- Ambient soft confetti shapes -->
+  <circle cx="60" cy="76" r="10" fill="#fef3c7"/>
+  <circle cx="308" cy="110" r="9" fill="#e0f2fe"/>
+  <circle cx="288" cy="288" r="12" fill="#dcfce7"/>
+  <circle cx="52" cy="264" r="11" fill="#ede9fe"/>
+  <rect x="208" y="34" width="14" height="14" rx="4" transform="rotate(20 208 34)" fill="#ffe4e6"/>
+
+  <!-- Cute "fx" formula pill sticker (calculated fields) -->
+  <g transform="translate(46, 46) rotate(-12)">
+    <rect width="62" height="40" rx="14" fill="#ede9fe" stroke="#ddd6fe" stroke-width="2"/>
+    <text x="19" y="26" font-family="ui-monospace, Menlo, monospace" font-size="18" font-weight="800" font-style="italic" fill="#7c3aed">fx</text>
+  </g>
+
+  <!-- Cute "SUM" aggregation badge -->
+  <g transform="translate(242, 46) rotate(9)">
+    <rect width="84" height="38" rx="19" fill="#dcfce7" stroke="#bbf7d0" stroke-width="2"/>
+    <text x="20" y="24" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#059669">SUM()</text>
+  </g>
+
+  <!-- Cute floating upward trend ribbon -->
+  <g transform="translate(120, 26)">
+    <rect width="70" height="44" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="2"/>
+    <path d="M14 31 L27 21 L38 26 L55 12" stroke="#3b82f6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <circle cx="55" cy="12" r="4" fill="#10b981"/>
+  </g>
+
+  <!-- Soft ground shadow ovals -->
+  <ellipse cx="144" cy="242" rx="68" ry="11" fill="#f1f5f9"/>
+  <ellipse cx="256" cy="272" rx="52" ry="9" fill="#f1f5f9"/>
+
+  <!-- MASCOT 1: "Donut" the Cheerful Ring-Chart Buddy -->
+  <g transform="translate(64, 96) rotate(-5)">
+    <!-- Ring base segments (Coral + Sky + Sun + Mint) -->
+    <circle cx="76" cy="76" r="60" fill="#fb7185"/>
+    <path d="M76 16 A60 60 0 0 1 136 76 L76 76 Z" fill="#facc15"/>
+    <path d="M136 76 A60 60 0 0 1 76 136 L76 76 Z" fill="#10b981"/>
+    <path d="M76 136 A60 60 0 0 1 20 56 L76 76 Z" fill="#3b82f6"/>
+    <!-- Inner soft cream hole -->
+    <circle cx="76" cy="76" r="29" fill="#ffffff"/>
+    <!-- Cute face inside the donut hole! -->
+    <circle cx="67" cy="72" r="3.4" fill="#17171a"/>
+    <circle cx="85" cy="72" r="3.4" fill="#17171a"/>
+    <path d="M71 80 Q76 86 81 80" stroke="#17171a" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    <ellipse cx="62" cy="79" rx="3.8" ry="2.2" fill="#fda4af" opacity="0.8"/>
+    <ellipse cx="90" cy="79" rx="3.8" ry="2.2" fill="#fda4af" opacity="0.8"/>
+    <!-- Cute sparkle shine on top segment -->
+    <path d="M98 28 C108 32, 114 38, 118 48" stroke="#fef08a" stroke-width="5" stroke-linecap="round" fill="none"/>
+  </g>
+
+  <!-- MASCOT 2: "Silo" the Friendly Local-DB Cylinder -->
+  <g transform="translate(208, 152) rotate(5)">
+    <!-- Bottom cylinder body -->
+    <rect x="4" y="24" width="88" height="72" rx="22" fill="#8b5cf6"/>
+    <!-- Cylinder ring stripes -->
+    <path d="M4 50 Q48 64 92 50" stroke="#a78bfa" stroke-width="4" fill="none"/>
+    <path d="M4 72 Q48 86 92 72" stroke="#a78bfa" stroke-width="4" fill="none"/>
+    <!-- Top lid ellipse -->
+    <ellipse cx="48" cy="24" rx="44" ry="16" fill="#c4b5fd"/>
+    <ellipse cx="48" cy="24" rx="28" ry="9" fill="#a78bfa" opacity="0.5"/>
+    <!-- Cute winking face on cylinder -->
+    <circle cx="34" cy="48" r="3.4" fill="#17171a"/>
+    <circle cx="62" cy="48" r="3.4" fill="#17171a"/>
+    <path d="M43 54 Q48 59 53 54" stroke="#17171a" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    <!-- Tiny green local-only lock dot badge -->
+    <circle cx="80" cy="82" r="16" fill="#10b981" stroke="#ffffff" stroke-width="3"/>
+    <rect x="73" y="80" width="14" height="10" rx="3" fill="#ffffff"/>
+    <path d="M76 80 V77 A4 4 0 0 1 84 77 V80" stroke="#ffffff" stroke-width="2.4" fill="none"/>
+  </g>
+
+  <!-- Cute Scatter-plot Bubble Cluster badge (bottom left) -->
+  <g transform="translate(64, 268) rotate(-6)">
+    <rect width="128" height="44" rx="22" fill="#ffffff" stroke="#e4e4ec" stroke-width="2"/>
+    <circle cx="24" cy="27" r="6" fill="#3b82f6"/>
+    <circle cx="42" cy="18" r="8" fill="#10b981" opacity="0.85"/>
+    <circle cx="60" cy="28" r="5" fill="#facc15"/>
+    <circle cx="78" cy="17" r="6.5" fill="#fb7185"/>
+    <circle cx="98" cy="22" r="9" fill="#8b5cf6" opacity="0.8"/>
+  </g>
+</svg>

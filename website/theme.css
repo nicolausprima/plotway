@@ -1,5 +1,5 @@
 :root {
-  --brand: #4c8dff;
+  --brand: #17171a;
 }
 [hidden] { display: none !important; }
 @font-face {
@@ -15,73 +15,78 @@
   src: url("design-systems/tilework/fonts/doto-latin.woff2") format("woff2");
 }
 :root {
-  /* Palette - Plotway Logo (Clean Light + Blue/Green/Graphite) */
-  --color-slate-canvas: #f8fafc;
+  /* Palette - Playful Clean Light (inspired by Family.co) */
   --color-pure-white: #ffffff;
-  --color-plotway-blue: #2563eb;
-  --color-plotway-blue-soft: #dbeafe;
-  --color-plotway-blue-border: #93c5fd;
-  --color-plotway-green: #16a34a;
-  --color-plotway-green-soft: #dcfce7;
-  --color-plotway-green-border: #86efac;
-  --color-graphite: #18181b;
-  --color-zinc-muted: #52525b;
-  --color-slate-faint: #64748b;
-  --color-slate-border: #e2e8f0;
+  --color-soft-cloud: #f6f6f8;
+  --color-pill-light: #f2f2f5;
+  --color-ink-charcoal: #17171a;
+  --color-slate-muted: #68686f;
+  --color-slate-faint: #8f8f99;
+  --color-hairline: #ececf0;
+
+  /* Playful illustration & badge accents */
+  --color-sky: #3da5ff;
+  --color-sky-soft: #eaf5ff;
+  --color-mint: #10c96f;
+  --color-mint-soft: #e7f9f0;
+  --color-sun: #ffd24c;
+  --color-sun-soft: #fff8de;
+  --color-coral: #ff5a2d;
+  --color-coral-soft: #ffefe9;
   --color-danger-red: #dc2626;
 
   --font-tilework-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --font-weight-regular: 400;
-  --font-weight-display: 520;
+  --font-weight-medium: 500;
+  --font-weight-display: 600;
 
-  /* Named tokens the components need */
-  --color-on-accent: #ffffff;
+  /* Roles */
+  --color-surface: var(--color-pure-white);
+  --color-surface-raised: var(--color-soft-cloud);
+  --color-surface-strong: var(--color-pill-light);
+  --color-surface-overlay: color-mix(in srgb, var(--color-pure-white) 92%, transparent);
+  --color-ink: var(--color-ink-charcoal);
+  --color-ink-muted: var(--color-slate-muted);
   --color-ink-faint: var(--color-slate-faint);
-  --color-surface-overlay: color-mix(in srgb, var(--color-pure-white) 90%, transparent);
-  --color-surface-strong: #f1f5f9;
-  --color-highlight: var(--color-plotway-blue-soft);
-  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
-  --font-matrix: "Doto", var(--font-mono);
-  --blur-overlay: 16px;
-  --page-max-width: 1200px;
-  --page-margin: var(--space-2xl);
-  --section-gap: 120px;
-
-  /* Roles - Plotway Clean Light */
-  --color-surface: var(--color-slate-canvas);
-  --color-surface-raised: var(--color-pure-white);
-  --color-ink: var(--color-graphite);
-  --color-ink-muted: var(--color-zinc-muted);
-  --color-border: var(--color-slate-border);
-  --color-brand: var(--color-plotway-blue);
+  --color-border: var(--color-hairline);
+  --color-brand: var(--color-ink-charcoal);
   --color-on-brand: #ffffff;
-  --color-accent: var(--color-graphite);
-  --color-link: var(--color-plotway-blue);
+  --color-accent: var(--color-ink-charcoal);
+  --color-on-accent: #ffffff;
+  --color-highlight: var(--color-sky-soft);
+  --color-link: var(--color-sky);
   --color-danger: var(--color-danger-red);
-  --color-success: var(--color-plotway-green);
+  --color-success: var(--color-mint);
 
   --font-display: var(--font-tilework-sans);
   --font-body: var(--font-tilework-sans);
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --font-matrix: "Doto", var(--font-mono);
+
+  --blur-overlay: 16px;
+  --page-max-width: 1160px;
+  --page-margin: var(--space-2xl);
+  --section-gap: 96px;
 
   --text-caption: 14px;
-  --leading-caption: 1.4;
-  --text-body-sm: 16px;
-  --leading-body-sm: 1.5;
-  --text-body: 18px;
-  --leading-body: 1.5;
-  --text-label: 20px;
+  --leading-caption: 1.45;
+  --text-body-sm: 15px;
+  --leading-body-sm: 1.55;
+  --text-body: 17px;
+  --leading-body: 1.6;
+  --text-label: 18px;
   --leading-label: 1.2;
-  --text-subheading: 24px;
-  --leading-subheading: 1.4;
-  --text-label-lg: 28px;
-  --text-lead: 32px;
-  --leading-lead: 1.45;
-  --text-title: 44px;
-  --leading-title: 1.25;
-  --text-heading: 64px;
-  --leading-heading: 1.04;
-  --text-display: 100px;
-  --leading-display: 1;
+  --text-subheading: 22px;
+  --leading-subheading: 1.35;
+  --text-label-lg: 24px;
+  --text-lead: 26px;
+  --leading-lead: 1.4;
+  --text-title: 38px;
+  --leading-title: 1.15;
+  --text-heading: 52px;
+  --leading-heading: 1.06;
+  --text-display: 68px;
+  --leading-display: 1.04;
 
   --space-xs: 8px;
   --space-sm: 16px;
@@ -90,9 +95,9 @@
   --space-xl: 48px;
   --space-2xl: 72px;
 
-  --radius-sm: 8px;
-  --radius-md: 16px;
-  --radius-lg: 24px;
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-lg: 28px;
   --radius-pill: 999px;
 
   --shadow-card: none;
