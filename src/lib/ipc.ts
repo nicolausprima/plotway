@@ -35,7 +35,7 @@ export async function getAppInfo(): Promise<AppInfo> {
   if (!isTauri()) {
     return {
       name: "Plotway",
-      version: "0.3.1",
+      version: "0.3.2",
       polars_version: "0.46",
       os: "browser-preview",
       supported_formats: ["csv", "tsv", "json", "ndjson", "parquet", "xlsx", "xls", "xlsm"],

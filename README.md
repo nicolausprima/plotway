@@ -9,8 +9,8 @@
   </p>
 
   <p>
-    <a href="https://github.com/nicolausprima/plotway/releases/download/v0.3.1/Plotway_0.3.1_x64-setup.exe">
-      <img src="https://img.shields.io/badge/Download%20for%20Windows-v0.3.1%20(x64)-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Download Plotway for Windows" />
+    <a href="https://github.com/nicolausprima/plotway/releases/download/v0.3.2/Plotway_0.3.2_x64-setup.exe">
+      <img src="https://img.shields.io/badge/Download%20for%20Windows-v0.3.2%20(x64)-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Download Plotway for Windows" />
     </a>
     <a href="https://plotway.vercel.app/">
       <img src="https://img.shields.io/badge/Website-plotway.vercel.app-16A34A?style=for-the-badge" alt="Visit Plotway Website" />
@@ -45,7 +45,7 @@
 
 No Node.js, Rust, or Visual Studio Build Tools required for normal users:
 
-1. Download **[Plotway_0.3.1_x64-setup.exe](https://github.com/nicolausprima/plotway/releases/download/v0.3.1/Plotway_0.3.1_x64-setup.exe)** (~11 MiB).
+1. Download **[Plotway_0.3.2_x64-setup.exe](https://github.com/nicolausprima/plotway/releases/download/v0.3.2/Plotway_0.3.2_x64-setup.exe)** (~11 MiB).
 2. Run the installer (if Windows SmartScreen prompts, click **More info -> Run anyway**).
 3. Launch **Plotway** and click **Try Sample Data** to explore the built-in 500-row retail sales dashboard right away.
 
@@ -60,7 +60,7 @@ Tested locally on **Windows x64** (`13th Gen Intel Core i7-13650HX`, `16 GB RAM`
 | **Load 1M-row CSV** | **`312 ms`** |
 | **Aggregations (1M rows)** | **`51-77 ms`** |
 | **Table Pagination (1M rows)** | **`46 ms`** |
-| **Windows Installer Size (`v0.3.1`)** | **`~11 MiB`** (NSIS x64) |
+| **Windows Installer Size (`v0.3.2`)** | **`~11 MiB`** (NSIS x64) |
 | **Peak RAM (1M rows)** | *Not yet formally benchmarked* |
 
 *Results vary by CPU and storage speed. RAM usage is intentionally kept low by using Windows WebView2 instead of a bundled Chromium runtime and returning only compact aggregated results to the UI.*
@@ -79,13 +79,13 @@ cargo test -p tabrust-connectors --test perf_1m -- --nocapture
 | Area | Capabilities |
 | :--- | :--- |
 | **Instant Onboarding** | Minimal Welcome Screen with **Try Sample Data** (500-row offline retail sales dataset + 3 pre-built sheets + Executive Dashboard), **Continue last session**, **Recent Files** (middle-truncated paths with hover tooltip), clickable logo home toggle, and a 5-step **Guided Tour** (`?`). |
-| **Data Sources** | CSV, TSV, JSON, NDJSON, Excel (`.xlsx` / `.xls`), Parquet, **SQLite**, **PostgreSQL**, and **MySQL / MariaDB** (all read-only). **Planned**: DuckDB. |
+| **Data Sources** | CSV/TSV (multi-file import with delimiter, header, encoding options & live preview), JSON, NDJSON, Excel (`.xlsx` / `.xls` / `.xlsm`), Parquet, **SQLite**, **PostgreSQL**, and **MySQL / MariaDB** (all read-only). **Planned**: DuckDB. |
 | **Interactive Builder** | Pointer-based drag-and-drop for **Columns**, **Rows**, **Filters**, and **Marks** (`Color`, `Size`, `Label`). Works reliably on Windows WebView2. |
 | **Visualizations** | 14 types: Auto, Column, Bar, Stacked Bar, Line, Area, Scatter, Pie, Donut, Heatmap, Pivot Table, Map (offline schematic geo), Data Table (server-side pagination), and KPI Card with inline editable labels. |
 | **Advanced Analytics** | **Dual-Axis Chart**, **Average & Target Reference Lines**, linear regression **Trendline**, **KPI Delta (%)**, **Interactive Drill-Down** with breadcrumbs, `SUM`/`AVG`/`COUNT`/`COUNTD`/`MIN`/`MAX`/`MEDIAN`, **Quick Table Calculations**, **Date Drill-down**, **Calculated Fields** (`fx`, no `eval`), and **Joins**. |
 | **Styling & Themes** | 6 one-click color palettes (`Default`, `Ocean`, `Warm`, `Forest`, `Mono`, `Vibrant`), Legend show/hide/position & label editor, Gridlines/Axis toggles, right-click quick controls, custom Canvas & Card backgrounds/borders, and custom Title Text Style popover. |
 | **Dashboards** | Multi-sheet tabs with custom **Rename Sheet** modal; **Tiled** and **Floating** freeform drag/resize layouts; **Text**, **Divider**, and **Blank** objects; sidebar **Global Filter**; click-outside cross-filter reset; synced **Sort & Top-N**; and edge-to-edge **Full Screen** presentation mode (`F11` / `Esc`). |
-| **Export & Updates** | Export to `CSV`, `Parquet`, `PNG`, `SVG`, `PDF` (print), and single-chart templates (`.pwviz`). Save full `.plotway` workspaces. Built-in **one-click in-app update installer** from GitHub Releases. |
+| **Export & Updates** | Export charts, **Table**, **Pivot**, and **KPI** views to `PNG` / `SVG` / `CSV`, **Copy as Image**, plus `Parquet`, `PDF` (print), and single-chart templates (`.pwviz`). Save full `.plotway` workspaces (including **join definitions**) with **auto-save & session restore**. Built-in **one-click in-app update installer** from GitHub Releases. |
 
 ---
 
