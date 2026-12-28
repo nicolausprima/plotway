@@ -133,7 +133,7 @@
         const tag = rel.tag_name || "v0.3.2";
         const asset = (rel.assets || []).find((a) => a.name && a.name.endsWith(".exe"));
         const dlUrl = asset?.browser_download_url || rel.html_url || `https://github.com/${REPO}/releases/latest`;
-        const sizeLabel = asset?.size ? formatMiB(asset.size) : "11.19 MiB";
+        const sizeLabel = asset?.size ? formatMiB(asset.size) : "11.17 MiB";
 
         document.querySelectorAll("[data-gh-version]").forEach((el) => {
           el.textContent = tag;
