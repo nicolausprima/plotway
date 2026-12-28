@@ -105,15 +105,18 @@
     <!-- Hero -->
     <section aria-label="Hero">
       <div class="pw-hero-wrap">
-        <div class="pw-mascot-box">
+        <div class="pw-mascot-box pw-float-left">
           <img src="/assets/hero-left.svg" width="340" height="340" alt="Pip the friendly Plotway bar-chart trio mascot with CSV and speed stickers" />
         </div>
 
         <div class="pw-hero-center">
-          <p class="pw-badge" style="margin: 0;">Windows x64 · Open Source (MIT) · Local-first</p>
-          <h1 class="pw-hero-h1">Drag, drop, and chart locally.</h1>
-          <p class="pw-hero-sub">Query million-row CSV files on your desktop with Polars. Build interactive dashboards without cloud uploads.</p>
-          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 4px;">
+          <p class="pw-badge pw-hero-enter" style="margin: 0;">
+            <span class="pw-dot pw-pulse" style="background: var(--color-mint);" aria-hidden="true"></span>
+            <span>Windows x64 · Open Source (MIT) · Local-first</span>
+          </p>
+          <h1 class="pw-hero-h1 pw-hero-enter pw-hero-enter-d1">Drag, drop, and chart locally.</h1>
+          <p class="pw-hero-sub pw-hero-enter pw-hero-enter-d2">Query million-row CSV files on your desktop with Polars. Build interactive dashboards without cloud uploads.</p>
+          <div class="pw-hero-enter pw-hero-enter-d3" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 4px;">
             <a
               class="pw-pill pw-pill-lg pw-pill-brand"
               data-gh-download
@@ -131,7 +134,7 @@
           </p>
         </div>
 
-        <div class="pw-mascot-box">
+        <div class="pw-mascot-box pw-float-right">
           <img src="/assets/hero-right.svg" width="340" height="340" alt="Donut ring-chart buddy and Silo local database mascot with fx and SUM badges" />
         </div>
       </div>
@@ -165,7 +168,7 @@
               <span id="pw-slide-header" style="font-weight: var(--font-weight-medium); color: var(--color-ink-muted);">Plotway Workspace · 01 / 03</span>
               <span style="font-family: var(--font-mono);" data-gh-version>v0.3.2</span>
             </div>
-            <img src="/assets/plotway-workspace.png" width="1366" height="768" alt="Plotway desktop workspace showing the Data Pane, shelf builder, and interactive chart" fetchpriority="high" />
+            <img id="pw-slide-img" class="pw-slide-img" src="/assets/plotway-workspace.png" width="1366" height="768" alt="Plotway desktop workspace showing the Data Pane, shelf builder, and 14-chart picker" fetchpriority="high" />
           </figure>
 
           <button type="button" class="pw-arrow-btn" id="pw-next-slide" aria-label="Next slide">
@@ -190,22 +193,22 @@
         <div class="pw-panel">
           <p style="margin: 0; font-size: 15px; font-weight: var(--font-weight-medium); color: var(--color-ink-muted); text-align: center;">Measured on a 1-million-row CSV benchmark using Polars.</p>
           <div class="pw-stat-grid">
-            <div class="pw-stat-card">
+            <div class="pw-stat-card pw-reveal" style="--pw-delay: 0ms;">
               <span class="pw-dot-lg" style="background: var(--color-sky);" aria-hidden="true"></span>
-              <p class="pw-stat-val">312 ms</p>
+              <p class="pw-stat-val" data-count-to="312" data-count-suffix=" ms">312 ms</p>
               <p style="margin: 0; font-size: 14px; line-height: 1.45; color: var(--color-ink-muted);">Load 1M CSV rows locally</p>
             </div>
-            <div class="pw-stat-card">
+            <div class="pw-stat-card pw-reveal" style="--pw-delay: 80ms;">
               <span class="pw-dot-lg" style="background: var(--color-mint);" aria-hidden="true"></span>
               <p class="pw-stat-val">51-77 ms</p>
               <p style="margin: 0; font-size: 14px; line-height: 1.45; color: var(--color-ink-muted);">Aggregation across 1M rows</p>
             </div>
-            <div class="pw-stat-card">
+            <div class="pw-stat-card pw-reveal" style="--pw-delay: 160ms;">
               <span class="pw-dot-lg" style="background: var(--color-sun);" aria-hidden="true"></span>
-              <p class="pw-stat-val">46 ms</p>
+              <p class="pw-stat-val" data-count-to="46" data-count-suffix=" ms">46 ms</p>
               <p style="margin: 0; font-size: 14px; line-height: 1.45; color: var(--color-ink-muted);">Paged table reads</p>
             </div>
-            <div class="pw-stat-card">
+            <div class="pw-stat-card pw-reveal" style="--pw-delay: 240ms;">
               <span class="pw-dot-lg" style="background: var(--color-coral);" aria-hidden="true"></span>
               <p class="pw-stat-val" data-gh-size>11.17 MiB</p>
               <p style="margin: 0; font-size: 14px; line-height: 1.45; color: var(--color-ink-muted);">Windows installer (<span data-gh-version>v0.3.2</span>)</p>
@@ -225,7 +228,7 @@
         </div>
 
         <div class="pw-why-grid">
-          <article style="padding: 28px; border-radius: var(--radius-lg); background: var(--color-sky-soft); display: flex; flex-direction: column; gap: 12px;">
+          <article class="pw-reveal" style="--pw-delay: 0ms; padding: 28px; border-radius: var(--radius-lg); background: var(--color-sky-soft); display: flex; flex-direction: column; gap: 12px;">
             <span class="pw-num-badge" style="background: var(--color-sky);">01</span>
             <div style="display: flex; flex-direction: column; gap: 6px;">
               <h3 class="pw-h3">Light on memory &amp; disk.</h3>
@@ -233,7 +236,7 @@
             </div>
           </article>
 
-          <article style="padding: 28px; border-radius: var(--radius-lg); background: var(--color-mint-soft); display: flex; flex-direction: column; gap: 12px;">
+          <article class="pw-reveal" style="--pw-delay: 90ms; padding: 28px; border-radius: var(--radius-lg); background: var(--color-mint-soft); display: flex; flex-direction: column; gap: 12px;">
             <span class="pw-num-badge" style="background: var(--color-mint);">02</span>
             <div style="display: flex; flex-direction: column; gap: 6px;">
               <h3 class="pw-h3">Private by design.</h3>
@@ -241,7 +244,7 @@
             </div>
           </article>
 
-          <article style="padding: 28px; border-radius: var(--radius-lg); background: var(--color-coral-soft); display: flex; flex-direction: column; gap: 12px;">
+          <article class="pw-reveal" style="--pw-delay: 180ms; padding: 28px; border-radius: var(--radius-lg); background: var(--color-coral-soft); display: flex; flex-direction: column; gap: 12px;">
             <span class="pw-num-badge" style="background: var(--color-coral);">03</span>
             <div style="display: flex; flex-direction: column; gap: 6px;">
               <h3 class="pw-h3">Smooth, responsive controls.</h3>
@@ -275,22 +278,22 @@
         </article>
 
         <div class="pw-feat-grid">
-          <div class="pw-feat-card">
+          <div class="pw-feat-card pw-reveal" style="--pw-delay: 0ms;">
             <span class="pw-dot-lg" style="background: var(--color-sky);" aria-hidden="true"></span>
             <h3 class="pw-h3">14 Charts &amp; Pivot Tables.</h3>
             <p style="margin: 0; font-size: 15px; line-height: 1.6; color: var(--color-ink-muted);">Auto, Column, Bar, Stacked Bar, Line, Area, Scatter, Pie, Donut, Heatmap, Pivot Table, offline Map, paginated Data Table, and KPI Cards with editable labels.</p>
           </div>
-          <div class="pw-feat-card">
+          <div class="pw-feat-card pw-reveal" style="--pw-delay: 80ms;">
             <span class="pw-dot-lg" style="background: var(--color-mint);" aria-hidden="true"></span>
             <h3 class="pw-h3">Color Themes, Legends &amp; Grids.</h3>
             <p style="margin: 0; font-size: 15px; line-height: 1.6; color: var(--color-ink-muted);">Six one-click color palettes (Default, Ocean, Warm, Forest, Mono, Vibrant), legend placement, custom series labels, and gridline or axis toggles from the right-click menu.</p>
           </div>
-          <div class="pw-feat-card">
+          <div class="pw-feat-card pw-reveal" style="--pw-delay: 160ms;">
             <span class="pw-dot-lg" style="background: var(--color-sun);" aria-hidden="true"></span>
             <h3 class="pw-h3">Flexible Dashboards &amp; Auto-Save.</h3>
             <p style="margin: 0; font-size: 15px; line-height: 1.6; color: var(--color-ink-muted);">Multi-sheet tabs with Tiled or Floating layouts, table widgets, cross-filtering, Full Screen mode (F11), and automatic session restore across restarts.</p>
           </div>
-          <div class="pw-feat-card">
+          <div class="pw-feat-card pw-reveal" style="--pw-delay: 240ms;">
             <span class="pw-dot-lg" style="background: var(--color-coral);" aria-hidden="true"></span>
             <h3 class="pw-h3">Joins, Formulas &amp; Export All Views.</h3>
             <p style="margin: 0; font-size: 15px; line-height: 1.6; color: var(--color-ink-muted);">Calculated fx fields, persistent Inner/Left/Right/Full joins in .plotway, .pwviz templates, Copy as Image, and PNG/SVG/PDF/CSV export for charts, tables, pivots, and KPIs.</p>
@@ -315,7 +318,7 @@
                   <span style="font-family: var(--font-mono); color: var(--color-ink);">312 ms</span>
                 </div>
                 <div style="height: 8px; border-radius: var(--radius-pill); background: var(--color-surface); border: 1px solid var(--color-border); overflow: hidden;">
-                  <div style="height: 100%; width: 100%; background: var(--color-sky); border-radius: var(--radius-pill);"></div>
+                  <div class="pw-bar-fill" style="--pw-w: 100%; height: 100%; background: var(--color-sky); border-radius: var(--radius-pill);"></div>
                 </div>
               </div>
               <div style="display: flex; flex-direction: column; gap: 6px;">
@@ -324,7 +327,7 @@
                   <span style="font-family: var(--font-mono); color: var(--color-ink);">51-77 ms</span>
                 </div>
                 <div style="height: 8px; border-radius: var(--radius-pill); background: var(--color-surface); border: 1px solid var(--color-border); overflow: hidden;">
-                  <div style="height: 100%; width: 25%; background: var(--color-mint); border-radius: var(--radius-pill);"></div>
+                  <div class="pw-bar-fill" style="--pw-w: 25%; height: 100%; background: var(--color-mint); border-radius: var(--radius-pill);"></div>
                 </div>
               </div>
               <div style="display: flex; flex-direction: column; gap: 6px;">
@@ -333,7 +336,7 @@
                   <span style="font-family: var(--font-mono); color: var(--color-ink);">46 ms</span>
                 </div>
                 <div style="height: 8px; border-radius: var(--radius-pill); background: var(--color-surface); border: 1px solid var(--color-border); overflow: hidden;">
-                  <div style="height: 100%; width: 15%; background: var(--color-sun); border-radius: var(--radius-pill);"></div>
+                  <div class="pw-bar-fill" style="--pw-w: 15%; height: 100%; background: var(--color-sun); border-radius: var(--radius-pill);"></div>
                 </div>
               </div>
             </div>
@@ -416,7 +419,7 @@
     <section aria-label="Call to action">
       <div class="pw-section-box" style="padding-bottom: clamp(56px, 8vw, 88px);">
         <div class="pw-panel" style="padding: clamp(36px, 5vw, 60px); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 20px;">
-          <svg width="116" height="58" viewBox="0 0 116 58" fill="none" aria-hidden="true">
+          <svg class="pw-mini-mascot" width="116" height="58" viewBox="0 0 116 58" fill="none" aria-hidden="true">
             <rect x="6" y="24" width="28" height="30" rx="11" fill="#facc15"></rect>
             <circle cx="15" cy="37" r="2.2" fill="#17171a"></circle>
             <circle cx="25" cy="37" r="2.2" fill="#17171a"></circle>
@@ -466,24 +469,110 @@
   <script src="/assets/site.js" defer></script>
   <script>
     (function () {
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      // 1. Interactive screenshot carousel with distinct visuals & cross-fade
       const slides = [
-        { header: "Plotway Workspace · 01 / 03", caption: "01 · Data Pane, shelf builder & 14-chart picker" },
-        { header: "Plotway Dashboards · 02 / 03", caption: "02 · Multi-sheet dashboards, cross-filtering & export all views" },
-        { header: "Plotway Connectors · 03 / 03", caption: "03 · CSV import preview, Excel, Parquet & read-only SQLite / PostgreSQL / MySQL" }
+        {
+          header: "Plotway Workspace · 01 / 03",
+          caption: "01 · Data Pane, shelf builder & 14-chart picker",
+          src: "/assets/plotway-workspace.png",
+          alt: "Plotway desktop workspace showing the Data Pane, shelf builder, and 14-chart picker"
+        },
+        {
+          header: "Plotway Dashboards · 02 / 03",
+          caption: "02 · Multi-sheet dashboards, cross-filtering & export all views",
+          src: "/assets/slide-dashboards.svg",
+          alt: "Plotway dashboard view showing KPI cards, regional bar chart, trend line, and orders table widget"
+        },
+        {
+          header: "Plotway Connectors · 03 / 03",
+          caption: "03 · CSV import preview, Excel, Parquet & read-only SQLite / PostgreSQL / MySQL",
+          src: "/assets/slide-connectors.svg",
+          alt: "Plotway CSV import preview modal alongside SQLite, PostgreSQL, MySQL, and planned DuckDB connector cards"
+        }
       ];
+      // Preload slide images so transitions feel instant
+      slides.forEach((s) => { const im = new Image(); im.src = s.src; });
+
       let idx = 0;
+      let timer = null;
+      const img = document.getElementById("pw-slide-img");
       const header = document.getElementById("pw-slide-header");
       const caption = document.getElementById("pw-slide-caption");
       const dots = Array.from(document.querySelectorAll(".pw-tab-dot"));
-      const render = (next) => {
+      const carousel = document.querySelector(".pw-carousel-row");
+
+      const applySlide = (next) => {
         idx = (next + slides.length) % slides.length;
-        if (header) header.textContent = slides[idx].header;
-        if (caption) caption.textContent = slides[idx].caption;
+        const s = slides[idx];
+        if (header) header.textContent = s.header;
+        if (caption) caption.textContent = s.caption;
         dots.forEach((d, i) => d.setAttribute("aria-selected", i === idx ? "true" : "false"));
+        if (!img) return;
+        if (reduced) {
+          img.src = s.src;
+          img.alt = s.alt;
+          return;
+        }
+        img.classList.add("is-switching");
+        window.setTimeout(() => {
+          img.src = s.src;
+          img.alt = s.alt;
+          img.classList.remove("is-switching");
+        }, 180);
       };
-      document.getElementById("pw-prev-slide")?.addEventListener("click", () => render(idx - 1));
-      document.getElementById("pw-next-slide")?.addEventListener("click", () => render(idx + 1));
-      dots.forEach((d) => d.addEventListener("click", () => render(Number(d.dataset.slide || 0))));
+
+      const startAuto = () => {
+        if (reduced) return;
+        stopAuto();
+        timer = window.setInterval(() => applySlide(idx + 1), 5200);
+      };
+      const stopAuto = () => {
+        if (timer) { window.clearInterval(timer); timer = null; }
+      };
+
+      document.getElementById("pw-prev-slide")?.addEventListener("click", () => { applySlide(idx - 1); startAuto(); });
+      document.getElementById("pw-next-slide")?.addEventListener("click", () => { applySlide(idx + 1); startAuto(); });
+      dots.forEach((d) => d.addEventListener("click", () => { applySlide(Number(d.dataset.slide || 0)); startAuto(); }));
+      carousel?.addEventListener("mouseenter", stopAuto);
+      carousel?.addEventListener("mouseleave", startAuto);
+      carousel?.addEventListener("focusin", stopAuto);
+      carousel?.addEventListener("focusout", startAuto);
+      startAuto();
+
+      // 2. Scroll reveal + progress bar fills + animated counters
+      const animateCounter = (el) => {
+        if (reduced || el.dataset.counted === "1") return;
+        el.dataset.counted = "1";
+        const target = Number(el.dataset.countTo || 0);
+        const suffix = el.dataset.countSuffix || "";
+        const duration = 900;
+        const start = performance.now();
+        const step = (now) => {
+          const t = Math.min(1, (now - start) / duration);
+          const eased = 1 - Math.pow(1 - t, 3);
+          el.textContent = Math.round(target * eased) + suffix;
+          if (t < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      };
+
+      const targets = Array.from(document.querySelectorAll(".pw-reveal, .pw-bar-fill, [data-count-to]"));
+      if (reduced || !("IntersectionObserver" in window)) {
+        targets.forEach((el) => el.classList.add("is-visible"));
+      } else {
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const el = entry.target;
+            el.classList.add("is-visible");
+            if (el.hasAttribute("data-count-to")) animateCounter(el);
+            io.unobserve(el);
+          });
+        }, { threshold: 0.16, rootMargin: "0px 0px -30px 0px" });
+        targets.forEach((el) => io.observe(el));
+      }
     })();
   </script>
 </body>

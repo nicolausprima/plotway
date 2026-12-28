@@ -973,3 +973,149 @@ html {
     transform: none;
   }
 }
+
+/* Playful Motion Layer (v0.3.2) */
+@keyframes pwFloatLeft {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-12px) rotate(1.5deg); }
+}
+
+@keyframes pwFloatRight {
+  0%, 100% { transform: translateY(0) rotate(1.5deg); }
+  50% { transform: translateY(-14px) rotate(-1.5deg); }
+}
+
+@keyframes pwBobMini {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes pwFadeUp {
+  from { opacity: 0; transform: translateY(22px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes pwPopIn {
+  0% { opacity: 0; transform: scale(0.9) translateY(14px); }
+  70% { opacity: 1; transform: scale(1.02) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes pwPulseDot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.7; }
+}
+
+.pw-float-left {
+  animation: pwFloatLeft 6s ease-in-out infinite;
+  filter: drop-shadow(0 18px 28px rgba(23, 23, 26, 0.08));
+}
+
+.pw-float-right {
+  animation: pwFloatRight 6.8s ease-in-out infinite;
+  filter: drop-shadow(0 18px 28px rgba(23, 23, 26, 0.08));
+}
+
+.pw-mini-mascot {
+  animation: pwBobMini 3.4s ease-in-out infinite;
+}
+
+.pw-pulse {
+  animation: pwPulseDot 2.2s ease-in-out infinite;
+}
+
+.pw-hero-enter {
+  opacity: 0;
+  animation: pwPopIn 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pw-hero-enter-d1 { animation-delay: 80ms; }
+.pw-hero-enter-d2 { animation-delay: 160ms; }
+.pw-hero-enter-d3 { animation-delay: 240ms; }
+
+/* Scroll reveal */
+.pw-reveal {
+  opacity: 0;
+  transform: translateY(24px) scale(0.985);
+  transition:
+    opacity 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--pw-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.pw-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* Tactile hover lifts */
+.pw-pill {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease, box-shadow 220ms ease;
+}
+
+.pw-pill:hover {
+  transform: translateY(-2px);
+}
+
+.pw-pill-brand:hover {
+  box-shadow: 0 10px 22px rgba(23, 23, 26, 0.16);
+}
+
+.pw-stat-card,
+.pw-feat-card,
+.pw-why-grid article {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease, border-color 240ms ease;
+}
+
+.pw-stat-card:hover,
+.pw-feat-card:hover,
+.pw-why-grid article:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 16px 32px rgba(23, 23, 26, 0.07);
+}
+
+/* Carousel crossfade */
+.pw-slide-img {
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pw-slide-img.is-switching {
+  opacity: 0;
+  transform: scale(0.985);
+}
+
+/* Progress bar animation */
+.pw-bar-fill {
+  width: 0 !important;
+  transition: width 950ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pw-bar-fill.is-visible {
+  width: var(--pw-w, 100%) !important;
+}
+
+.pw-faq details[open] p {
+  animation: pwFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pw-float-left,
+  .pw-float-right,
+  .pw-mini-mascot,
+  .pw-pulse,
+  .pw-hero-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .pw-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .pw-bar-fill {
+    width: var(--pw-w, 100%) !important;
+    transition: none !important;
+  }
+}
