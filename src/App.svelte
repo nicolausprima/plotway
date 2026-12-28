@@ -4,6 +4,7 @@
   import {
     cacheDatasetParquet,
     cancelQuery,
+    createJoinDataset,
     downloadAndInstallUpdate,
     executeViz,
     exportData,
@@ -40,6 +41,7 @@
     type PlotwayVizTemplate,
     type ProjectDashboard,
     type ProjectFile,
+    type ProjectJoinDef,
     type ShelfItem,
     type TablePage,
     type VizResult,
@@ -84,6 +86,7 @@
 
   let datasets = $state<DatasetMeta[]>([]);
   let datasetQueries = $state<Record<string, string>>({});
+  let datasetJoins = $state<Record<string, ProjectJoinDef>>({});
   let activeDatasetId = $state("");
 
   // Multi-sheet + Dashboard state
@@ -113,7 +116,10 @@
   let queryError = $state<{ message: string; detail?: string } | null>(null);
   let activeRequestId = $state<string | null>(null);
   let queryTimer: ReturnType<typeof setTimeout> | null = null;
-  let canvasRef = $state<{ exportChartUrl: (t: "png" | "svg") => string | null } | null>(null);
+  let canvasRef = $state<{
+    exportChartUrl: (t: "png" | "svg") => string | null;
+    exportViewCsv: () => string | null;
+  } | null>(null);
 
   // UI & Modal state
   let inspectorOpen = $state(true);
@@ -549,6 +555,7 @@
       if (fromWelcome || isSampleWorkspace) {
         datasets = [meta];
         datasetQueries = {};
+        datasetJoins = {};
         activeDatasetId = meta.id;
         sheets = [{ id: "sheet_1", name: "Sheet 1", spec: next }];
         activeTab = "sheet_1";
@@ -604,6 +611,7 @@
       tablePage = null;
       queryError = null;
       datasetQueries = {};
+      datasetJoins = {};
       savedDashboard = undefined;
       const meta = await loadSampleDataset();
       const isSampleDs = (d: DatasetMeta) =>
@@ -813,6 +821,11 @@
         delete rest[id];
         datasetQueries = rest;
       }
+      if (id in datasetJoins) {
+        const restJoins = { ...datasetJoins };
+        delete restJoins[id];
+        datasetJoins = restJoins;
+      }
       const nextId = datasets[0]?.id ?? "";
       const activeSheetAffected =
         activeDatasetId === id || (!isDashboard && spec.dataset_id === id);
@@ -867,6 +880,10 @@
               ...(isDb && q ? { query: q } : {}),
             };
           }),
+        joins: datasets
+          .filter((d) => d.source_format === "join")
+          .map((d) => datasetJoins[d.id])
+          .filter((j): j is ProjectJoinDef => Boolean(j)),
         sheets: sheets.map((s) => ({
           id: s.id,
           name: s.name,
@@ -915,6 +932,7 @@
       tablePage = null;
       queryError = null;
       datasetQueries = {};
+      datasetJoins = {};
 
       const idMap = new Map<string, string>();
       const loaded: DatasetMeta[] = [];
@@ -954,8 +972,54 @@
         }
       }
 
+      const nextJoins: Record<string, ProjectJoinDef> = {};
+      let pendingJoins = [...(proj.joins ?? [])];
+      while (pendingJoins.length > 0) {
+        const stillPending: ProjectJoinDef[] = [];
+        let progressed = false;
+        for (const j of pendingJoins) {
+          const newLeftId = idMap.get(j.left_id);
+          const newRightId = idMap.get(j.right_id);
+          if (newLeftId && newRightId) {
+            try {
+              const meta = await createJoinDataset(
+                newLeftId,
+                newRightId,
+                j.left_key,
+                j.right_key,
+                j.kind,
+                j.name
+              );
+              idMap.set(j.id, meta.id);
+              loaded.push(meta);
+              nextJoins[meta.id] = {
+                ...j,
+                id: meta.id,
+                left_id: newLeftId,
+                right_id: newRightId,
+              };
+              progressed = true;
+            } catch (joinErr) {
+              const formatted = formatIpcError(joinErr);
+              warnings.push(`Failed to rebuild join '${j.name}': ${formatted.message}`);
+              progressed = true;
+            }
+          } else {
+            stillPending.push(j);
+          }
+        }
+        if (!progressed) {
+          for (const j of stillPending) {
+            warnings.push(`Join '${j.name}' skipped (missing source dataset or cyclic dependency).`);
+          }
+          break;
+        }
+        pendingJoins = stillPending;
+      }
+
       datasets = loaded;
       datasetQueries = nextQueries;
+      datasetJoins = nextJoins;
 
       let unlinkedCount = 0;
       const restoredSheets: SheetState[] = proj.sheets.map((s) => {
@@ -1063,7 +1127,7 @@
       } else {
         const url = canvasRef?.exportChartUrl(fmt);
         if (!url) {
-          showToast("Image export is only available for chart views.");
+          showToast("Image export is not available for the current view.");
           return;
         }
         if (fmt === "svg") {
@@ -1100,6 +1164,67 @@
         }
       }
       showToast(`Export ${fmt.toUpperCase()} completed`);
+    } catch (err) {
+      queryError = formatIpcError(err);
+    }
+  }
+
+  async function handleCopyImage() {
+    exportMenuOpen = false;
+    if (!activeDatasetId || isDashboard) {
+      showToast("Open a sheet view to copy an image.");
+      return;
+    }
+    const url = canvasRef?.exportChartUrl("png");
+    if (!url) {
+      showToast("Image copy is not available for the current view.");
+      return;
+    }
+    try {
+      let blob: Blob;
+      const commaIdx = url.indexOf(",");
+      if (url.startsWith("data:") && commaIdx >= 0) {
+        const header = url.slice(0, commaIdx);
+        const payload = url.slice(commaIdx + 1);
+        const mimeMatch = header.match(/^data:([^;,]+)/);
+        const mime = mimeMatch ? mimeMatch[1] : "image/png";
+        if (header.includes(";base64")) {
+          const binary = atob(payload);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i += 1) {
+            bytes[i] = binary.charCodeAt(i);
+          }
+          blob = new Blob([bytes], { type: mime });
+        } else {
+          blob = new Blob([decodeURIComponent(payload)], { type: mime });
+        }
+      } else {
+        blob = await fetch(url).then((r) => r.blob());
+      }
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      showToast("Copied image to clipboard");
+    } catch (err) {
+      const formatted = formatIpcError(err);
+      showToast(`Copy image failed: ${formatted.message}`);
+    }
+  }
+
+  async function handleExportViewCsv() {
+    exportMenuOpen = false;
+    if (!activeDatasetId || isDashboard) {
+      showToast("Open a sheet view to export view CSV.");
+      return;
+    }
+    const csv = canvasRef?.exportViewCsv();
+    if (!csv) {
+      showToast("No view data available to export.");
+      return;
+    }
+    try {
+      const path = await pickExportFile(`${activeSheet.name}-view.csv`, "csv");
+      if (!path) return;
+      await saveTextFile(path, csv);
+      showToast("Export View CSV completed");
     } catch (err) {
       queryError = formatIpcError(err);
     }
@@ -1177,7 +1302,10 @@
     showToast(`Calculated field '${name}' removed`);
   }
 
-  function handleJoined(meta: DatasetMeta) {
+  function handleJoinCreated(meta: DatasetMeta, joinDef?: ProjectJoinDef) {
+    if (joinDef) {
+      datasetJoins = { ...datasetJoins, [meta.id]: joinDef };
+    }
     datasets = [...datasets, meta];
     activeDatasetId = meta.id;
     commitSpec(createEmptySpec(meta.id), false);
@@ -1509,9 +1637,11 @@
         {#if exportMenuOpen}
           <div class="export-menu">
             <button type="button" onclick={() => handleExport("csv")}>Export CSV</button>
+            <button type="button" onclick={handleExportViewCsv}>Export View CSV</button>
             <button type="button" onclick={() => handleExport("parquet")}>Export Parquet</button>
-            <button type="button" onclick={() => handleExport("png")}>Export PNG (Chart)</button>
-            <button type="button" onclick={() => handleExport("svg")}>Export SVG (Chart)</button>
+            <button type="button" onclick={() => handleExport("png")}>Export PNG</button>
+            <button type="button" onclick={() => handleExport("svg")}>Export SVG</button>
+            <button type="button" onclick={handleCopyImage}>Copy as Image</button>
             <button type="button" onclick={() => handleExport("pdf")}>Export PDF (Print)</button>
             <button type="button" onclick={() => handleExport("pwviz")}>Export Template (.pwviz)</button>
             <button type="button" onclick={handleImportTemplate}>Import Template (.pwviz)</button>
@@ -2109,7 +2239,7 @@
 {#if showJoinModal}
   <JoinModal
     {datasets}
-    onJoined={handleJoined}
+    onCreated={handleJoinCreated}
     onClose={() => (showJoinModal = false)}
   />
 {/if}
@@ -2275,6 +2405,16 @@
     >
       <span>Export PDF</span>
       <span class="ctx-key">Ctrl+P</span>
+    </button>
+    <button
+      type="button"
+      disabled={!activeDataset || isDashboard}
+      onclick={() => {
+        appMenu = null;
+        handleCopyImage();
+      }}
+    >
+      <span>Copy as Image</span>
     </button>
     {#if !isDashboard && vizResult}
       {@const legendOn = spec.options?.show_legend ?? ((vizResult.columns.filter((c) => c.role === "measure").length > 1) || spec.chart_type === "pie" || spec.chart_type === "donut")}
