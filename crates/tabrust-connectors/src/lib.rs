@@ -13,6 +13,7 @@ mod mysql_loader;
 use std::path::Path;
 use tabrust_core::{CoreError, DatasetEntry};
 
+pub use csv_loader::{load_csv_with_options, preview_csv, CsvImportOptions, CsvPreview};
 pub use db::{enabled_db_drivers, load_db_query, sanitize_connection_url, validate_readonly_sql};
 
 pub fn supported_formats() -> &'static [&'static str] {

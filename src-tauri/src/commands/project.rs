@@ -1,5 +1,7 @@
 use std::fs;
+use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager};
 use tabrust_core::{CoreError, IpcError, JoinKind, VizSpec};
 
 fn default_project_version() -> u32 {
@@ -91,8 +93,7 @@ pub struct ProjectFile {
     pub dashboard: Option<ProjectDashboard>,
 }
 
-#[tauri::command]
-pub fn save_project(path: String, mut project: ProjectFile) -> Result<(), IpcError> {
+fn sanitize_project_for_disk(project: &mut ProjectFile) {
     for ds in &mut project.datasets {
         let fmt = ds.format.to_ascii_lowercase();
         let is_db = ds.driver.is_some()
@@ -101,6 +102,21 @@ pub fn save_project(path: String, mut project: ProjectFile) -> Result<(), IpcErr
             ds.path = tabrust_connectors::sanitize_connection_url(&ds.path);
         }
     }
+}
+
+fn autosave_path(app: &AppHandle) -> Result<PathBuf, CoreError> {
+    let dir = app
+        .path()
+        .app_local_data_dir()
+        .unwrap_or_else(|_| std::env::temp_dir().join("plotway"));
+    fs::create_dir_all(&dir)
+        .map_err(|e| CoreError::io("Failed to create autosave directory.", Some(e.to_string())))?;
+    Ok(dir.join("autosave.plotway"))
+}
+
+#[tauri::command]
+pub fn save_project(path: String, mut project: ProjectFile) -> Result<(), IpcError> {
+    sanitize_project_for_disk(&mut project);
     let json = serde_json::to_string_pretty(&project)
         .map_err(|e| IpcError::from(CoreError::io("Failed to serialize project.", Some(e.to_string()))))?;
     fs::write(&path, json)
@@ -113,6 +129,42 @@ pub fn load_project(path: String) -> Result<ProjectFile, IpcError> {
         .map_err(|e| IpcError::from(CoreError::io("Failed to read .plotway file.", Some(e.to_string()))))?;
     serde_json::from_str::<ProjectFile>(&raw)
         .map_err(|e| IpcError::from(CoreError::validation(format!("Invalid .plotway format: {e}"))))
+}
+
+#[tauri::command]
+pub fn save_autosave(app: AppHandle, mut project: ProjectFile) -> Result<(), IpcError> {
+    sanitize_project_for_disk(&mut project);
+    let target = autosave_path(&app).map_err(IpcError::from)?;
+    let tmp = target.with_extension("plotway.tmp");
+    let json = serde_json::to_string_pretty(&project)
+        .map_err(|e| IpcError::from(CoreError::io("Failed to serialize autosave.", Some(e.to_string()))))?;
+    fs::write(&tmp, json)
+        .map_err(|e| IpcError::from(CoreError::io("Failed to write autosave temp file.", Some(e.to_string()))))?;
+    fs::rename(&tmp, &target)
+        .map_err(|e| IpcError::from(CoreError::io("Failed to finalize autosave file.", Some(e.to_string()))))
+}
+
+#[tauri::command]
+pub fn load_autosave(app: AppHandle) -> Result<Option<ProjectFile>, IpcError> {
+    let target = autosave_path(&app).map_err(IpcError::from)?;
+    if !target.exists() {
+        return Ok(None);
+    }
+    let raw = fs::read_to_string(&target)
+        .map_err(|e| IpcError::from(CoreError::io("Failed to read autosave file.", Some(e.to_string()))))?;
+    let proj = serde_json::from_str::<ProjectFile>(&raw)
+        .map_err(|e| IpcError::from(CoreError::validation(format!("Invalid autosave format: {e}"))))?;
+    Ok(Some(proj))
+}
+
+#[tauri::command]
+pub fn clear_autosave(app: AppHandle) -> Result<(), IpcError> {
+    let target = autosave_path(&app).map_err(IpcError::from)?;
+    if target.exists() {
+        fs::remove_file(&target)
+            .map_err(|e| IpcError::from(CoreError::io("Failed to clear autosave file.", Some(e.to_string()))))?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

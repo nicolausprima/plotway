@@ -1,9 +1,78 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tabrust_core::{CoreError, DatasetMeta, IpcError, TablePage};
 
 use crate::state::AppState;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct CsvImportOptionsDto {
+    #[serde(default)]
+    pub delimiter: Option<String>,
+    #[serde(default)]
+    pub has_header: Option<bool>,
+    #[serde(default)]
+    pub encoding: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CsvPreviewDto {
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<String>>,
+    pub detected_delimiter: String,
+}
+
+impl From<CsvImportOptionsDto> for tabrust_connectors::CsvImportOptions {
+    fn from(dto: CsvImportOptionsDto) -> Self {
+        Self {
+            delimiter: dto.delimiter,
+            has_header: dto.has_header,
+            encoding: dto.encoding,
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn preview_csv_import(
+    path: String,
+    options: Option<CsvImportOptionsDto>,
+    max_rows: Option<usize>,
+) -> Result<CsvPreviewDto, IpcError> {
+    let opts: tabrust_connectors::CsvImportOptions = options.unwrap_or_default().into();
+    let lim = max_rows.unwrap_or(8);
+    tauri::async_runtime::spawn_blocking(move || -> Result<CsvPreviewDto, CoreError> {
+        let preview = tabrust_connectors::preview_csv(Path::new(&path), &opts, lim)?;
+        Ok(CsvPreviewDto {
+            columns: preview.columns,
+            rows: preview.rows,
+            detected_delimiter: preview.detected_delimiter,
+        })
+    })
+    .await
+    .map_err(|e| IpcError::from(CoreError::io("CSV preview task failed.", Some(e.to_string()))))?
+    .map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub async fn load_csv_with_options(
+    path: String,
+    options: CsvImportOptionsDto,
+    state: State<'_, AppState>,
+) -> Result<DatasetMeta, IpcError> {
+    let registry = Arc::clone(&state.registry);
+    let opts: tabrust_connectors::CsvImportOptions = options.into();
+    tauri::async_runtime::spawn_blocking(move || -> Result<DatasetMeta, CoreError> {
+        let entry = tabrust_connectors::load_csv_with_options(Path::new(&path), &opts)?;
+        let mut reg = registry
+            .write()
+            .map_err(|_| CoreError::io("Failed to lock dataset registry.", None))?;
+        Ok(reg.insert(entry))
+    })
+    .await
+    .map_err(|e| IpcError::from(CoreError::io("CSV import task failed.", Some(e.to_string()))))?
+    .map_err(IpcError::from)
+}
 
 const SAMPLE_RETAIL_CSV: &str = include_str!("../../data/sample_retail_sales.csv");
 
