@@ -1,181 +1,193 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Architecture &amp; Benchmarks · Plotway</title>
-  <meta name="description" content="Explore Plotway's three-layer architecture, benchmark numbers, development roadmap, and local-first security design." />
-  <meta property="og:url" content="https://plotway.vercel.app/architecture" />
+  <title>Architecture - Plotway</title>
+  <meta name="description" content="Plotway's three-layer architecture built with Svelte 5, Tauri v2, Rust, and Polars." />
+  <meta property="og:title" content="Architecture - Plotway" />
   <meta property="og:image" content="https://plotway.vercel.app/assets/plotway-workspace.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="theme-color" content="#f8fafc" />
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
-  <link rel="preload" href="/design-systems/tilework/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="/design-systems/tilework/fonts/doto-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/theme.css" />
   <link rel="stylesheet" href="/assets/site.css" />
+  <style>
+    .pw-page { width: 100%; box-sizing: border-box; background: var(--color-surface); color: var(--color-ink); font-family: var(--font-body); overflow-x: hidden; margin: 0; }
+    .pw-header-inner { box-sizing: border-box; max-width: var(--page-max-width); margin: 0 auto; padding: 20px var(--space-md); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
+    .pw-brand { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; color: var(--color-ink); text-decoration: none; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: 19px; letter-spacing: -0.02em; flex: none; }
+    .pw-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin-left: 16px; font-size: 15px; font-weight: var(--font-weight-medium); color: var(--color-ink-muted); }
+    .pw-nav a { display: inline-flex; align-items: center; min-height: 40px; color: var(--color-ink-muted); text-decoration: none; }
+    .pw-nav a:hover, .pw-nav a.is-active { color: var(--color-ink); }
+    .pw-nav a.is-active { text-decoration: underline; text-underline-offset: 4px; }
+    .pw-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; }
+    .pw-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 18px; border-radius: var(--radius-pill); font-size: 14px; font-weight: var(--font-weight-medium); text-decoration: none; white-space: nowrap; }
+    .pw-pill-lg { min-height: 46px; padding: 0 24px; font-size: 15px; }
+    .pw-pill-soft { background: var(--color-surface-strong); color: var(--color-ink); }
+    .pw-pill-brand { background: var(--color-brand); color: var(--color-on-brand); }
+    .pw-section-box { box-sizing: border-box; max-width: var(--page-max-width); margin: 0 auto; padding: 0 var(--space-md) clamp(48px, 7vw, 80px); }
+    .pw-footer { width: 100%; box-sizing: border-box; border-top: 1px solid var(--color-border); }
+    .pw-footer-inner { box-sizing: border-box; max-width: var(--page-max-width); margin: 0 auto; padding: 24px var(--space-md); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg); }
+    @media (max-width: 900px) {
+      .pw-nav { margin-left: 0; gap: 2px 16px; }
+      .pw-header-actions { margin-left: 0; }
+    }
+  </style>
 </head>
-<body>
-  <header class="site-header" aria-label="Main navigation">
-    <div class="container nav-inner">
-      <a class="brand-link" href="/" aria-label="Plotway home">
-        <img src="/assets/logo.svg" width="28" height="28" alt="Plotway logo" />
+<body class="pw-page">
+  <header aria-label="Main navigation">
+    <div class="pw-header-inner">
+      <a href="/" class="pw-brand" aria-label="Plotway home">
+        <img src="/assets/logo.svg" width="26" height="26" alt="Plotway logo" style="display: block; flex: none;" />
         <span>Plotway</span>
       </a>
-
-      <nav class="nav-links" id="nav-menu" aria-label="Page menu">
+      <nav class="pw-nav" aria-label="Page menu">
         <a href="/#performance">Performance</a>
         <a href="/#why">Why Plotway</a>
         <a href="/#features">Features</a>
         <a href="/#faq">FAQ</a>
-        <a href="/quick-start">Quick Start</a>
-        <a class="active" href="/architecture">Architecture</a>
+        <a href="/architecture" class="is-active">Architecture</a>
       </nav>
-
-      <a
-        class="btn btn-accent btn-sm nav-cta"
-        data-gh-download
-        href="https://github.com/nicolausprima/plotway/releases/download/v0.3.2/Plotway_0.3.2_x64-setup.exe"
-      >
-        Download <span class="btn-meta" data-gh-version>v0.3.2</span>
-      </a>
-
-      <button class="nav-toggle" type="button" aria-label="Open menu" aria-controls="nav-menu" aria-expanded="false">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <path d="M4 7h16M4 12h16M4 17h16" />
-        </svg>
-      </button>
+      <div class="pw-header-actions">
+        <a href="/quick-start" class="pw-pill pw-pill-soft">Quick Start</a>
+        <a
+          class="pw-pill pw-pill-brand"
+          data-gh-download
+          href="https://github.com/nicolausprima/plotway/releases/download/v0.3.2/Plotway_0.3.2_x64-setup.exe"
+        >Download <span data-gh-version>v0.3.2</span></a>
+      </div>
     </div>
   </header>
 
   <main>
-    <section class="section section-tight" aria-label="Architecture intro">
-      <div class="container reveal" style="max-width: 780px; margin-inline: auto; margin-left: max(0px, calc((100% - var(--page-max-width)) / 2)); display: flex; flex-direction: column; gap: 16px;">
-        <p class="eyebrow">
-          <span class="eyebrow-dot" aria-hidden="true"></span>
-          <span>Technical Overview · Rust, Polars &amp; Tauri v2</span>
-        </p>
-        <h1 class="hero-title" style="font-size: clamp(36px, 5vw, 62px);">Simple, lightweight architecture behind every click.</h1>
-        <p class="hero-sub">A look at Plotway's three layers, system limits, release milestones, and local-first security model.</p>
-      </div>
-    </section>
-
-    <section class="section section-tight" style="padding-top: 0;" aria-label="Architecture layers">
-      <div class="container card-grid-3">
-        <article class="card reveal">
-          <span class="caption" style="color: var(--color-brand);">Layer 1 · Interface</span>
-          <h2 class="h3">Svelte 5 + TypeScript + ECharts.</h2>
-          <p class="muted">Reactive workspace state, undo/redo history, Data Pane, shelf builder, chart canvas, dashboard grid, and styling inspector.</p>
-          <span class="caption" style="margin-top: auto; font-family: var(--font-mono);">src/components/ · src/lib/</span>
-        </article>
-        <article class="card reveal reveal-delay-1">
-          <span class="caption" style="color: var(--color-brand);">Layer 2 · Desktop Shell</span>
-          <h2 class="h3">Tauri v2 Shell.</h2>
-          <p class="muted">Handles async IPC, query cancellation, native file dialogs, <code>.plotway</code> &amp; <code>.pwviz</code> persistence, and safe external release links.</p>
-          <span class="caption" style="margin-top: auto; font-family: var(--font-mono);">src-tauri/src/commands/</span>
-        </article>
-        <article class="card reveal reveal-delay-2">
-          <span class="caption" style="color: var(--color-brand);">Layer 3 · Data Engine</span>
-          <h2 class="h3">Rust &amp; Polars Core.</h2>
-          <p class="muted">Schema inference, VizSpec compiler, expression parser, joins, and modular data connectors backed by Cargo feature flags.</p>
-          <span class="caption" style="margin-top: auto; font-family: var(--font-mono);">crates/</span>
-        </article>
-      </div>
-    </section>
-
-    <section class="section section-raised section-tight" aria-label="Key benchmarks and limits">
-      <div class="container reveal">
-        <p class="muted">Measured timings and built-in runtime limits.</p>
-        <div class="stats-grid">
-          <div class="stat-item">
-            <p class="stat-value" data-count="312" data-suffix=" ms">312 ms</p>
-            <p class="muted">Local 1M-row CSV load time (<code>perf_1m</code>).</p>
-          </div>
-          <div class="stat-item">
-            <p class="stat-value" data-count="10" data-suffix="K">10K</p>
-            <p class="muted">Default maximum buckets sent to the chart UI per query.</p>
-          </div>
-          <div class="stat-item">
-            <p class="stat-value" data-count="120" data-suffix=" ms">120 ms</p>
-            <p class="muted">IPC debounce when editing shelves rapidly.</p>
-          </div>
-          <div class="stat-item">
-            <p class="stat-value" data-count="250" data-suffix="K+">250K+</p>
-            <p class="muted">Row threshold that suggests one-click Parquet caching.</p>
-          </div>
+    <section aria-label="Architecture intro">
+      <div style="box-sizing: border-box; max-width: var(--page-max-width); margin: 0 auto; padding: clamp(40px, 6vw, 68px) var(--space-md) var(--space-xl); display: flex; flex-direction: column; align-items: center; text-align: center;">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 720px;">
+          <p style="margin: 0; font-size: 13px; font-weight: var(--font-weight-medium); color: var(--color-ink-muted); background: var(--color-surface-raised); border: 1px solid var(--color-border); padding: 6px 14px; border-radius: var(--radius-pill);">Technical Overview · Rust, Polars &amp; Tauri v2</p>
+          <h1 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: clamp(36px, 5vw, 56px); line-height: 1.05; letter-spacing: -0.03em; color: var(--color-ink);">Simple, lightweight architecture behind every click.</h1>
+          <p style="margin: 0; font-size: 17px; line-height: 1.55; color: var(--color-ink-muted); max-width: 580px;">A look at Plotway's three layers, system limits, release milestones, and local-first security model.</p>
         </div>
       </div>
     </section>
 
-    <section class="section section-tight" aria-label="Roadmap milestones">
-      <div class="container">
-        <div class="reveal" style="max-width: 720px; margin-bottom: var(--space-lg); display: flex; flex-direction: column; gap: 10px;">
-          <h2 class="h2">Development milestones.</h2>
-          <p class="lead">Phases 0 through 3 are complete and shipped as Windows x64 installers.</p>
-        </div>
+    <section aria-label="Architecture layers">
+      <div class="pw-section-box">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-md);">
+          <article style="box-sizing: border-box; padding: 28px; border-radius: var(--radius-lg); background: var(--color-sky-soft); display: flex; flex-direction: column; gap: 10px;">
+            <p style="margin: 0; font-size: 13px; font-weight: var(--font-weight-medium); color: var(--color-sky);">Layer 1 · Interface</p>
+            <h2 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: 20px; letter-spacing: -0.02em; color: var(--color-ink);">Svelte 5 + TypeScript + ECharts.</h2>
+            <p style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--color-ink-muted);">Reactive workspace state, undo/redo history, Data Pane, shelf builder, chart canvas, dashboard grid, and styling inspector.</p>
+            <span style="margin-top: auto; padding-top: 6px; font-family: var(--font-mono); font-size: 13px; color: var(--color-ink-faint);">src/components/ · src/lib/</span>
+          </article>
 
-        <div class="card-grid-4">
-          <article class="card reveal">
-            <span class="caption" style="color: var(--color-brand);">Phase 0 · Done</span>
-            <h3 class="h3">Foundation.</h3>
-            <p class="muted">Tauri v2 + Svelte 5 setup, Cargo workspace, compact shell, and baseline IPC contracts.</p>
+          <article style="box-sizing: border-box; padding: 28px; border-radius: var(--radius-lg); background: var(--color-mint-soft); display: flex; flex-direction: column; gap: 10px;">
+            <p style="margin: 0; font-size: 13px; font-weight: var(--font-weight-medium); color: var(--color-mint);">Layer 2 · Desktop Shell</p>
+            <h2 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: 20px; letter-spacing: -0.02em; color: var(--color-ink);">Tauri v2 Shell.</h2>
+            <p style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--color-ink-muted);">Handles async IPC, query cancellation, native file dialogs, auto-save session restore, .plotway/.pwviz persistence, and safe external links.</p>
+            <span style="margin-top: auto; padding-top: 6px; font-family: var(--font-mono); font-size: 13px; color: var(--color-ink-faint);">src-tauri/src/commands/</span>
           </article>
-          <article class="card reveal reveal-delay-1">
-            <span class="caption" style="color: var(--color-brand);">Phase 1 · Done</span>
-            <h3 class="h3">Core MVP.</h3>
-            <p class="muted">CSV/JSON/Excel loaders, automatic schema inference, drag-and-drop shelves, core charts, and <code>.plotway</code> files.</p>
-          </article>
-          <article class="card reveal reveal-delay-2">
-            <span class="caption" style="color: var(--color-brand);">Phase 2 · Done</span>
-            <h3 class="h3">DB &amp; Dashboards.</h3>
-            <p class="muted">Read-only SQLite, Pivot &amp; Heatmap views, Tiled/Floating dashboards, cross-filtering, calculated fields, and joins.</p>
-          </article>
-          <article class="card reveal reveal-delay-3">
-            <span class="caption" style="color: var(--color-brand);">Phase 3 · Done (<span data-gh-version>v0.3.2</span>)</span>
-            <h3 class="h3">Polish &amp; Releases.</h3>
-            <p class="muted">GitHub Actions CI/CD, Parquet cache, <code>.pwviz</code> templates, color themes, legend &amp; grid controls, and update alerts.</p>
+
+          <article style="box-sizing: border-box; padding: 28px; border-radius: var(--radius-lg); background: var(--color-coral-soft); display: flex; flex-direction: column; gap: 10px;">
+            <p style="margin: 0; font-size: 13px; font-weight: var(--font-weight-medium); color: var(--color-coral);">Layer 3 · Data Engine</p>
+            <h2 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: 20px; letter-spacing: -0.02em; color: var(--color-ink);">Rust &amp; Polars Core.</h2>
+            <p style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--color-ink-muted);">Schema inference, VizSpec compiler, expression parser, joins, CSV transcoding/preview, and modular DB connectors backed by Cargo flags.</p>
+            <span style="margin-top: auto; padding-top: 6px; font-family: var(--font-mono); font-size: 13px; color: var(--color-ink-faint);">crates/</span>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="section" aria-label="Security principles">
-      <div class="container">
-        <div class="card card-lg reveal">
-          <div class="split-card-row" style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-xl);">
-            <div style="flex: 1 1 260px; min-width: 0; width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 12px;">
-              <h2 class="h2" style="font-size: clamp(28px, 3.8vw, 42px);">Security built in from day one.</h2>
-              <p class="muted">All datasets stay local and are protected by strict expression parsing, read-only SQL guards, and a tight Content Security Policy.</p>
+    <section aria-label="Key benchmarks and limits">
+      <div class="pw-section-box">
+        <div style="box-sizing: border-box; padding: clamp(28px, 4vw, 44px); border-radius: var(--radius-lg); background: var(--color-surface-raised); border: 1px solid var(--color-border);">
+          <p style="margin: 0; font-size: 15px; font-weight: var(--font-weight-medium); color: var(--color-ink-muted); text-align: center;">Measured timings and built-in runtime limits.</p>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--space-md); margin-top: var(--space-lg);">
+            <div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 20px; border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border);">
+              <p style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: clamp(30px, 3.4vw, 42px); line-height: 1.05; letter-spacing: -0.03em; color: var(--color-ink);">312 ms</p>
+              <p style="margin: 0; font-size: 14px; color: var(--color-ink-muted);">Local 1M-row CSV load time</p>
             </div>
-            <ul style="list-style: none; margin: 0; padding: 0; flex: 1 1 360px; max-width: 520px; display: flex; flex-direction: column; gap: 12px; font-size: var(--text-body-sm); color: var(--color-ink-muted);">
-              <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">No telemetry, no analytics, and no dataset uploads. The only network request checks GitHub Releases once on startup for update notifications.</li>
-              <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">Calculated fields compile via a strict recursive-descent parser directly into Polars expressions (no <code>eval</code>).</li>
-              <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">Read-only SQL guard limits database queries to <code>SELECT</code> and <code>WITH</code> statements.</li>
-              <li>External release links are strictly allowlisted to the official Plotway GitHub repository. MIT Licensed.</li>
-            </ul>
+            <div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 20px; border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border);">
+              <p style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: clamp(30px, 3.4vw, 42px); line-height: 1.05; letter-spacing: -0.03em; color: var(--color-ink);">10K</p>
+              <p style="margin: 0; font-size: 14px; color: var(--color-ink-muted);">Default max chart buckets</p>
+            </div>
+            <div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 20px; border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border);">
+              <p style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: clamp(30px, 3.4vw, 42px); line-height: 1.05; letter-spacing: -0.03em; color: var(--color-ink);">120 ms</p>
+              <p style="margin: 0; font-size: 14px; color: var(--color-ink-muted);">Shelf editing IPC debounce</p>
+            </div>
+            <div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 20px; border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border);">
+              <p style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: clamp(30px, 3.4vw, 42px); line-height: 1.05; letter-spacing: -0.03em; color: var(--color-ink);">250K+</p>
+              <p style="margin: 0; font-size: 14px; color: var(--color-ink-muted);">Parquet cache row threshold</p>
+            </div>
           </div>
         </div>
+      </div>
+    </section>
 
-        <div class="cta-row reveal" style="margin-top: var(--space-xl);">
-          <a class="btn btn-brand" href="/quick-start">Go to Quick Start</a>
-          <a class="btn btn-outline" href="/">Back to Home</a>
+    <section aria-label="Roadmap milestones">
+      <div class="pw-section-box">
+        <div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; max-width: 680px; margin: 0 auto var(--space-lg);">
+          <h2 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: clamp(28px, 4vw, 44px); line-height: 1.1; letter-spacing: -0.03em; color: var(--color-ink);">Development milestones.</h2>
+          <p style="margin: 0; font-size: 16px; color: var(--color-ink-muted);">Phases 0 through 3 are complete and shipped as Windows x64 installers.</p>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-md);">
+          <article style="box-sizing: border-box; padding: 24px; border-radius: var(--radius-lg); background: var(--color-surface-raised); border: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 8px;">
+            <p style="margin: 0; font-size: 13px; font-weight: var(--font-weight-medium); color: var(--color-mint);">Phase 0 · Done</p>
+            <h3 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: 19px; color: var(--color-ink);">Foundation.</h3>
+            <p style="margin: 0; font-size: 14px; line-height: 1.5; color: var(--color-ink-muted);">Tauri v2 + Svelte 5 setup, Cargo workspace, compact shell, and baseline IPC contracts.</p>
+          </article>
+          <article style="box-sizing: border-box; padding: 24px; border-radius: var(--radius-lg); background: var(--color-surface-raised); border: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 8px;">
+            <p style="margin: 0; font-size: 13px; font-weight: var(--font-weight-medium); color: var(--color-mint);">Phase 1 · Done</p>
+            <h3 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: 19px; color: var(--color-ink);">Core MVP.</h3>
+            <p style="margin: 0; font-size: 14px; line-height: 1.5; color: var(--color-ink-muted);">CSV/JSON/Excel loaders, automatic schema inference, drag-and-drop shelves, core charts, and .plotway files.</p>
+          </article>
+          <article style="box-sizing: border-box; padding: 24px; border-radius: var(--radius-lg); background: var(--color-surface-raised); border: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 8px;">
+            <p style="margin: 0; font-size: 13px; font-weight: var(--font-weight-medium); color: var(--color-mint);">Phase 2 · Done</p>
+            <h3 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: 19px; color: var(--color-ink);">DB &amp; Dashboards.</h3>
+            <p style="margin: 0; font-size: 14px; line-height: 1.5; color: var(--color-ink-muted);">Read-only SQLite/PostgreSQL/MySQL, Pivot &amp; Heatmap views, Tiled/Floating dashboards, cross-filtering, and joins.</p>
+          </article>
+          <article style="box-sizing: border-box; padding: 24px; border-radius: var(--radius-lg); background: var(--color-surface-raised); border: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 8px;">
+            <p style="margin: 0; font-size: 13px; font-weight: var(--font-weight-medium); color: var(--color-sky);">Phase 3 · Done (<span data-gh-version>v0.3.2</span>)</p>
+            <h3 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: 19px; color: var(--color-ink);">Polish &amp; Stability.</h3>
+            <p style="margin: 0; font-size: 14px; line-height: 1.5; color: var(--color-ink-muted);">Auto-save restore, persistent joins, CSV import preview, export all views, CI cargo tests, and update alerts.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section aria-label="Security principles">
+      <div class="pw-section-box" style="padding-bottom: clamp(56px, 8vw, 88px);">
+        <div style="box-sizing: border-box; padding: clamp(28px, 4vw, 44px); border-radius: var(--radius-lg); background: var(--color-surface-raised); border: 1px solid var(--color-border); display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-xl);">
+          <div style="display: flex; flex-direction: column; gap: 12px; flex: 1 1 340px; max-width: 480px;">
+            <h2 style="margin: 0; font-family: var(--font-display); font-weight: var(--font-weight-display); font-size: clamp(26px, 3.4vw, 38px); line-height: 1.12; letter-spacing: -0.03em; color: var(--color-ink);">Security built in from day one.</h2>
+            <p style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--color-ink-muted);">All datasets stay local and are protected by strict expression parsing, read-only SQL guards, and a tight Content Security Policy.</p>
+          </div>
+          <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; flex: 1 1 360px; max-width: 540px; font-size: 15px; line-height: 1.5; color: var(--color-ink-muted);">
+            <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">No telemetry, no analytics, and no dataset uploads. The only network request checks GitHub Releases once on startup for update notifications.</li>
+            <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">Calculated fields compile via a strict recursive-descent parser directly into Polars expressions (no eval).</li>
+            <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">Tokenized read-only SQL guard limits queries to SELECT and WITH statements inside read-only transactions. Passwords are never saved in .plotway files.</li>
+            <li>External release links are strictly allowlisted to the official Plotway GitHub repository. MIT Licensed.</li>
+          </ul>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: var(--space-xl);">
+          <a href="/quick-start" class="pw-pill pw-pill-lg pw-pill-brand">Go to Quick Start</a>
+          <a href="/" class="pw-pill pw-pill-lg pw-pill-soft">Back to Home</a>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer" aria-label="Footer">
-    <div class="container footer-inner">
-      <a class="brand-link" href="/">
-        <img src="/assets/logo.svg" width="22" height="22" alt="Plotway logo" />
+  <footer class="pw-footer" aria-label="Footer">
+    <div class="pw-footer-inner">
+      <a href="/" class="pw-brand" style="font-size: 16px;">
+        <img src="/assets/logo.svg" width="22" height="22" alt="Plotway logo" style="display: block; flex: none;" />
         <span>Plotway</span>
       </a>
-      <p class="caption">Desktop visual analytics · Rust, Polars &amp; Tauri v2.</p>
-      <div class="footer-links">
-        <a href="/">Home</a>
-        <a href="/quick-start">Quick Start</a>
-        <a href="https://github.com/nicolausprima/plotway" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <span class="caption" style="display: inline-flex; align-items: center; min-height: 44px;">MIT License</span>
+      <p style="margin: 0; font-size: 14px; color: var(--color-ink-faint);">Desktop visual analytics · Rust, Polars &amp; Tauri v2.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 20px; margin-left: auto; font-size: 14px;">
+        <a href="/" style="display: inline-flex; align-items: center; min-height: 40px; color: var(--color-ink-muted); text-decoration: none;">Home</a>
+        <a href="/quick-start" style="display: inline-flex; align-items: center; min-height: 40px; color: var(--color-ink-muted); text-decoration: none;">Quick Start</a>
+        <a href="https://github.com/nicolausprima/plotway" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; min-height: 40px; color: var(--color-ink-muted); text-decoration: none;">GitHub</a>
+        <span style="display: inline-flex; align-items: center; min-height: 40px; color: var(--color-ink-faint);">MIT License</span>
       </div>
     </div>
   </footer>
