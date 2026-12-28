@@ -1,14 +1,14 @@
 <script lang="ts">
   import { createJoinDataset, formatIpcError } from "../../lib/ipc";
-  import type { DatasetMeta, JoinKind } from "../../lib/types";
+  import type { DatasetMeta, JoinKind, ProjectJoinDef } from "../../lib/types";
 
   interface Props {
     datasets: DatasetMeta[];
-    onJoined: (meta: DatasetMeta) => void;
+    onCreated: (meta: DatasetMeta, joinDef?: ProjectJoinDef) => void;
     onClose: () => void;
   }
 
-  let { datasets, onJoined, onClose }: Props = $props();
+  let { datasets, onCreated, onClose }: Props = $props();
 
   let leftId = $state("");
   let rightId = $state("");
@@ -70,7 +70,16 @@
     busy = true;
     try {
       const meta = await createJoinDataset(leftId, rightId, leftKey, rightKey, kind, name);
-      onJoined(meta);
+      const joinDef: ProjectJoinDef = {
+        id: meta.id,
+        name: meta.name,
+        left_id: leftId,
+        right_id: rightId,
+        left_key: leftKey,
+        right_key: rightKey,
+        kind,
+      };
+      onCreated(meta, joinDef);
       onClose();
     } catch (err) {
       error = formatIpcError(err).message;

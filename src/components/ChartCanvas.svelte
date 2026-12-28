@@ -3,6 +3,15 @@
   import { onDestroy } from "svelte";
   import type { DateGranularity, TablePage, TextStyle, VizResult, VizSpec } from "../lib/types";
   import { buildEChartsOption } from "../lib/charts/adapter";
+  import {
+    renderKpiToPngDataUrl,
+    renderKpiToSvgDataUrl,
+    renderPivotToPngDataUrl,
+    renderPivotToSvgDataUrl,
+    renderTableToPngDataUrl,
+    renderTableToSvgDataUrl,
+    viewDataToCsv,
+  } from "../lib/charts/view-export";
   import { formatCell, shelfOutputName } from "../lib/utils/format";
   import DataTable from "./DataTable.svelte";
   import PivotTable from "./PivotTable.svelte";
@@ -131,6 +140,21 @@
   }
 
   export function exportChartUrl(type: "png" | "svg"): string | null {
+    if (isPivot && result) {
+      return type === "png"
+        ? renderPivotToPngDataUrl(result, spec, title)
+        : renderPivotToSvgDataUrl(result, spec, title);
+    }
+    if (isTable && tablePage) {
+      return type === "png"
+        ? renderTableToPngDataUrl(tablePage, title)
+        : renderTableToSvgDataUrl(tablePage, title);
+    }
+    if (isKpi && result) {
+      return type === "png"
+        ? renderKpiToPngDataUrl(result, spec, title)
+        : renderKpiToSvgDataUrl(result, spec, title);
+    }
     if (!chart) return null;
     if (type === "svg") {
       const width = Math.max(100, chart.getWidth() || chartEl?.clientWidth || 800);
@@ -167,6 +191,16 @@
       pixelRatio: 2,
       backgroundColor: "#ffffff",
     });
+  }
+
+  export function exportViewCsv(): string | null {
+    if (isTable && tablePage) {
+      return viewDataToCsv({ mode: "table", page: tablePage });
+    }
+    if (result) {
+      return viewDataToCsv({ mode: "result", result });
+    }
+    return null;
   }
 
   $effect(() => {

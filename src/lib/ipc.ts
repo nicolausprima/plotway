@@ -3,6 +3,8 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
   AppInfo,
   CalcFieldSpec,
+  CsvImportOptions,
+  CsvPreview,
   DatasetMeta,
   ErrorCode,
   IpcError,
@@ -54,6 +56,36 @@ export async function pickDataFile(): Promise<string | null> {
     ],
   });
   return typeof selected === "string" ? selected : null;
+}
+
+export async function pickDataFiles(): Promise<string[]> {
+  if (!isTauri()) return [];
+  const selected = await open({
+    multiple: true,
+    filters: [
+      {
+        name: "Data Files",
+        extensions: ["csv", "tsv", "json", "ndjson", "jsonl", "xlsx", "xls", "xlsm", "parquet", "pq"],
+      },
+    ],
+  });
+  if (Array.isArray(selected)) return selected;
+  if (typeof selected === "string") return [selected];
+  return [];
+}
+
+export async function previewCsvImport(
+  path: string,
+  options?: CsvImportOptions
+): Promise<CsvPreview> {
+  return invoke<CsvPreview>("preview_csv_import", { path, options });
+}
+
+export async function loadCsvWithOptions(
+  path: string,
+  options: CsvImportOptions
+): Promise<DatasetMeta> {
+  return invoke<DatasetMeta>("load_csv_with_options", { path, options });
 }
 
 export async function pickProjectOpenFile(): Promise<string | null> {
@@ -131,6 +163,21 @@ export async function saveProject(path: string, project: ProjectFile): Promise<v
 
 export async function loadProject(path: string): Promise<ProjectFile> {
   return invoke<ProjectFile>("load_project", { path });
+}
+
+export async function saveAutosave(project: ProjectFile): Promise<void> {
+  if (!isTauri()) return;
+  return invoke<void>("save_autosave", { project });
+}
+
+export async function loadAutosave(): Promise<ProjectFile | null> {
+  if (!isTauri()) return null;
+  return invoke<ProjectFile | null>("load_autosave");
+}
+
+export async function clearAutosave(): Promise<void> {
+  if (!isTauri()) return;
+  return invoke<void>("clear_autosave");
 }
 
 export async function pickExportFile(

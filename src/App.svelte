@@ -4,18 +4,21 @@
   import {
     cacheDatasetParquet,
     cancelQuery,
+    clearAutosave,
+    createJoinDataset,
     downloadAndInstallUpdate,
     executeViz,
     exportData,
     formatIpcError,
     getAppInfo,
     listDatasets,
+    loadAutosave,
     loadDataset,
     loadDbQuery,
     loadProject,
     loadSampleDataset,
     openExternalUrl,
-    pickDataFile,
+    pickDataFiles,
     pickExportFile,
     pickProjectOpenFile,
     pickProjectSaveFile,
@@ -24,6 +27,7 @@
     queryTablePage,
     readTextFile,
     removeDataset,
+    saveAutosave,
     saveBinaryBase64,
     saveProject,
     saveTextFile,
@@ -40,6 +44,7 @@
     type PlotwayVizTemplate,
     type ProjectDashboard,
     type ProjectFile,
+    type ProjectJoinDef,
     type ShelfItem,
     type TablePage,
     type VizResult,
@@ -71,6 +76,7 @@
   import ShelfBar from "./components/ShelfBar.svelte";
   import WelcomeScreen from "./components/WelcomeScreen.svelte";
   import CalcFieldModal from "./components/modals/CalcFieldModal.svelte";
+  import CsvImportModal from "./components/modals/CsvImportModal.svelte";
   import DbConnectModal from "./components/modals/DbConnectModal.svelte";
   import JoinModal from "./components/modals/JoinModal.svelte";
 
@@ -84,6 +90,7 @@
 
   let datasets = $state<DatasetMeta[]>([]);
   let datasetQueries = $state<Record<string, string>>({});
+  let datasetJoins = $state<Record<string, ProjectJoinDef>>({});
   let activeDatasetId = $state("");
 
   // Multi-sheet + Dashboard state
@@ -113,7 +120,10 @@
   let queryError = $state<{ message: string; detail?: string } | null>(null);
   let activeRequestId = $state<string | null>(null);
   let queryTimer: ReturnType<typeof setTimeout> | null = null;
-  let canvasRef = $state<{ exportChartUrl: (t: "png" | "svg") => string | null } | null>(null);
+  let canvasRef = $state<{
+    exportChartUrl: (t: "png" | "svg") => string | null;
+    exportViewCsv: () => string | null;
+  } | null>(null);
 
   // UI & Modal state
   let inspectorOpen = $state(true);
@@ -136,6 +146,10 @@
   let showWelcome = $state(true);
   let loadingSample = $state(false);
   let showTour = $state(false);
+  let pendingAutosave = $state<ProjectFile | null>(null);
+  let csvImportPaths = $state<string[] | null>(null);
+  let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
+  let startupComplete = false;
   let recentFiles = $state<RecentFileEntry[]>(loadRecentFiles());
   let drillTrail = $state<Array<{ field: string; value: string; date_part?: DateGranularity }>>([]);
   let dragSnap = $state<PointerDragSnapshot>({
@@ -222,11 +236,22 @@
     }, durationMs);
   }
 
+  function scheduleAutosave() {
+    if (!startupComplete || showWelcome || datasets.length === 0) return;
+    if (autosaveTimer) clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(() => {
+      autosaveTimer = null;
+      if (datasets.length === 0) return;
+      saveAutosave(buildProjectFile()).catch(() => {});
+    }, 2500);
+  }
+
   function syncActiveSheet(nextSpec: VizSpec) {
     if (isDashboard) return;
     sheets = sheets.map((s) =>
       s.id === activeTab ? { ...s, spec: cloneSpec(nextSpec) } : s
     );
+    scheduleAutosave();
   }
 
   function commitSpec(next: VizSpec, recordHistory = true) {
@@ -533,48 +558,110 @@
     showToast("Query cancelled");
   }
 
+  function isCsvOrTsv(path: string): boolean {
+    const low = path.toLowerCase();
+    return low.endsWith(".csv") || low.endsWith(".tsv");
+  }
+
+  function applyImportedDatasets(metas: DatasetMeta[], resetWorkspace: boolean) {
+    if (metas.length === 0) return;
+    pendingAutosave = null;
+    const last = metas[metas.length - 1];
+    const next = createEmptySpec(last.id);
+    if (resetWorkspace) {
+      datasets = metas;
+      datasetQueries = {};
+      datasetJoins = {};
+      activeDatasetId = last.id;
+      sheets = [{ id: "sheet_1", name: "Sheet 1", spec: next }];
+      activeTab = "sheet_1";
+      savedDashboard = undefined;
+      crossFilter = null;
+      drillTrail = [];
+      sortField = "";
+      topN = "";
+      vizResult = null;
+      tablePage = null;
+      undoStack = [];
+      redoStack = [];
+    } else {
+      const incomingIds = new Set(metas.map((m) => m.id));
+      datasets = [...datasets.filter((d) => !incomingIds.has(d.id)), ...metas];
+      activeDatasetId = last.id;
+    }
+    showWelcome = false;
+    commitSpec(next, false);
+    scheduleAutosave();
+    if (metas.length === 1) {
+      if (last.source_format !== "parquet" && last.row_count >= 250_000) {
+        showToast(
+          `Loaded ${formatRowCount(last.row_count)} rows. Tip: open Export and select Cache to Parquet for instant reopen.`
+        );
+      } else {
+        showToast(`Loaded: ${last.name} (${formatRowCount(last.row_count)} rows)`);
+      }
+    } else {
+      showToast(`Loaded ${metas.length} datasets (active: ${last.name})`);
+    }
+  }
+
+  function handleCsvImported(metas: DatasetMeta[]) {
+    const fromWelcome = showWelcome;
+    const isSampleWorkspace = sheets.some((s) => s.id.startsWith("sample_"));
+    for (const m of metas) {
+      if (m.path) recentFiles = pushRecentFile(m.path, "data");
+    }
+    applyImportedDatasets(metas, fromWelcome || isSampleWorkspace);
+  }
+
   async function handleOpenDataFile(explicitPath?: string) {
     try {
-      const path =
-        typeof explicitPath === "string" && explicitPath
-          ? explicitPath
-          : await pickDataFile();
-      if (!path) return;
+      const hasExplicit = typeof explicitPath === "string" && explicitPath.length > 0;
+      if (!hasExplicit) {
+        const picked = await pickDataFiles();
+        if (picked.length === 0) return;
+        const csvPaths = picked.filter(isCsvOrTsv);
+        const otherPaths = picked.filter((p) => !isCsvOrTsv(p));
+        if (otherPaths.length > 0) {
+          loading = true;
+          queryError = null;
+          const fromWelcome = showWelcome;
+          const isSampleWorkspace = sheets.some((s) => s.id.startsWith("sample_"));
+          const loadedMetas: DatasetMeta[] = [];
+          const warnings: string[] = [];
+          for (const p of otherPaths) {
+            try {
+              const meta = await loadDataset(p);
+              loadedMetas.push(meta);
+              recentFiles = pushRecentFile(p, "data");
+            } catch (err) {
+              warnings.push(`${p}: ${formatIpcError(err).message}`);
+            }
+          }
+          if (loadedMetas.length > 0) {
+            applyImportedDatasets(loadedMetas, fromWelcome || isSampleWorkspace);
+          }
+          if (warnings.length > 0) {
+            queryError = {
+              message: "Some files failed to load",
+              detail: warnings.join(" | "),
+            };
+          }
+          loading = false;
+        }
+        if (csvPaths.length > 0) {
+          csvImportPaths = csvPaths;
+        }
+        return;
+      }
+
       loading = true;
       queryError = null;
       const fromWelcome = showWelcome;
       const isSampleWorkspace = sheets.some((s) => s.id.startsWith("sample_"));
-      const meta = await loadDataset(path);
-      const next = createEmptySpec(meta.id);
-      if (fromWelcome || isSampleWorkspace) {
-        datasets = [meta];
-        datasetQueries = {};
-        activeDatasetId = meta.id;
-        sheets = [{ id: "sheet_1", name: "Sheet 1", spec: next }];
-        activeTab = "sheet_1";
-        savedDashboard = undefined;
-        crossFilter = null;
-        drillTrail = [];
-        sortField = "";
-        topN = "";
-        vizResult = null;
-        tablePage = null;
-        undoStack = [];
-        redoStack = [];
-      } else {
-        datasets = [...datasets.filter((d) => d.id !== meta.id), meta];
-        activeDatasetId = meta.id;
-      }
-      showWelcome = false;
-      recentFiles = pushRecentFile(path, "data");
-      commitSpec(next, false);
-      if (meta.source_format !== "parquet" && meta.row_count >= 250_000) {
-        showToast(
-          `Loaded ${formatRowCount(meta.row_count)} rows. Tip: open Export and select Cache to Parquet for instant reopen.`
-        );
-      } else {
-        showToast(`Loaded: ${meta.name} (${formatRowCount(meta.row_count)} rows)`);
-      }
+      const meta = await loadDataset(explicitPath);
+      recentFiles = pushRecentFile(explicitPath, "data");
+      applyImportedDatasets([meta], fromWelcome || isSampleWorkspace);
     } catch (err) {
       queryError = formatIpcError(err);
     } finally {
@@ -604,6 +691,7 @@
       tablePage = null;
       queryError = null;
       datasetQueries = {};
+      datasetJoins = {};
       savedDashboard = undefined;
       const meta = await loadSampleDataset();
       const isSampleDs = (d: DatasetMeta) =>
@@ -712,9 +800,11 @@
       };
 
       showWelcome = false;
+      pendingAutosave = null;
       dashboardEpoch += 1;
       activeTab = "__dashboard__";
       spec = cloneSpec(s1Spec);
+      scheduleAutosave();
       showToast("Sample retail dashboard ready (500 rows, 3 sheets)");
     } catch (err) {
       queryError = formatIpcError(err);
@@ -813,6 +903,11 @@
         delete rest[id];
         datasetQueries = rest;
       }
+      if (id in datasetJoins) {
+        const restJoins = { ...datasetJoins };
+        delete restJoins[id];
+        datasetJoins = restJoins;
+      }
       const nextId = datasets[0]?.id ?? "";
       const activeSheetAffected =
         activeDatasetId === id || (!isDashboard && spec.dataset_id === id);
@@ -831,6 +926,11 @@
         tablePage = null;
         commitSpec(createEmptySpec(nextId), false);
       }
+      if (datasets.length === 0) {
+        clearAutosave().catch(() => {});
+      } else {
+        scheduleAutosave();
+      }
     } catch (err) {
       queryError = formatIpcError(err);
     }
@@ -846,40 +946,224 @@
     commitSpec(createEmptySpec(id), false);
   }
 
+  function buildProjectFile(): ProjectFile {
+    return {
+      version: 1,
+      name: "Plotway workspace",
+      datasets: datasets
+        .filter((d) => d.source_format !== "join")
+        .map((d) => {
+          const fmt = d.source_format.toLowerCase();
+          const isDb = DB_FORMATS.has(fmt);
+          const q = datasetQueries[d.id];
+          return {
+            id: d.id,
+            path: d.path,
+            format: d.source_format,
+            ...(isDb ? { driver: fmt } : {}),
+            ...(isDb && q ? { query: q } : {}),
+          };
+        }),
+      joins: datasets
+        .filter((d) => d.source_format === "join")
+        .map((d) => datasetJoins[d.id])
+        .filter((j): j is ProjectJoinDef => Boolean(j)),
+      sheets: sheets.map((s) => ({
+        id: s.id,
+        name: s.name,
+        spec: cloneSpec(s.spec),
+      })),
+      active_sheet_id: isDashboard ? "__dashboard__" : activeTab,
+      dashboard: savedDashboard,
+    };
+  }
+
   async function handleSaveProject() {
     try {
       const path = await pickProjectSaveFile();
       if (!path) return;
-      const project: ProjectFile = {
-        version: 1,
-        name: "Plotway workspace",
-        datasets: datasets
-          .filter((d) => d.source_format !== "join")
-          .map((d) => {
-            const fmt = d.source_format.toLowerCase();
-            const isDb = DB_FORMATS.has(fmt);
-            const q = datasetQueries[d.id];
-            return {
-              id: d.id,
-              path: d.path,
-              format: d.source_format,
-              ...(isDb ? { driver: fmt } : {}),
-              ...(isDb && q ? { query: q } : {}),
-            };
-          }),
-        sheets: sheets.map((s) => ({
-          id: s.id,
-          name: s.name,
-          spec: cloneSpec(s.spec),
-        })),
-        active_sheet_id: isDashboard ? "__dashboard__" : activeTab,
-        dashboard: savedDashboard,
-      };
-      await saveProject(path, project);
+      await saveProject(path, buildProjectFile());
       recentFiles = pushRecentFile(path, "project");
       showToast("Project .plotway saved");
     } catch (err) {
       queryError = formatIpcError(err);
+    }
+  }
+
+  async function hydrateProject(proj: ProjectFile, toastPrefix = "Project opened") {
+    if (queryTimer) {
+      clearTimeout(queryTimer);
+      queryTimer = null;
+    }
+    if (activeRequestId) {
+      cancelQuery(activeRequestId).catch(() => {});
+      activeRequestId = null;
+    }
+
+    // Reset all workspace state before applying loaded project
+    savedDashboard = undefined;
+    crossFilter = null;
+    drillTrail = [];
+    sortField = "";
+    sortDir = "desc";
+    topN = "";
+    undoStack = [];
+    redoStack = [];
+    vizResult = null;
+    tablePage = null;
+    queryError = null;
+    datasetQueries = {};
+    datasetJoins = {};
+
+    const idMap = new Map<string, string>();
+    const loaded: DatasetMeta[] = [];
+    const nextQueries: Record<string, string> = {};
+    const warnings: string[] = [];
+
+    for (const ref of proj.datasets) {
+      const fmt = (ref.driver || ref.format || "").toLowerCase();
+      try {
+        if (fmt === "sqlite") {
+          if (ref.query) {
+            const meta = await loadDbQuery("sqlite", ref.path, ref.query);
+            idMap.set(ref.id, meta.id);
+            loaded.push(meta);
+            nextQueries[meta.id] = ref.query;
+          } else {
+            warnings.push("SQLite dataset skipped (saved query missing): reconnect via Database modal.");
+          }
+        } else if (fmt === "postgres" || fmt === "mysql") {
+          if (ref.path.includes("***") || !ref.query) {
+            const reason = !ref.query ? "saved query missing" : "password redacted";
+            warnings.push(`DB dataset (${fmt}) skipped (${reason}): reconnect via Database modal.`);
+          } else {
+            const meta = await loadDbQuery(fmt, ref.path, ref.query);
+            idMap.set(ref.id, meta.id);
+            loaded.push(meta);
+            nextQueries[meta.id] = ref.query;
+          }
+        } else {
+          const meta = await loadDataset(ref.path, ref.format);
+          idMap.set(ref.id, meta.id);
+          loaded.push(meta);
+        }
+      } catch (dsErr) {
+        const formatted = formatIpcError(dsErr);
+        warnings.push(`Failed to load ${ref.path}: ${formatted.message}`);
+      }
+    }
+
+    const nextJoins: Record<string, ProjectJoinDef> = {};
+    let pendingJoins = [...(proj.joins ?? [])];
+    while (pendingJoins.length > 0) {
+      const stillPending: ProjectJoinDef[] = [];
+      let progressed = false;
+      for (const j of pendingJoins) {
+        const newLeftId = idMap.get(j.left_id);
+        const newRightId = idMap.get(j.right_id);
+        if (newLeftId && newRightId) {
+          try {
+            const meta = await createJoinDataset(
+              newLeftId,
+              newRightId,
+              j.left_key,
+              j.right_key,
+              j.kind,
+              j.name
+            );
+            idMap.set(j.id, meta.id);
+            loaded.push(meta);
+            nextJoins[meta.id] = {
+              ...j,
+              id: meta.id,
+              left_id: newLeftId,
+              right_id: newRightId,
+            };
+            progressed = true;
+          } catch (joinErr) {
+            const formatted = formatIpcError(joinErr);
+            warnings.push(`Failed to rebuild join '${j.name}': ${formatted.message}`);
+            progressed = true;
+          }
+        } else {
+          stillPending.push(j);
+        }
+      }
+      if (!progressed) {
+        for (const j of stillPending) {
+          warnings.push(`Join '${j.name}' skipped (missing source dataset or cyclic dependency).`);
+        }
+        break;
+      }
+      pendingJoins = stillPending;
+    }
+
+    datasets = loaded;
+    datasetQueries = nextQueries;
+    datasetJoins = nextJoins;
+
+    let unlinkedCount = 0;
+    const restoredSheets: SheetState[] = proj.sheets.map((s) => {
+      const mappedId = s.spec.dataset_id ? idMap.get(s.spec.dataset_id) ?? "" : "";
+      if (s.spec.dataset_id && !mappedId) {
+        unlinkedCount += 1;
+      }
+      return {
+        id: s.id,
+        name: s.name,
+        spec: {
+          ...s.spec,
+          dataset_id: mappedId,
+        },
+      };
+    });
+    if (unlinkedCount > 0) {
+      warnings.push(`${unlinkedCount} sheet(s) unlinked because their dataset could not be restored.`);
+    }
+
+    savedDashboard = proj.dashboard;
+    dashboardEpoch += 1;
+    if (restoredSheets.length > 0) {
+      sheets = restoredSheets;
+      if (proj.active_sheet_id === "__dashboard__") {
+        spec = cloneSpec(restoredSheets[0].spec);
+        sortField = restoredSheets[0].spec.sort?.[0]?.field ?? "";
+        sortDir = restoredSheets[0].spec.sort?.[0]?.direction ?? "desc";
+        topN =
+          restoredSheets[0].spec.limit !== undefined
+            ? String(restoredSheets[0].spec.limit)
+            : "";
+        pruneStaleSortField(spec);
+        activeDatasetId = restoredSheets[0].spec.dataset_id || loaded[0]?.id || "";
+        activeTab = "__dashboard__";
+      } else {
+        const target =
+          restoredSheets.find((s) => s.id === proj.active_sheet_id) ??
+          restoredSheets[0];
+        activeDatasetId = target.spec.dataset_id;
+        switchToSheet(target.id);
+      }
+    } else {
+      activeDatasetId = loaded[0]?.id ?? "";
+      if (proj.active_sheet_id === "__dashboard__") {
+        activeTab = "__dashboard__";
+      }
+    }
+
+    showWelcome = false;
+    if (warnings.length > 0) {
+      if (isDashboard || !activeDatasetId) {
+        queryError = {
+          message: `${toastPrefix} with ${warnings.length} warning(s)`,
+          detail: warnings.join(" | "),
+        };
+      }
+      showToast(
+        `${toastPrefix} (${restoredSheets.length} sheets, ${warnings.length} warning(s)): ${warnings[0]}`,
+        7000
+      );
+    } else {
+      showToast(`${toastPrefix} (${restoredSheets.length} sheets)`);
     }
   }
 
@@ -892,140 +1176,32 @@
       if (!path) return;
       loading = true;
       const proj = await loadProject(path);
-
-      if (queryTimer) {
-        clearTimeout(queryTimer);
-        queryTimer = null;
-      }
-      if (activeRequestId) {
-        cancelQuery(activeRequestId).catch(() => {});
-        activeRequestId = null;
-      }
-
-      // Reset all workspace state before applying loaded project
-      savedDashboard = undefined;
-      crossFilter = null;
-      drillTrail = [];
-      sortField = "";
-      sortDir = "desc";
-      topN = "";
-      undoStack = [];
-      redoStack = [];
-      vizResult = null;
-      tablePage = null;
-      queryError = null;
-      datasetQueries = {};
-
-      const idMap = new Map<string, string>();
-      const loaded: DatasetMeta[] = [];
-      const nextQueries: Record<string, string> = {};
-      const warnings: string[] = [];
-
-      for (const ref of proj.datasets) {
-        const fmt = (ref.driver || ref.format || "").toLowerCase();
-        try {
-          if (fmt === "sqlite") {
-            if (ref.query) {
-              const meta = await loadDbQuery("sqlite", ref.path, ref.query);
-              idMap.set(ref.id, meta.id);
-              loaded.push(meta);
-              nextQueries[meta.id] = ref.query;
-            } else {
-              warnings.push("SQLite dataset skipped (saved query missing): reconnect via Database modal.");
-            }
-          } else if (fmt === "postgres" || fmt === "mysql") {
-            if (ref.path.includes("***") || !ref.query) {
-              const reason = !ref.query ? "saved query missing" : "password redacted";
-              warnings.push(`DB dataset (${fmt}) skipped (${reason}): reconnect via Database modal.`);
-            } else {
-              const meta = await loadDbQuery(fmt, ref.path, ref.query);
-              idMap.set(ref.id, meta.id);
-              loaded.push(meta);
-              nextQueries[meta.id] = ref.query;
-            }
-          } else {
-            const meta = await loadDataset(ref.path, ref.format);
-            idMap.set(ref.id, meta.id);
-            loaded.push(meta);
-          }
-        } catch (dsErr) {
-          const formatted = formatIpcError(dsErr);
-          warnings.push(`Failed to load ${ref.path}: ${formatted.message}`);
-        }
-      }
-
-      datasets = loaded;
-      datasetQueries = nextQueries;
-
-      let unlinkedCount = 0;
-      const restoredSheets: SheetState[] = proj.sheets.map((s) => {
-        const mappedId = s.spec.dataset_id ? idMap.get(s.spec.dataset_id) ?? "" : "";
-        if (s.spec.dataset_id && !mappedId) {
-          unlinkedCount += 1;
-        }
-        return {
-          id: s.id,
-          name: s.name,
-          spec: {
-            ...s.spec,
-            dataset_id: mappedId,
-          },
-        };
-      });
-      if (unlinkedCount > 0) {
-        warnings.push(`${unlinkedCount} sheet(s) unlinked because their dataset could not be restored.`);
-      }
-
-      savedDashboard = proj.dashboard;
-      dashboardEpoch += 1;
-      if (restoredSheets.length > 0) {
-        sheets = restoredSheets;
-        if (proj.active_sheet_id === "__dashboard__") {
-          spec = cloneSpec(restoredSheets[0].spec);
-          sortField = restoredSheets[0].spec.sort?.[0]?.field ?? "";
-          sortDir = restoredSheets[0].spec.sort?.[0]?.direction ?? "desc";
-          topN =
-            restoredSheets[0].spec.limit !== undefined
-              ? String(restoredSheets[0].spec.limit)
-              : "";
-          pruneStaleSortField(spec);
-          activeDatasetId = restoredSheets[0].spec.dataset_id || loaded[0]?.id || "";
-          activeTab = "__dashboard__";
-        } else {
-          const target =
-            restoredSheets.find((s) => s.id === proj.active_sheet_id) ??
-            restoredSheets[0];
-          activeDatasetId = target.spec.dataset_id;
-          switchToSheet(target.id);
-        }
-      } else {
-        activeDatasetId = loaded[0]?.id ?? "";
-        if (proj.active_sheet_id === "__dashboard__") {
-          activeTab = "__dashboard__";
-        }
-      }
-
-      showWelcome = false;
+      pendingAutosave = null;
+      await hydrateProject(proj, "Project opened");
       recentFiles = pushRecentFile(path, "project");
-      if (warnings.length > 0) {
-        if (isDashboard || !activeDatasetId) {
-          queryError = {
-            message: `Project opened with ${warnings.length} warning(s)`,
-            detail: warnings.join(" | "),
-          };
-        }
-        showToast(
-          `Project opened (${restoredSheets.length} sheets, ${warnings.length} warning(s)): ${warnings[0]}`,
-          7000
-        );
-      } else {
-        showToast(`Project opened (${restoredSheets.length} sheets)`);
-      }
+      scheduleAutosave();
     } catch (err) {
       queryError = formatIpcError(err);
     } finally {
       loading = false;
     }
+  }
+
+  async function handleWelcomeDismiss() {
+    if (!activeDataset && pendingAutosave) {
+      const proj = pendingAutosave;
+      pendingAutosave = null;
+      loading = true;
+      try {
+        await hydrateProject(proj, "Session restored");
+      } catch (err) {
+        queryError = formatIpcError(err);
+      } finally {
+        loading = false;
+      }
+      return;
+    }
+    showWelcome = false;
   }
 
   async function handleExport(fmt: "csv" | "parquet" | "png" | "svg" | "pdf" | "pwviz") {
@@ -1063,7 +1239,7 @@
       } else {
         const url = canvasRef?.exportChartUrl(fmt);
         if (!url) {
-          showToast("Image export is only available for chart views.");
+          showToast("Image export is not available for the current view.");
           return;
         }
         if (fmt === "svg") {
@@ -1100,6 +1276,67 @@
         }
       }
       showToast(`Export ${fmt.toUpperCase()} completed`);
+    } catch (err) {
+      queryError = formatIpcError(err);
+    }
+  }
+
+  async function handleCopyImage() {
+    exportMenuOpen = false;
+    if (!activeDatasetId || isDashboard) {
+      showToast("Open a sheet view to copy an image.");
+      return;
+    }
+    const url = canvasRef?.exportChartUrl("png");
+    if (!url) {
+      showToast("Image copy is not available for the current view.");
+      return;
+    }
+    try {
+      let blob: Blob;
+      const commaIdx = url.indexOf(",");
+      if (url.startsWith("data:") && commaIdx >= 0) {
+        const header = url.slice(0, commaIdx);
+        const payload = url.slice(commaIdx + 1);
+        const mimeMatch = header.match(/^data:([^;,]+)/);
+        const mime = mimeMatch ? mimeMatch[1] : "image/png";
+        if (header.includes(";base64")) {
+          const binary = atob(payload);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i += 1) {
+            bytes[i] = binary.charCodeAt(i);
+          }
+          blob = new Blob([bytes], { type: mime });
+        } else {
+          blob = new Blob([decodeURIComponent(payload)], { type: mime });
+        }
+      } else {
+        blob = await fetch(url).then((r) => r.blob());
+      }
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      showToast("Copied image to clipboard");
+    } catch (err) {
+      const formatted = formatIpcError(err);
+      showToast(`Copy image failed: ${formatted.message}`);
+    }
+  }
+
+  async function handleExportViewCsv() {
+    exportMenuOpen = false;
+    if (!activeDatasetId || isDashboard) {
+      showToast("Open a sheet view to export view CSV.");
+      return;
+    }
+    const csv = canvasRef?.exportViewCsv();
+    if (!csv) {
+      showToast("No view data available to export.");
+      return;
+    }
+    try {
+      const path = await pickExportFile(`${activeSheet.name}-view.csv`, "csv");
+      if (!path) return;
+      await saveTextFile(path, csv);
+      showToast("Export View CSV completed");
     } catch (err) {
       queryError = formatIpcError(err);
     }
@@ -1177,20 +1414,27 @@
     showToast(`Calculated field '${name}' removed`);
   }
 
-  function handleJoined(meta: DatasetMeta) {
+  function handleJoinCreated(meta: DatasetMeta, joinDef?: ProjectJoinDef) {
+    pendingAutosave = null;
+    if (joinDef) {
+      datasetJoins = { ...datasetJoins, [meta.id]: joinDef };
+    }
     datasets = [...datasets, meta];
     activeDatasetId = meta.id;
     commitSpec(createEmptySpec(meta.id), false);
+    scheduleAutosave();
     showToast(`Join created: ${meta.name} (${formatRowCount(meta.row_count)} rows)`);
   }
 
   function handleDbLoaded(meta: DatasetMeta, query?: string) {
+    pendingAutosave = null;
     if (query) {
       datasetQueries = { ...datasetQueries, [meta.id]: query };
     }
     datasets = [...datasets.filter((d) => d.id !== meta.id), meta];
     activeDatasetId = meta.id;
     commitSpec(createEmptySpec(meta.id), false);
+    scheduleAutosave();
     showToast(`Database loaded: ${meta.name} (${formatRowCount(meta.row_count)} rows)`);
   }
 
@@ -1382,15 +1626,37 @@
           activeDatasetId = datasets[0].id;
           spec = createEmptySpec(activeDatasetId);
           syncActiveSheet(spec);
+        } else if (datasets.length === 0) {
+          try {
+            const auto = await loadAutosave();
+            if (
+              auto &&
+              ((auto.datasets?.length ?? 0) > 0 ||
+                (auto.joins?.length ?? 0) > 0 ||
+                (auto.sheets?.length ?? 0) > 0)
+            ) {
+              pendingAutosave = auto;
+            }
+          } catch {
+            // Ignore missing or unreadable autosave during startup.
+          }
         }
         const info = await getAppInfo();
         updateInfo = await checkForUpdate(info.version);
       } catch (err) {
         queryError = formatIpcError(err);
+      } finally {
+        startupComplete = true;
       }
     })();
 
-    return () => unsub();
+    return () => {
+      unsub();
+      if (autosaveTimer) {
+        clearTimeout(autosaveTimer);
+        autosaveTimer = null;
+      }
+    };
   });
 </script>
 
@@ -1509,9 +1775,11 @@
         {#if exportMenuOpen}
           <div class="export-menu">
             <button type="button" onclick={() => handleExport("csv")}>Export CSV</button>
+            <button type="button" onclick={handleExportViewCsv}>Export View CSV</button>
             <button type="button" onclick={() => handleExport("parquet")}>Export Parquet</button>
-            <button type="button" onclick={() => handleExport("png")}>Export PNG (Chart)</button>
-            <button type="button" onclick={() => handleExport("svg")}>Export SVG (Chart)</button>
+            <button type="button" onclick={() => handleExport("png")}>Export PNG</button>
+            <button type="button" onclick={() => handleExport("svg")}>Export SVG</button>
+            <button type="button" onclick={handleCopyImage}>Copy as Image</button>
             <button type="button" onclick={() => handleExport("pdf")}>Export PDF (Print)</button>
             <button type="button" onclick={() => handleExport("pwviz")}>Export Template (.pwviz)</button>
             <button type="button" onclick={handleImportTemplate}>Import Template (.pwviz)</button>
@@ -1539,7 +1807,7 @@
       <WelcomeScreen
         {recentFiles}
         {loadingSample}
-        hasActiveWorkspace={!!activeDataset}
+        hasActiveWorkspace={!!activeDataset || !!pendingAutosave}
         onOpenFile={() => handleOpenDataFile()}
         onTrySample={handleTrySampleData}
         onOpenProject={() => handleLoadProject()}
@@ -1549,7 +1817,7 @@
           showWelcome = false;
           showTour = true;
         }}
-        onDismiss={() => (showWelcome = false)}
+        onDismiss={handleWelcomeDismiss}
       />
     {:else if isDashboard}
       {#key dashboardEpoch}
@@ -1557,7 +1825,10 @@
           {sheets}
           {datasets}
           {savedDashboard}
-          onDashboardChange={(d) => (savedDashboard = d)}
+          onDashboardChange={(d) => {
+            savedDashboard = d;
+            scheduleAutosave();
+          }}
           {crossFilter}
           fullscreen={isFullscreen}
           onCrossFilter={(cf) => (crossFilter = cf)}
@@ -2109,7 +2380,7 @@
 {#if showJoinModal}
   <JoinModal
     {datasets}
-    onJoined={handleJoined}
+    onCreated={handleJoinCreated}
     onClose={() => (showJoinModal = false)}
   />
 {/if}
@@ -2118,6 +2389,14 @@
   <DbConnectModal
     onLoaded={handleDbLoaded}
     onClose={() => (showDbModal = false)}
+  />
+{/if}
+
+{#if csvImportPaths && csvImportPaths.length > 0}
+  <CsvImportModal
+    paths={csvImportPaths}
+    onImported={handleCsvImported}
+    onClose={() => (csvImportPaths = null)}
   />
 {/if}
 
@@ -2275,6 +2554,16 @@
     >
       <span>Export PDF</span>
       <span class="ctx-key">Ctrl+P</span>
+    </button>
+    <button
+      type="button"
+      disabled={!activeDataset || isDashboard}
+      onclick={() => {
+        appMenu = null;
+        handleCopyImage();
+      }}
+    >
+      <span>Copy as Image</span>
     </button>
     {#if !isDashboard && vizResult}
       {@const legendOn = spec.options?.show_legend ?? ((vizResult.columns.filter((c) => c.role === "measure").length > 1) || spec.chart_type === "pie" || spec.chart_type === "donut")}

@@ -125,7 +125,7 @@
         <button
           class="continue-btn"
           type="button"
-          title="Return to your currently open workspace (in-memory session)"
+          title="Resume your last saved workspace session"
           onclick={onDismiss}
         >
           Continue last session →

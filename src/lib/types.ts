@@ -251,10 +251,33 @@ export interface PlotwayVizTemplate {
   spec: VizSpec;
 }
 
+export interface CsvImportOptions {
+  delimiter?: string;
+  has_header?: boolean;
+  encoding?: string;
+}
+
+export interface CsvPreview {
+  columns: string[];
+  rows: string[][];
+  detected_delimiter: string;
+}
+
+export interface ProjectJoinDef {
+  id: string;
+  name: string;
+  left_id: string;
+  right_id: string;
+  left_key: string;
+  right_key: string;
+  kind: JoinKind;
+}
+
 export interface ProjectFile {
-  version: number;
+  version?: number;
   name: string;
   datasets: ProjectDatasetRef[];
+  joins?: ProjectJoinDef[];
   sheets: ProjectSheet[];
   active_sheet_id: string;
   dashboard?: ProjectDashboard;
