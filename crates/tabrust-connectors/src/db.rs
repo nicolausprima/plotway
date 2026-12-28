@@ -38,6 +38,8 @@ const FORBIDDEN_KEYWORDS: &[&str] = &[
     "DEALLOCATE",
 ];
 
+const SCALAR_FN_ALLOWED_KEYWORDS: &[&str] = &["REPLACE", "TRUNCATE", "INSERT"];
+
 #[derive(Debug, PartialEq, Eq)]
 enum SqlToken<'a> {
     Word(&'a str),
@@ -93,6 +95,15 @@ fn tokenize_sql(sql: &str) -> Result<Vec<SqlToken<'_>>, CoreError> {
         // Line comment: -- ... \n
         if b == b'-' && bytes.get(i + 1) == Some(&b'-') {
             i += 2;
+            while i < len && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+
+        // MySQL line comment: # ... \n
+        if b == b'#' {
+            i += 1;
             while i < len && bytes[i] != b'\n' {
                 i += 1;
             }
@@ -278,10 +289,19 @@ pub fn validate_readonly_sql(sql: &str) -> Result<String, CoreError> {
     }
 
     // Check forbidden keywords as whole words outside strings, comments, and quoted identifiers.
-    for tok in &tokens {
+    // Allow REPLACE, TRUNCATE, and INSERT when invoked as scalar functions (followed by `(`)
+    // and not at statement start.
+    for (idx, tok) in tokens.iter().enumerate() {
         if let SqlToken::Word(w) = tok {
             let upper = w.to_ascii_uppercase();
             if let Some(kw) = FORBIDDEN_KEYWORDS.iter().find(|k| **k == upper.as_str()) {
+                let is_scalar_fn = idx > 0
+                    && SCALAR_FN_ALLOWED_KEYWORDS.contains(kw)
+                    && matches!(tokens.get(idx + 1), Some(SqlToken::LParen))
+                    && !matches!(tokens.get(idx - 1), Some(SqlToken::Semicolon));
+                if is_scalar_fn {
+                    continue;
+                }
                 return Err(CoreError::validation(format!(
                     "Forbidden keyword detected in read-only query: {kw}"
                 )));
@@ -564,5 +584,26 @@ mod tests {
         assert!(validate_readonly_sql("SELECT $tag$unterminated").is_err());
         assert!(validate_readonly_sql("SELECT /* unterminated").is_err());
         assert!(validate_readonly_sql("SELECT /* outer /* inner */").is_err());
+    }
+
+    #[test]
+    fn readonly_sql_allows_scalar_functions_and_mysql_hash_comments() {
+        assert!(validate_readonly_sql("SELECT REPLACE(name,'a','b') FROM users").is_ok());
+        assert!(validate_readonly_sql("SELECT TRUNCATE(amount,2)").is_ok());
+        assert!(validate_readonly_sql("SELECT INSERT('abcdef',2,2,'XX')").is_ok());
+        assert!(validate_readonly_sql("# leading comment\nSELECT 1").is_ok());
+        assert!(validate_readonly_sql("SELECT # DELETE FROM t\n 1").is_ok());
+        assert!(validate_readonly_sql("SELECT 1 # trailing comment without newline").is_ok());
+
+        // Still rejected outside scalar function position or after semicolon
+        assert!(validate_readonly_sql("REPLACE INTO t VALUES (1)").is_err());
+        assert!(validate_readonly_sql("TRUNCATE TABLE t").is_err());
+        assert!(validate_readonly_sql("INSERT INTO t VALUES (1)").is_err());
+        assert!(validate_readonly_sql("REPLACE('a','b','c')").is_err());
+        assert!(validate_readonly_sql("SELECT 1; TRUNCATE(1,0)").is_err());
+        assert!(validate_readonly_sql("SELECT 1; REPLACE('a','b','c')").is_err());
+        assert!(validate_readonly_sql("SELECT 1; DELETE FROM t").is_err());
+        assert!(validate_readonly_sql("SELECT 'a#b'; DELETE FROM t").is_err());
+        assert!(validate_readonly_sql("# comment only").is_err());
     }
 }

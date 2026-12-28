@@ -65,3 +65,9 @@ jobs:
 
       - name: Check Rust workspace and tests
         run: cargo check --workspace --tests
+
+      - name: Run tabrust-core unit tests
+        run: cargo test -p tabrust-core --lib
+
+      - name: Run tabrust-connectors unit and SQLite integration tests
+        run: cargo test -p tabrust-connectors --features "excel sqlite postgres mysql" --lib --test sqlite_integration
