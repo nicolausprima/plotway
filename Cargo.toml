@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/tabrust-core",
     "crates/tabrust-connectors",
+    "crates/tabrust-mcp",
     "src-tauri",
 ]
 

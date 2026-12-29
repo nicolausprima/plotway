@@ -71,3 +71,6 @@ jobs:
 
       - name: Run tabrust-connectors unit and SQLite integration tests
         run: cargo test -p tabrust-connectors --features "excel sqlite postgres mysql" --lib --test sqlite_integration
+
+      - name: Run tabrust-mcp unit tests
+        run: cargo test -p tabrust-mcp --bin plotway-mcp
