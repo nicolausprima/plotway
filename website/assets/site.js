@@ -1,6 +1,7 @@
 (() => {
   const REPO = "nicolausprima/plotway";
   const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/latest`;
+  const RELEASES_ALL_API = `https://api.github.com/repos/${REPO}/releases?per_page=100`;
   const REPO_API = `https://api.github.com/repos/${REPO}`;
 
   // Sticky header elevation
@@ -123,8 +124,9 @@
 
   async function hydrateGitHub() {
     try {
-      const [relRes, repoRes] = await Promise.all([
+      const [relRes, allRelRes, repoRes] = await Promise.all([
         fetch(RELEASE_API, { headers: { Accept: "application/vnd.github+json" } }),
+        fetch(RELEASES_ALL_API, { headers: { Accept: "application/vnd.github+json" } }),
         fetch(REPO_API, { headers: { Accept: "application/vnd.github+json" } }),
       ]);
 
@@ -133,7 +135,7 @@
         const tag = rel.tag_name || "v0.4.1";
         const asset = (rel.assets || []).find((a) => a.name && a.name.endsWith(".exe"));
         const dlUrl = asset?.browser_download_url || rel.html_url || `https://github.com/${REPO}/releases/latest`;
-        const sizeLabel = asset?.size ? formatMiB(asset.size) : "11.17 MiB";
+        const sizeLabel = asset?.size ? formatMiB(asset.size) : "18.88 MiB";
 
         document.querySelectorAll("[data-gh-version]").forEach((el) => {
           el.textContent = tag;
@@ -147,14 +149,28 @@
         document.querySelectorAll("[data-gh-release-url]").forEach((el) => {
           el.setAttribute("href", rel.html_url || dlUrl);
         });
-        if (asset && typeof asset.download_count === "number") {
-          document.querySelectorAll("[data-gh-downloads]").forEach((el) => {
-            el.textContent = `${asset.download_count.toLocaleString("en-US")} downloads`;
-          });
-        }
         if (asset?.name) {
           document.querySelectorAll("[data-gh-asset-name]").forEach((el) => {
             el.textContent = asset.name;
+          });
+        }
+      }
+
+      if (allRelRes.ok) {
+        const releases = await allRelRes.json();
+        if (Array.isArray(releases)) {
+          const totalDownloads = releases.reduce((sum, r) => {
+            if (r?.draft) return sum;
+            const exeSum = (r.assets || []).reduce((acc, a) => {
+              if (a?.name && a.name.endsWith(".exe") && typeof a.download_count === "number") {
+                return acc + a.download_count;
+              }
+              return acc;
+            }, 0);
+            return sum + exeSum;
+          }, 0);
+          document.querySelectorAll("[data-gh-downloads]").forEach((el) => {
+            el.textContent = `${totalDownloads.toLocaleString("en-US")} downloads`;
           });
         }
       }
