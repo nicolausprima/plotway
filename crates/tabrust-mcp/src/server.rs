@@ -2,8 +2,9 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tabrust_connectors::{
     enabled_db_drivers, load_csv_with_options, load_db_query, load_file, sanitize_connection_url,
@@ -16,11 +17,33 @@ use tabrust_core::{
 const PROTOCOL_VERSION: &str = "2024-11-05";
 const MAX_TABLE_LIMIT: usize = 100;
 const MAX_VIZ_ROWS: usize = 500;
+const MAX_LIVE_EVENTS: usize = 8;
+
+#[derive(Debug, Clone, Serialize)]
+struct LiveEvent {
+    status: String,
+    activity: String,
+    detail: Option<String>,
+    timestamp_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct LiveState {
+    seq: u64,
+    status: String,
+    activity: String,
+    updated_at_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    active_project_path: Option<String>,
+    recent_events: Vec<LiveEvent>,
+}
 
 pub struct McpServer {
     allowed_dirs: Vec<PathBuf>,
     registry: DatasetRegistry,
     db_queries: HashMap<String, String>,
+    live_path: Option<PathBuf>,
+    live_state: LiveState,
 }
 
 #[derive(Debug, Deserialize)]
@@ -49,7 +72,62 @@ impl McpServer {
             allowed_dirs,
             registry: DatasetRegistry::default(),
             db_queries: HashMap::new(),
+            live_path: if cfg!(test) {
+                None
+            } else {
+                Some(live_state_path())
+            },
+            live_state: LiveState {
+                seq: 0,
+                status: "idle".to_string(),
+                activity: "Ready".to_string(),
+                updated_at_ms: now_ms(),
+                active_project_path: None,
+                recent_events: Vec::new(),
+            },
         })
+    }
+
+    fn emit_live(
+        &mut self,
+        status: &str,
+        activity: impl Into<String>,
+        detail: Option<String>,
+        project_path: Option<String>,
+    ) {
+        let Some(target) = self.live_path.clone() else {
+            return;
+        };
+        let activity_str = activity.into();
+        let ts = now_ms();
+        self.live_state.seq += 1;
+        self.live_state.status = status.to_string();
+        self.live_state.activity = activity_str.clone();
+        self.live_state.updated_at_ms = ts;
+        if let Some(p) = project_path {
+            self.live_state.active_project_path = Some(p);
+        }
+        self.live_state.recent_events.insert(
+            0,
+            LiveEvent {
+                status: status.to_string(),
+                activity: activity_str,
+                detail,
+                timestamp_ms: ts,
+            },
+        );
+        if self.live_state.recent_events.len() > MAX_LIVE_EVENTS {
+            self.live_state.recent_events.truncate(MAX_LIVE_EVENTS);
+        }
+        if let Some(parent) = target.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        if let Ok(json) = serde_json::to_string_pretty(&self.live_state) {
+            let tmp = target.with_extension("json.tmp");
+            if fs::write(&tmp, json).is_ok() {
+                let _ = fs::rename(&tmp, &target);
+            }
+        }
     }
 
     pub fn handle_line(&mut self, line: &str) -> Option<Value> {
@@ -183,7 +261,18 @@ impl McpServer {
     fn tool_load_dataset(&mut self, args: Value) -> Result<Value, String> {
         let raw_path = req_str(&args, "path")?;
         let canon = self.ensure_read_allowed(raw_path)?;
-        let path_str = canon.to_string_lossy().into_owned();
+        let path_str = strip_verbatim_prefix(&canon);
+        let file_label = canon
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or(raw_path)
+            .to_string();
+        self.emit_live(
+            "working",
+            format!("Loading {file_label}..."),
+            Some(path_str.clone()),
+            None,
+        );
         let format = args.get("format").and_then(Value::as_str);
 
         let ext = format
@@ -212,12 +301,26 @@ impl McpServer {
                     .and_then(Value::as_str)
                     .map(str::to_owned),
             };
-            load_csv_with_options(&canon, &opts).map_err(fmt_core_err)?
+            load_csv_with_options(&canon, &opts).map_err(|e| {
+                let msg = fmt_core_err(e);
+                self.emit_live("error", format!("Failed loading {file_label}"), Some(msg.clone()), None);
+                msg
+            })?
         } else {
-            load_file(&path_str, format).map_err(fmt_core_err)?
+            load_file(&path_str, format).map_err(|e| {
+                let msg = fmt_core_err(e);
+                self.emit_live("error", format!("Failed loading {file_label}"), Some(msg.clone()), None);
+                msg
+            })?
         };
 
         let meta = self.registry.insert(entry);
+        self.emit_live(
+            "done",
+            format!("Loaded {file_label} ({} rows)", meta.row_count),
+            Some(format!("{} fields", meta.fields.len())),
+            None,
+        );
         Ok(serde_json::to_value(meta).map_err(|e| e.to_string())?)
     }
 
@@ -238,7 +341,7 @@ impl McpServer {
         serde_json::to_value(page).map_err(|e| e.to_string())
     }
 
-    fn tool_run_viz_query(&self, args: Value) -> Result<Value, String> {
+    fn tool_run_viz_query(&mut self, args: Value) -> Result<Value, String> {
         let mut spec_val = args
             .get("spec")
             .cloned()
@@ -254,16 +357,32 @@ impl McpServer {
         let cap = spec.limit.unwrap_or(MAX_VIZ_ROWS).clamp(1, MAX_VIZ_ROWS);
         spec.limit = Some(cap);
 
+        self.emit_live(
+            "working",
+            format!("Running {:?} query...", spec.chart_type),
+            None,
+            None,
+        );
         let entry = self
             .registry
             .get(&spec.dataset_id)
             .map_err(fmt_core_err)?;
         let cancel_flag = AtomicBool::new(false);
-        let mut res = execute_viz(entry, &spec, &cancel_flag).map_err(fmt_core_err)?;
+        let mut res = execute_viz(entry, &spec, &cancel_flag).map_err(|e| {
+            let msg = fmt_core_err(e);
+            self.emit_live("error", "Query failed", Some(msg.clone()), None);
+            msg
+        })?;
         if res.rows.len() > MAX_VIZ_ROWS {
             res.rows.truncate(MAX_VIZ_ROWS);
             res.truncated = true;
         }
+        self.emit_live(
+            "done",
+            format!("Analyzed {} rows", res.rows.len()),
+            Some(format!("{:?} chart", spec.chart_type)),
+            None,
+        );
         serde_json::to_value(res).map_err(|e| e.to_string())
     }
 
@@ -274,19 +393,35 @@ impl McpServer {
 
         let effective_conn = if driver == "sqlite" {
             let canon = self.ensure_read_allowed(connection)?;
-            canon.to_string_lossy().into_owned()
+            strip_verbatim_prefix(&canon)
         } else {
             connection.to_string()
         };
 
-        let entry = load_db_query(&driver, &effective_conn, sql).map_err(fmt_core_err)?;
+        self.emit_live(
+            "working",
+            format!("Querying {driver}..."),
+            None,
+            None,
+        );
+        let entry = load_db_query(&driver, &effective_conn, sql).map_err(|e| {
+            let msg = fmt_core_err(e);
+            self.emit_live("error", format!("{driver} query failed"), Some(msg.clone()), None);
+            msg
+        })?;
         let meta = self.registry.insert(entry);
         self.db_queries.insert(meta.id.clone(), sql.to_string());
+        self.emit_live(
+            "done",
+            format!("Loaded {} rows from {driver}", meta.row_count),
+            None,
+            None,
+        );
 
         serde_json::to_value(meta).map_err(|e| e.to_string())
     }
 
-    fn tool_create_project(&self, args: Value) -> Result<Value, String> {
+    fn tool_create_project(&mut self, args: Value) -> Result<Value, String> {
         let raw_output = req_str(&args, "output_path")?;
         let project_name = args
             .get("name")
@@ -309,6 +444,13 @@ impl McpServer {
                 .unwrap_or("project");
             target.set_file_name(format!("{file_name}.plotway"));
         }
+        let clean_target = strip_verbatim_prefix(&target);
+        self.emit_live(
+            "working",
+            format!("Saving project {project_name}..."),
+            Some(clean_target.clone()),
+            None,
+        );
 
         let mut datasets_json = Vec::new();
         for meta in self.registry.list() {
@@ -322,7 +464,7 @@ impl McpServer {
             let safe_path = if is_db {
                 sanitize_connection_url(&meta.path)
             } else {
-                meta.path.clone()
+                strip_verbatim_prefix(Path::new(&meta.path))
             };
             let mut obj = json!({
                 "id": meta.id,
@@ -364,15 +506,76 @@ impl McpServer {
 
         let content = serde_json::to_string_pretty(&project)
             .map_err(|e| format!("Failed to serialize project: {e}"))?;
-        fs::write(&target, content)
-            .map_err(|e| format!("Failed to write '{}': {e}", target.display()))?;
+        fs::write(&target, content).map_err(|e| {
+            let msg = format!("Failed to write '{}': {e}", clean_target);
+            self.emit_live("error", "Project save failed", Some(msg.clone()), None);
+            msg
+        })?;
+
+        self.emit_live(
+            "done",
+            format!("Saved project {project_name} ({} sheets)", sheets.len()),
+            Some(clean_target.clone()),
+            Some(clean_target.clone()),
+        );
 
         Ok(json!({
-            "path": target.to_string_lossy(),
+            "path": clean_target,
             "datasets": datasets_json.len(),
             "sheets": sheets.len()
         }))
     }
+}
+
+fn strip_verbatim_prefix(path: &Path) -> String {
+    let raw = path.to_string_lossy();
+    if let Some(rest) = raw.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = raw.strip_prefix(r"\\?\") {
+        rest.to_string()
+    } else {
+        raw.into_owned()
+    }
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn live_state_path() -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            return PathBuf::from(local).join("Plotway").join("live_state.json");
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(home) = std::env::var("HOME") {
+            return PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("Plotway")
+                .join("live_state.json");
+        }
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+            return PathBuf::from(xdg).join("plotway").join("live_state.json");
+        }
+        if let Ok(home) = std::env::var("HOME") {
+            return PathBuf::from(home)
+                .join(".local")
+                .join("share")
+                .join("plotway")
+                .join("live_state.json");
+        }
+    }
+    std::env::temp_dir().join("plotway").join("live_state.json")
 }
 
 fn req_str<'a>(args: &'a Value, key: &str) -> Result<&'a str, String> {
@@ -648,5 +851,21 @@ mod tests {
         let saved: Value = serde_json::from_str(&fs::read_to_string(&proj_path).unwrap()).unwrap();
         assert_eq!(saved["version"], 1);
         assert_eq!(saved["name"], "AI Sales Report");
+    }
+
+    #[test]
+    fn strips_windows_verbatim_prefix() {
+        assert_eq!(
+            strip_verbatim_prefix(Path::new(r"\\?\C:\data\sales.csv")),
+            r"C:\data\sales.csv"
+        );
+        assert_eq!(
+            strip_verbatim_prefix(Path::new(r"\\?\UNC\server\share\sales.csv")),
+            r"\\server\share\sales.csv"
+        );
+        assert_eq!(
+            strip_verbatim_prefix(Path::new("/tmp/sales.csv")),
+            "/tmp/sales.csv"
+        );
     }
 }

@@ -291,6 +291,27 @@ export async function getMcpSetupInfo(): Promise<McpSetupInfo> {
   return invoke<McpSetupInfo>("get_mcp_setup_info");
 }
 
+export interface AgentLiveEvent {
+  status: string;
+  activity: string;
+  detail?: string | null;
+  timestamp_ms: number;
+}
+
+export interface AgentLiveState {
+  seq: number;
+  status: string;
+  activity: string;
+  updated_at_ms: number;
+  active_project_path?: string | null;
+  recent_events: AgentLiveEvent[];
+}
+
+export async function pollAgentLiveState(): Promise<AgentLiveState | null> {
+  if (!isTauri()) return null;
+  return invoke<AgentLiveState | null>("poll_agent_live_state");
+}
+
 export async function pickDirectory(): Promise<string | null> {
   if (!isTauri()) return null;
   const selected = await open({ directory: true, multiple: false });
