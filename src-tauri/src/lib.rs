@@ -10,6 +10,7 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_app_info,
+            commands::get_mcp_setup_info,
             commands::open_external_url,
             commands::download_and_install_update,
             commands::data::load_sample_dataset,

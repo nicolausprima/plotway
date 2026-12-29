@@ -274,6 +274,29 @@ export async function loadDbQuery(
   return invoke<DatasetMeta>("load_db_query", { driver, connection, sql });
 }
 
+export interface McpSetupInfo {
+  found: boolean;
+  command_path: string;
+  default_allow_dir: string;
+}
+
+export async function getMcpSetupInfo(): Promise<McpSetupInfo> {
+  if (!isTauri()) {
+    return {
+      found: false,
+      command_path: "plotway-mcp.exe",
+      default_allow_dir: "",
+    };
+  }
+  return invoke<McpSetupInfo>("get_mcp_setup_info");
+}
+
+export async function pickDirectory(): Promise<string | null> {
+  if (!isTauri()) return null;
+  const selected = await open({ directory: true, multiple: false });
+  return typeof selected === "string" ? selected : null;
+}
+
 export async function openExternalUrl(url: string): Promise<void> {
   if (!isTauri()) {
     window.open(url, "_blank", "noopener,noreferrer");
