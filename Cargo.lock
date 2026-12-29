@@ -4714,6 +4714,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tabrust-mcp"
+version = "0.3.2"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tabrust-connectors",
+ "tabrust-core",
+]
+
+[[package]]
 name = "tao"
 version = "0.38.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

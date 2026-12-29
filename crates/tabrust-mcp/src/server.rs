@@ -1,0 +1,652 @@
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
+
+use serde::Deserialize;
+use serde_json::{json, Value};
+use tabrust_connectors::{
+    enabled_db_drivers, load_csv_with_options, load_db_query, load_file, sanitize_connection_url,
+    supported_formats, CsvImportOptions,
+};
+use tabrust_core::{
+    execute_viz, preview_dataset, CoreError, DatasetRegistry, IpcError, VizSpec,
+};
+
+const PROTOCOL_VERSION: &str = "2024-11-05";
+const MAX_TABLE_LIMIT: usize = 100;
+const MAX_VIZ_ROWS: usize = 500;
+
+pub struct McpServer {
+    allowed_dirs: Vec<PathBuf>,
+    registry: DatasetRegistry,
+    db_queries: HashMap<String, String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct JsonRpcRequest {
+    #[allow(dead_code)]
+    jsonrpc: Option<String>,
+    #[serde(default)]
+    id: Option<Value>,
+    method: String,
+    #[serde(default)]
+    params: Option<Value>,
+}
+
+impl McpServer {
+    pub fn new(raw_allowed_dirs: Vec<PathBuf>) -> Result<Self, String> {
+        let mut allowed_dirs = Vec::new();
+        for dir in raw_allowed_dirs {
+            let canon = fs::canonicalize(&dir)
+                .map_err(|e| format!("Invalid --allow-dir '{}': {e}", dir.display()))?;
+            if !canon.is_dir() {
+                return Err(format!("--allow-dir '{}' is not a directory", dir.display()));
+            }
+            allowed_dirs.push(canon);
+        }
+        Ok(Self {
+            allowed_dirs,
+            registry: DatasetRegistry::default(),
+            db_queries: HashMap::new(),
+        })
+    }
+
+    pub fn handle_line(&mut self, line: &str) -> Option<Value> {
+        let req: JsonRpcRequest = match serde_json::from_str(line) {
+            Ok(r) => r,
+            Err(e) => {
+                return Some(jsonrpc_error(
+                    Value::Null,
+                    -32700,
+                    format!("Parse error: {e}"),
+                ));
+            }
+        };
+
+        // Notifications omit `id` and expect no response.
+        let id = req.id.clone();
+        match req.method.as_str() {
+            "initialize" => Some(jsonrpc_ok(
+                id.unwrap_or(Value::Null),
+                json!({
+                    "protocolVersion": PROTOCOL_VERSION,
+                    "capabilities": {
+                        "tools": {}
+                    },
+                    "serverInfo": {
+                        "name": "plotway-mcp",
+                        "version": env!("CARGO_PKG_VERSION")
+                    }
+                }),
+            )),
+            "notifications/initialized" | "notifications/cancelled" => None,
+            "ping" => Some(jsonrpc_ok(id.unwrap_or(Value::Null), json!({}))),
+            "tools/list" => Some(jsonrpc_ok(
+                id.unwrap_or(Value::Null),
+                json!({ "tools": tool_definitions() }),
+            )),
+            "tools/call" => {
+                let req_id = id.unwrap_or(Value::Null);
+                let params = req.params.unwrap_or(Value::Null);
+                let name = params
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string();
+                let args = params
+                    .get("arguments")
+                    .cloned()
+                    .unwrap_or_else(|| json!({}));
+
+                let result = self.call_tool(&name, args);
+                match result {
+                    Ok(payload) => {
+                        let text = serde_json::to_string_pretty(&payload)
+                            .unwrap_or_else(|_| payload.to_string());
+                        Some(jsonrpc_ok(
+                            req_id,
+                            json!({
+                                "content": [{ "type": "text", "text": text }],
+                                "structuredContent": payload,
+                                "isError": false
+                            }),
+                        ))
+                    }
+                    Err(err_msg) => Some(jsonrpc_ok(
+                        req_id,
+                        json!({
+                            "content": [{ "type": "text", "text": err_msg }],
+                            "isError": true
+                        }),
+                    )),
+                }
+            }
+            other => id.map(|req_id| {
+                jsonrpc_error(req_id, -32601, format!("Method not found: {other}"))
+            }),
+        }
+    }
+
+    fn ensure_read_allowed(&self, raw_path: &str) -> Result<PathBuf, String> {
+        let p = Path::new(raw_path);
+        let canon = fs::canonicalize(p)
+            .map_err(|e| format!("Cannot access path '{raw_path}': {e}"))?;
+        if self.allowed_dirs.iter().any(|dir| canon.starts_with(dir)) {
+            Ok(canon)
+        } else {
+            Err(format!(
+                "Access denied: '{raw_path}' is outside allowed directories."
+            ))
+        }
+    }
+
+    fn ensure_write_allowed(&self, raw_path: &str) -> Result<PathBuf, String> {
+        let p = Path::new(raw_path);
+        let parent = p
+            .parent()
+            .filter(|par| !par.as_os_str().is_empty())
+            .ok_or_else(|| format!("Invalid output path '{raw_path}': missing parent directory."))?;
+        let file_name = p
+            .file_name()
+            .ok_or_else(|| format!("Invalid output path '{raw_path}': missing file name."))?;
+        let canon_parent = fs::canonicalize(parent)
+            .map_err(|e| format!("Output directory '{}' does not exist: {e}", parent.display()))?;
+        if !self.allowed_dirs.iter().any(|dir| canon_parent.starts_with(dir)) {
+            return Err(format!(
+                "Access denied: output path '{raw_path}' is outside allowed directories."
+            ));
+        }
+        Ok(canon_parent.join(file_name))
+    }
+
+    fn call_tool(&mut self, name: &str, args: Value) -> Result<Value, String> {
+        match name {
+            "list_datasets" => {
+                let items = self.registry.list();
+                Ok(json!({
+                    "datasets": items,
+                    "supported_formats": supported_formats(),
+                    "enabled_db_drivers": enabled_db_drivers()
+                }))
+            }
+            "load_dataset" => self.tool_load_dataset(args),
+            "inspect_schema" => self.tool_inspect_schema(args),
+            "get_table_page" => self.tool_get_table_page(args),
+            "run_viz_query" => self.tool_run_viz_query(args),
+            "query_db_readonly" => self.tool_query_db_readonly(args),
+            "create_project" => self.tool_create_project(args),
+            other => Err(format!("Unknown tool: {other}")),
+        }
+    }
+
+    fn tool_load_dataset(&mut self, args: Value) -> Result<Value, String> {
+        let raw_path = req_str(&args, "path")?;
+        let canon = self.ensure_read_allowed(raw_path)?;
+        let path_str = canon.to_string_lossy().into_owned();
+        let format = args.get("format").and_then(Value::as_str);
+
+        let ext = format
+            .map(|s| s.to_ascii_lowercase())
+            .or_else(|| {
+                canon
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .map(|s| s.to_ascii_lowercase())
+            })
+            .unwrap_or_default();
+
+        let has_csv_opts = args.get("delimiter").is_some()
+            || args.get("has_header").is_some()
+            || args.get("encoding").is_some();
+
+        let entry = if (ext == "csv" || ext == "tsv") && has_csv_opts {
+            let opts = CsvImportOptions {
+                delimiter: args
+                    .get("delimiter")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+                has_header: args.get("has_header").and_then(Value::as_bool),
+                encoding: args
+                    .get("encoding")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+            };
+            load_csv_with_options(&canon, &opts).map_err(fmt_core_err)?
+        } else {
+            load_file(&path_str, format).map_err(fmt_core_err)?
+        };
+
+        let meta = self.registry.insert(entry);
+        Ok(serde_json::to_value(meta).map_err(|e| e.to_string())?)
+    }
+
+    fn tool_inspect_schema(&self, args: Value) -> Result<Value, String> {
+        let id = req_str(&args, "dataset_id")?;
+        let entry = self.registry.get(id).map_err(fmt_core_err)?;
+        serde_json::to_value(&entry.meta).map_err(|e| e.to_string())
+    }
+
+    fn tool_get_table_page(&self, args: Value) -> Result<Value, String> {
+        let id = req_str(&args, "dataset_id")?;
+        let offset = args.get("offset").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let requested_limit = args.get("limit").and_then(Value::as_u64).unwrap_or(50) as usize;
+        let limit = requested_limit.clamp(1, MAX_TABLE_LIMIT);
+
+        let entry = self.registry.get(id).map_err(fmt_core_err)?;
+        let page = preview_dataset(entry, offset, limit).map_err(fmt_core_err)?;
+        serde_json::to_value(page).map_err(|e| e.to_string())
+    }
+
+    fn tool_run_viz_query(&self, args: Value) -> Result<Value, String> {
+        let mut spec_val = args
+            .get("spec")
+            .cloned()
+            .ok_or_else(|| "Missing required argument 'spec'.".to_string())?;
+        if let Some(obj) = spec_val.as_object_mut() {
+            obj.entry("version".to_string()).or_insert_with(|| json!(1));
+            obj.entry("chart_type".to_string())
+                .or_insert_with(|| json!("auto"));
+        }
+        let mut spec: VizSpec =
+            serde_json::from_value(spec_val).map_err(|e| format!("Invalid VizSpec: {e}"))?;
+
+        let cap = spec.limit.unwrap_or(MAX_VIZ_ROWS).clamp(1, MAX_VIZ_ROWS);
+        spec.limit = Some(cap);
+
+        let entry = self
+            .registry
+            .get(&spec.dataset_id)
+            .map_err(fmt_core_err)?;
+        let cancel_flag = AtomicBool::new(false);
+        let mut res = execute_viz(entry, &spec, &cancel_flag).map_err(fmt_core_err)?;
+        if res.rows.len() > MAX_VIZ_ROWS {
+            res.rows.truncate(MAX_VIZ_ROWS);
+            res.truncated = true;
+        }
+        serde_json::to_value(res).map_err(|e| e.to_string())
+    }
+
+    fn tool_query_db_readonly(&mut self, args: Value) -> Result<Value, String> {
+        let driver = req_str(&args, "driver")?.to_ascii_lowercase();
+        let connection = req_str(&args, "connection")?;
+        let sql = req_str(&args, "sql")?;
+
+        let effective_conn = if driver == "sqlite" {
+            let canon = self.ensure_read_allowed(connection)?;
+            canon.to_string_lossy().into_owned()
+        } else {
+            connection.to_string()
+        };
+
+        let entry = load_db_query(&driver, &effective_conn, sql).map_err(fmt_core_err)?;
+        let meta = self.registry.insert(entry);
+        self.db_queries.insert(meta.id.clone(), sql.to_string());
+
+        serde_json::to_value(meta).map_err(|e| e.to_string())
+    }
+
+    fn tool_create_project(&self, args: Value) -> Result<Value, String> {
+        let raw_output = req_str(&args, "output_path")?;
+        let project_name = args
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or("Plotway AI Project");
+        let sheets = args
+            .get("sheets")
+            .and_then(Value::as_array)
+            .cloned()
+            .ok_or_else(|| "Missing required array argument 'sheets'.".to_string())?;
+        if sheets.is_empty() {
+            return Err("At least one sheet is required.".to_string());
+        }
+
+        let mut target = self.ensure_write_allowed(raw_output)?;
+        if target.extension().and_then(|e| e.to_str()) != Some("plotway") {
+            let file_name = target
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("project");
+            target.set_file_name(format!("{file_name}.plotway"));
+        }
+
+        let mut datasets_json = Vec::new();
+        for meta in self.registry.list() {
+            if meta.source_format == "join" {
+                continue;
+            }
+            let is_db = matches!(
+                meta.source_format.as_str(),
+                "sqlite" | "postgres" | "mysql" | "duckdb"
+            );
+            let safe_path = if is_db {
+                sanitize_connection_url(&meta.path)
+            } else {
+                meta.path.clone()
+            };
+            let mut obj = json!({
+                "id": meta.id,
+                "path": safe_path,
+                "format": meta.source_format
+            });
+            if is_db {
+                obj["driver"] = json!(meta.source_format);
+                if let Some(q) = self.db_queries.get(&meta.id) {
+                    obj["query"] = json!(q);
+                }
+            }
+            datasets_json.push(obj);
+        }
+
+        let active_sheet_id = args
+            .get("active_sheet_id")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .or_else(|| {
+                sheets
+                    .first()
+                    .and_then(|s| s.get("id"))
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+            .unwrap_or_else(|| "sheet_1".to_string());
+
+        let mut project = json!({
+            "version": 1,
+            "name": project_name,
+            "datasets": datasets_json,
+            "sheets": sheets,
+            "active_sheet_id": active_sheet_id
+        });
+        if let Some(dash) = args.get("dashboard") {
+            project["dashboard"] = dash.clone();
+        }
+
+        let content = serde_json::to_string_pretty(&project)
+            .map_err(|e| format!("Failed to serialize project: {e}"))?;
+        fs::write(&target, content)
+            .map_err(|e| format!("Failed to write '{}': {e}", target.display()))?;
+
+        Ok(json!({
+            "path": target.to_string_lossy(),
+            "datasets": datasets_json.len(),
+            "sheets": sheets.len()
+        }))
+    }
+}
+
+fn req_str<'a>(args: &'a Value, key: &str) -> Result<&'a str, String> {
+    args.get(key)
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| format!("Missing or empty string argument '{key}'."))
+}
+
+fn fmt_core_err(err: CoreError) -> String {
+    let ipc = IpcError::from(err);
+    match ipc.detail {
+        Some(detail) if !detail.is_empty() => format!("{} ({detail})", ipc.message),
+        _ => ipc.message,
+    }
+}
+
+fn jsonrpc_ok(id: Value, result: Value) -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "result": result
+    })
+}
+
+fn jsonrpc_error(id: Value, code: i32, message: String) -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": {
+            "code": code,
+            "message": message
+        }
+    })
+}
+
+fn tool_definitions() -> Value {
+    json!([
+        {
+            "name": "list_datasets",
+            "description": "List datasets loaded in the current Plotway MCP session, plus supported file formats and enabled DB drivers.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {}
+            }
+        },
+        {
+            "name": "load_dataset",
+            "description": "Load a local data file (CSV, TSV, JSON, NDJSON, Excel, Parquet) inside allowed directories. Supports CSV delimiter, header, and encoding options.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Path to the local data file." },
+                    "format": { "type": "string", "description": "Optional format override (csv, tsv, json, ndjson, parquet, xlsx, xls, xlsm)." },
+                    "delimiter": { "type": "string", "description": "Optional CSV delimiter (auto, comma, semicolon, tab, pipe)." },
+                    "has_header": { "type": "boolean", "description": "Whether CSV has a header row (default true)." },
+                    "encoding": { "type": "string", "description": "Optional CSV encoding (utf-8, windows-1252, latin-1)." }
+                },
+                "required": ["path"]
+            }
+        },
+        {
+            "name": "inspect_schema",
+            "description": "Return column names, logical types, dimension/measure roles, and row count for a loaded dataset.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "dataset_id": { "type": "string" }
+                },
+                "required": ["dataset_id"]
+            }
+        },
+        {
+            "name": "get_table_page",
+            "description": "Return a paginated slice of raw rows from a loaded dataset (max 100 rows per call).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "dataset_id": { "type": "string" },
+                    "offset": { "type": "integer", "minimum": 0, "default": 0 },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 }
+                },
+                "required": ["dataset_id"]
+            }
+        },
+        {
+            "name": "run_viz_query",
+            "description": "Execute a Plotway VizSpec aggregation query (filters, columns, rows, marks, aggregations, sort, limit) returning compact results (max 500 rows). Each ShelfItem requires { field, role: 'dimension'|'measure', agg?, date_part?, table_calc?, alias? }.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "spec": { "type": "object", "description": "Plotway VizSpec JSON object." }
+                },
+                "required": ["spec"]
+            }
+        },
+        {
+            "name": "query_db_readonly",
+            "description": "Run a read-only SELECT or WITH query against sqlite, postgres, or mysql. SQLite paths must be inside allowed directories. Passwords are redacted from stored metadata.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "driver": { "type": "string", "enum": ["sqlite", "postgres", "mysql"] },
+                    "connection": { "type": "string", "description": "SQLite file path or Postgres/MySQL connection URL." },
+                    "sql": { "type": "string", "description": "Read-only SELECT or WITH query." }
+                },
+                "required": ["driver", "connection", "sql"]
+            }
+        },
+        {
+            "name": "create_project",
+            "description": "Save loaded datasets (with DB passwords redacted) and sheets into a .plotway v1 file that can be opened directly in Plotway Desktop.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "output_path": { "type": "string", "description": "Destination .plotway file path inside allowed directories." },
+                    "name": { "type": "string", "description": "Project display name." },
+                    "sheets": { "type": "array", "description": "Array of { id, name, spec } sheet objects." },
+                    "active_sheet_id": { "type": "string" },
+                    "dashboard": { "type": "object" }
+                },
+                "required": ["output_path", "sheets"]
+            }
+        }
+    ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    struct TempDirGuard(PathBuf);
+
+    impl TempDirGuard {
+        fn new(label: &str) -> Self {
+            let stamp = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let dir = std::env::temp_dir().join(format!("plotway_mcp_{label}_{stamp}"));
+            fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for TempDirGuard {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn initialize_and_list_tools() {
+        let tmp = TempDirGuard::new("init");
+        let mut srv = McpServer::new(vec![tmp.0.clone()]).unwrap();
+
+        let init = srv
+            .handle_line(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#)
+            .unwrap();
+        assert_eq!(init["result"]["serverInfo"]["name"], "plotway-mcp");
+        assert_eq!(init["result"]["protocolVersion"], PROTOCOL_VERSION);
+
+        let notif = srv.handle_line(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#);
+        assert!(notif.is_none());
+
+        let tools = srv
+            .handle_line(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)
+            .unwrap();
+        let list = tools["result"]["tools"].as_array().unwrap();
+        assert_eq!(list.len(), 7);
+    }
+
+    #[test]
+    fn blocks_paths_outside_allow_dir() {
+        let allowed = TempDirGuard::new("allowed");
+        let outside = TempDirGuard::new("outside");
+        let csv_path = outside.0.join("secret.csv");
+        fs::write(&csv_path, "a,b\n1,2\n").unwrap();
+
+        let mut srv = McpServer::new(vec![allowed.0.clone()]).unwrap();
+        let req = json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {
+                "name": "load_dataset",
+                "arguments": { "path": csv_path.to_string_lossy() }
+            }
+        });
+        let resp = srv.handle_line(&req.to_string()).unwrap();
+        assert_eq!(resp["result"]["isError"], true);
+        let msg = resp["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(msg.contains("Access denied"));
+    }
+
+    #[test]
+    fn loads_csv_runs_viz_and_creates_project() {
+        let tmp = TempDirGuard::new("flow");
+        let csv_path = tmp.0.join("sales.csv");
+        fs::write(&csv_path, "region,sales\nNorth,100\nSouth,50\nNorth,25\n").unwrap();
+
+        let mut srv = McpServer::new(vec![tmp.0.clone()]).unwrap();
+        let load_req = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+                "name": "load_dataset",
+                "arguments": { "path": csv_path.to_string_lossy() }
+            }
+        });
+        let load_resp = srv.handle_line(&load_req.to_string()).unwrap();
+        assert_eq!(load_resp["result"]["isError"], false);
+        let ds_id = load_resp["result"]["structuredContent"]["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        let viz_req = json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+                "name": "run_viz_query",
+                "arguments": {
+                    "spec": {
+                        "dataset_id": ds_id,
+                        "columns": [{ "field": "region", "role": "dimension" }],
+                        "rows": [{ "field": "sales", "role": "measure", "agg": "sum" }],
+                        "filters": [],
+                        "marks": {},
+                        "sort": [],
+                        "chart_type": "auto"
+                    }
+                }
+            }
+        });
+        let viz_resp = srv.handle_line(&viz_req.to_string()).unwrap();
+        assert_eq!(viz_resp["result"]["isError"], false);
+        assert_eq!(viz_resp["result"]["structuredContent"]["rows"].as_array().unwrap().len(), 2);
+
+        let proj_path = tmp.0.join("ai_report.plotway");
+        let proj_req = json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {
+                "name": "create_project",
+                "arguments": {
+                    "output_path": proj_path.to_string_lossy(),
+                    "name": "AI Sales Report",
+                    "sheets": [{
+                        "id": "sheet_1",
+                        "name": "Sales by Region",
+                        "spec": {
+                            "version": 1,
+                            "dataset_id": ds_id,
+                            "columns": [{ "field": "region", "role": "dimension" }],
+                            "rows": [{ "field": "sales", "role": "measure", "agg": "sum" }],
+                            "filters": [],
+                            "marks": {},
+                            "sort": [],
+                            "chart_type": "column"
+                        }
+                    }]
+                }
+            }
+        });
+        let proj_resp = srv.handle_line(&proj_req.to_string()).unwrap();
+        assert_eq!(proj_resp["result"]["isError"], false);
+        assert!(proj_path.exists());
+        let saved: Value = serde_json::from_str(&fs::read_to_string(&proj_path).unwrap()).unwrap();
+        assert_eq!(saved["version"], 1);
+        assert_eq!(saved["name"], "AI Sales Report");
+    }
+}

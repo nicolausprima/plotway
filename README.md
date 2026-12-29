@@ -121,13 +121,41 @@ cargo check --workspace --tests
 
 ---
 
+## MCP Server (AI Access)
+
+Plotway includes a lightweight, local-only `stdio` MCP server (`plotway-mcp`) so AI assistants (Claude Desktop, Cursor, Antigravity, etc.) can inspect schemas, run read-only aggregations/SQL, and export `.plotway` projects you can open directly in the desktop app.
+
+Build:
+
+```powershell
+cargo build --release -p tabrust-mcp --bin plotway-mcp
+```
+
+Configure in your MCP client (restricting access with `--allow-dir`):
+
+```json
+{
+  "mcpServers": {
+    "plotway": {
+      "command": "C:\\path\\to\\target\\release\\plotway-mcp.exe",
+      "args": ["--allow-dir", "C:\\path\\to\\your\\data"]
+    }
+  }
+}
+```
+
+Available tools: `list_datasets`, `load_dataset`, `inspect_schema`, `get_table_page`, `run_viz_query`, `query_db_readonly`, and `create_project`.
+
+---
+
 ## Project Structure
 
 ```text
 .
 ├── crates/
 │   ├── tabrust-core/        # VizSpec, schema inference, expr parser, join, Polars compiler, executor
-│   └── tabrust-connectors/  # CSV, JSON/NDJSON, Excel, Parquet, SQLite, PostgreSQL, MySQL, DB guard
+│   ├── tabrust-connectors/  # CSV, JSON/NDJSON, Excel, Parquet, SQLite, PostgreSQL, MySQL, DB guard
+│   └── tabrust-mcp/         # Local stdio MCP server (plotway-mcp) with --allow-dir sandboxing
 ├── src-tauri/               # Tauri v2 shell, IPC commands, sample dataset, .plotway project I/O
 ├── src/                     # Svelte 5 UI, pointer DnD, ECharts adapter, Dashboard builder, onboarding
 └── website/                 # Static marketing & download site (deployed on Vercel)
