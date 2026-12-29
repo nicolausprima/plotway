@@ -127,7 +127,8 @@ pub fn save_project(path: String, mut project: ProjectFile) -> Result<(), IpcErr
 pub fn load_project(path: String) -> Result<ProjectFile, IpcError> {
     let raw = fs::read_to_string(&path)
         .map_err(|e| IpcError::from(CoreError::io("Failed to read .plotway file.", Some(e.to_string()))))?;
-    serde_json::from_str::<ProjectFile>(&raw)
+    let clean = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    serde_json::from_str::<ProjectFile>(clean)
         .map_err(|e| IpcError::from(CoreError::validation(format!("Invalid .plotway format: {e}"))))
 }
 
@@ -152,7 +153,8 @@ pub fn load_autosave(app: AppHandle) -> Result<Option<ProjectFile>, IpcError> {
     }
     let raw = fs::read_to_string(&target)
         .map_err(|e| IpcError::from(CoreError::io("Failed to read autosave file.", Some(e.to_string()))))?;
-    let proj = serde_json::from_str::<ProjectFile>(&raw)
+    let clean = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    let proj = serde_json::from_str::<ProjectFile>(clean)
         .map_err(|e| IpcError::from(CoreError::validation(format!("Invalid autosave format: {e}"))))?;
     Ok(Some(proj))
 }

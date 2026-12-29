@@ -23,6 +23,7 @@
     pickProjectOpenFile,
     pickProjectSaveFile,
     pickVizTemplateOpenFile,
+    pollAgentLiveState,
     previewDataset,
     queryTablePage,
     readTextFile,
@@ -31,6 +32,7 @@
     saveBinaryBase64,
     saveProject,
     saveTextFile,
+    type AgentLiveState,
   } from "./lib/ipc";
   import {
     createEmptySpec,
@@ -137,6 +139,11 @@
   let showJoinModal = $state(false);
   let showDbModal = $state(false);
   let showMcpModal = $state(false);
+  let agentLive = $state<AgentLiveState | null>(null);
+  let showAgentLog = $state(false);
+  let lastAgentSeq = -1;
+  let lastAgentProjectPath = "";
+  let agentPollTimer: ReturnType<typeof setInterval> | null = null;
   let showLegendModal = $state(false);
   let renameTargetId = $state<string | null>(null);
   let renameDraft = $state("");
@@ -1652,11 +1659,52 @@
       }
     })();
 
+    const pollLive = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const next = await pollAgentLiveState();
+        if (!next) return;
+        const isInitial = lastAgentSeq === -1;
+        const seqAdvanced = next.seq > lastAgentSeq;
+        agentLive = next;
+        lastAgentSeq = next.seq;
+
+        if (isInitial) {
+          lastAgentProjectPath = next.active_project_path ?? "";
+          return;
+        }
+
+        if (
+          seqAdvanced &&
+          next.status === "done" &&
+          next.active_project_path &&
+          (next.active_project_path !== lastAgentProjectPath ||
+            next.activity.toLowerCase().includes("saved project"))
+        ) {
+          lastAgentProjectPath = next.active_project_path;
+          const proj = await loadProject(next.active_project_path);
+          showWelcome = false;
+          await hydrateProject(proj, "AI live updated");
+        }
+      } catch {
+        // Ignore transient poll read errors while MCP writes live state.
+      }
+    };
+
+    void pollLive();
+    agentPollTimer = setInterval(() => {
+      void pollLive();
+    }, 1200);
+
     return () => {
       unsub();
       if (autosaveTimer) {
         clearTimeout(autosaveTimer);
         autosaveTimer = null;
+      }
+      if (agentPollTimer) {
+        clearInterval(agentPollTimer);
+        agentPollTimer = null;
       }
     };
   });
@@ -1751,6 +1799,76 @@
         <Icon name="database" size={12} colored />
         <span>DB</span>
       </button>
+      {/if}
+      {#if agentLive && agentLive.seq > 0}
+        <div class="agent-live-wrap">
+          <button
+            class="agent-live-pill"
+            class:working={agentLive.status === "working"}
+            class:done={agentLive.status === "done"}
+            class:error={agentLive.status === "error"}
+            type="button"
+            title="Live AI activity via Plotway MCP"
+            onclick={() => (showAgentLog = !showAgentLog)}
+          >
+            <span class="agent-dot" aria-hidden="true"></span>
+            <span class="agent-live-text">{agentLive.activity}</span>
+          </button>
+          {#if showAgentLog}
+            <div class="agent-live-popover" role="region" aria-label="AI live activity log">
+              <div class="agent-live-head">
+                <span>AI Live Activity</span>
+                <button
+                  class="agent-live-close"
+                  type="button"
+                  aria-label="Close activity log"
+                  onclick={() => (showAgentLog = false)}
+                >
+                  ×
+                </button>
+              </div>
+              <div class="agent-live-list">
+                {#each agentLive.recent_events as ev, i (i)}
+                  <div class="agent-live-item">
+                    <span
+                      class="agent-dot small"
+                      class:working={ev.status === "working"}
+                      class:done={ev.status === "done"}
+                      class:error={ev.status === "error"}
+                      aria-hidden="true"
+                    ></span>
+                    <div class="agent-live-body">
+                      <div class="agent-live-title">{ev.activity}</div>
+                      {#if ev.detail}
+                        <div class="agent-live-detail">{ev.detail}</div>
+                      {/if}
+                    </div>
+                  </div>
+                {/each}
+              </div>
+              {#if agentLive.active_project_path}
+                <button
+                  class="btn btn-compact agent-open-btn"
+                  type="button"
+                  onclick={async () => {
+                    const p = agentLive?.active_project_path;
+                    if (!p) return;
+                    showAgentLog = false;
+                    try {
+                      const proj = await loadProject(p);
+                      showWelcome = false;
+                      await hydrateProject(proj, "AI project opened");
+                    } catch (err) {
+                      queryError = formatIpcError(err);
+                    }
+                  }}
+                >
+                  Open Latest AI Project
+                </button>
+              {/if}
+            </div>
+          {/if}
+        </div>
       {/if}
       <button class="btn btn-compact" type="button" onclick={() => (showMcpModal = true)} title="Built-in MCP server setup for AI assistants">
         <span>MCP</span>
@@ -3488,5 +3606,151 @@
     height: 1px;
     margin: 4px 2px;
     background: var(--border-subtle);
+  }
+
+  .agent-live-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .agent-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 210px;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface-subtle);
+    color: var(--text-primary);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .agent-live-pill.working {
+    border-color: #93c5fd;
+    background: #eff6ff;
+    color: #1d4ed8;
+  }
+
+  .agent-live-pill.done {
+    border-color: #86efac;
+    background: #f0fdf4;
+    color: #15803d;
+  }
+
+  .agent-live-pill.error {
+    border-color: #fca5a5;
+    background: #fef2f2;
+    color: #b91c1c;
+  }
+
+  .agent-live-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .agent-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    background: #94a3b8;
+  }
+
+  .agent-dot.small {
+    margin-top: 4px;
+  }
+
+  .agent-dot.working {
+    background: #2563eb;
+    animation: agentPulse 1.1s ease-in-out infinite;
+  }
+
+  .agent-dot.done {
+    background: #16a34a;
+  }
+
+  .agent-dot.error {
+    background: #dc2626;
+  }
+
+  @keyframes agentPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.8); }
+  }
+
+  .agent-live-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 60;
+    width: 300px;
+    padding: 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  }
+
+  .agent-live-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .agent-live-close {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .agent-live-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .agent-live-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .agent-live-body {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .agent-live-title {
+    color: var(--text-primary);
+    font-weight: 500;
+  }
+
+  .agent-live-detail {
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .agent-open-btn {
+    width: 100%;
+    justify-content: center;
+    margin-top: 9px;
   }
 </style>

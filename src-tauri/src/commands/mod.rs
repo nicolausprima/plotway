@@ -4,7 +4,7 @@ pub mod export;
 pub mod project;
 pub mod query;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tabrust_core::{CoreError, IpcError};
 
 #[derive(Debug, Clone, Serialize)]
@@ -83,6 +83,79 @@ pub fn get_mcp_setup_info(app: tauri::AppHandle) -> Result<McpSetupInfo, IpcErro
             .unwrap_or_else(|| bin_name.to_string()),
         default_allow_dir,
     })
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentLiveEvent {
+    pub status: String,
+    pub activity: String,
+    pub detail: Option<String>,
+    pub timestamp_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentLiveState {
+    pub seq: u64,
+    pub status: String,
+    pub activity: String,
+    pub updated_at_ms: u64,
+    pub active_project_path: Option<String>,
+    #[serde(default)]
+    pub recent_events: Vec<AgentLiveEvent>,
+}
+
+fn live_state_path() -> std::path::PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            return std::path::PathBuf::from(local)
+                .join("Plotway")
+                .join("live_state.json");
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(home) = std::env::var("HOME") {
+            return std::path::PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("Plotway")
+                .join("live_state.json");
+        }
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+            return std::path::PathBuf::from(xdg)
+                .join("plotway")
+                .join("live_state.json");
+        }
+        if let Ok(home) = std::env::var("HOME") {
+            return std::path::PathBuf::from(home)
+                .join(".local")
+                .join("share")
+                .join("plotway")
+                .join("live_state.json");
+        }
+    }
+    std::env::temp_dir().join("plotway").join("live_state.json")
+}
+
+#[tauri::command]
+pub fn poll_agent_live_state() -> Result<Option<AgentLiveState>, IpcError> {
+    let target = live_state_path();
+    if !target.is_file() {
+        return Ok(None);
+    }
+    let raw = match std::fs::read_to_string(&target) {
+        Ok(s) => s,
+        Err(_) => return Ok(None),
+    };
+    let clean = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    match serde_json::from_str::<AgentLiveState>(clean) {
+        Ok(state) => Ok(Some(state)),
+        Err(_) => Ok(None),
+    }
 }
 
 #[tauri::command]

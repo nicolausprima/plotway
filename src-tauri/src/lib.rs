@@ -11,6 +11,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_app_info,
             commands::get_mcp_setup_info,
+            commands::poll_agent_live_state,
             commands::open_external_url,
             commands::download_and_install_update,
             commands::data::load_sample_dataset,
