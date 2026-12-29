@@ -30,6 +30,61 @@ pub fn get_app_info() -> Result<AppInfo, IpcError> {
     })
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct McpSetupInfo {
+    pub found: bool,
+    pub command_path: String,
+    pub default_allow_dir: String,
+}
+
+#[tauri::command]
+pub fn get_mcp_setup_info(app: tauri::AppHandle) -> Result<McpSetupInfo, IpcError> {
+    use tauri::Manager;
+
+    let bin_name = if cfg!(target_os = "windows") {
+        "plotway-mcp.exe"
+    } else {
+        "plotway-mcp"
+    };
+
+    let mut candidates = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join(bin_name));
+            candidates.push(dir.join("bin").join(bin_name));
+        }
+    }
+    if let Ok(res_dir) = app.path().resource_dir() {
+        candidates.push(res_dir.join("bin").join(bin_name));
+        candidates.push(res_dir.join(bin_name));
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("target").join("release").join(bin_name));
+        candidates.push(cwd.join("target").join("debug").join(bin_name));
+        if let Some(parent) = cwd.parent() {
+            candidates.push(parent.join("target").join("release").join(bin_name));
+            candidates.push(parent.join("target").join("debug").join(bin_name));
+        }
+    }
+
+    let found_path = candidates.into_iter().find(|p| p.is_file());
+    let default_allow_dir = app
+        .path()
+        .document_dir()
+        .or_else(|_| app.path().home_dir())
+        .or_else(|_| std::env::current_dir())
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+
+    Ok(McpSetupInfo {
+        found: found_path.is_some(),
+        command_path: found_path
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_else(|| bin_name.to_string()),
+        default_allow_dir,
+    })
+}
+
 #[tauri::command]
 pub fn open_external_url(url: String) -> Result<(), IpcError> {
     if !url.starts_with("https://github.com/nicolausprima/plotway/") {

@@ -78,6 +78,7 @@
   import CalcFieldModal from "./components/modals/CalcFieldModal.svelte";
   import CsvImportModal from "./components/modals/CsvImportModal.svelte";
   import DbConnectModal from "./components/modals/DbConnectModal.svelte";
+  import McpSetupModal from "./components/modals/McpSetupModal.svelte";
   import JoinModal from "./components/modals/JoinModal.svelte";
 
   interface SheetState {
@@ -135,6 +136,7 @@
   let showCalcModal = $state(false);
   let showJoinModal = $state(false);
   let showDbModal = $state(false);
+  let showMcpModal = $state(false);
   let showLegendModal = $state(false);
   let renameTargetId = $state<string | null>(null);
   let renameDraft = $state("");
@@ -1750,6 +1752,9 @@
         <span>DB</span>
       </button>
       {/if}
+      <button class="btn btn-compact" type="button" onclick={() => (showMcpModal = true)} title="Built-in MCP server setup for AI assistants">
+        <span>MCP</span>
+      </button>
       <button class="btn btn-ghost btn-icon" type="button" title="Welcome & Quick Tour" aria-label="Help and Tour" onclick={() => (showTour = true)}>
         <span style="font-size: 12px; font-weight: 700;">?</span>
       </button>
@@ -2390,6 +2395,10 @@
     onLoaded={handleDbLoaded}
     onClose={() => (showDbModal = false)}
   />
+{/if}
+
+{#if showMcpModal}
+  <McpSetupModal onClose={() => (showMcpModal = false)} />
 {/if}
 
 {#if csvImportPaths && csvImportPaths.length > 0}
