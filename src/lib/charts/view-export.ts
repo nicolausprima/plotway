@@ -135,17 +135,30 @@ function buildTruncationNote(
   shownRows: number,
   totalRows: number,
   shownCols: number,
-  totalCols: number
+  totalCols: number,
+  rowOffset = 0,
+  extraNote?: string
 ): string | undefined {
   const parts: string[] = [];
-  if (totalRows > shownRows) {
-    parts.push(`${formatRowCount(shownRows)} of ${formatRowCount(totalRows)} rows`);
+  if (totalRows > shownRows || rowOffset > 0) {
+    if (rowOffset > 0) {
+      const start = rowOffset + 1;
+      const end = rowOffset + shownRows;
+      parts.push(
+        `rows ${formatRowCount(start)}-${formatRowCount(end)} of ${formatRowCount(totalRows)}`
+      );
+    } else {
+      parts.push(
+        `first ${formatRowCount(shownRows)} of ${formatRowCount(totalRows)} rows`
+      );
+    }
   }
   if (totalCols > shownCols) {
     parts.push(`${formatRowCount(shownCols)} of ${formatRowCount(totalCols)} columns`);
   }
-  if (parts.length === 0) return undefined;
-  return `Showing first ${parts.join(", ")}`;
+  const base = parts.length > 0 ? `Showing ${parts.join(", ")}` : undefined;
+  if (base && extraNote) return `${base} | ${extraNote}`;
+  return base ?? extraNote;
 }
 
 function getSpecCandidates(spec: VizSpec) {
@@ -260,8 +273,14 @@ function buildTableGrid(page: TablePage, title?: string): GridModel {
     });
   });
 
-  const totalRows = Math.max(page.total_rows, page.rows.length);
-  const note = buildTruncationNote(shownRows, totalRows, shownCols, page.columns.length);
+  const totalRows = Math.max(page.total_rows, page.offset + page.rows.length);
+  const note = buildTruncationNote(
+    shownRows,
+    totalRows,
+    shownCols,
+    page.columns.length,
+    page.offset
+  );
 
   return {
     title: title?.trim() || undefined,
@@ -422,7 +441,18 @@ function buildPivotGrid(result: VizResult, spec: VizSpec, title?: string): GridM
     },
   ];
 
-  const note = buildTruncationNote(shownRows, rowKeys.length, shownDataCols + 2, colKeys.length + 2);
+  const extraPivotNote =
+    meas.length > 1
+      ? `Showing first measure (${meas[0].c.name}) of ${meas.length}`
+      : undefined;
+  const note = buildTruncationNote(
+    shownRows,
+    rowKeys.length,
+    shownDataCols + 2,
+    colKeys.length + 2,
+    0,
+    extraPivotNote
+  );
 
   return {
     title: title?.trim() || undefined,
@@ -882,10 +912,11 @@ function csvEscape(value: CellValue): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "boolean") return value ? "true" : "false";
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
-  if (/[",\r\n]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
+  const safe = /^[=+\-@]/.test(value) ? `'${value}` : value;
+  if (/[",\r\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
   }
-  return value;
+  return safe;
 }
 
 export function renderTableToPngDataUrl(page: TablePage, title?: string): string | null {

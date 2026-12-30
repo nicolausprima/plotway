@@ -29,6 +29,8 @@ struct LiveEvent {
 
 #[derive(Debug, Clone, Serialize)]
 struct LiveState {
+    #[serde(default)]
+    session_id: String,
     seq: u64,
     status: String,
     activity: String,
@@ -40,8 +42,10 @@ struct LiveState {
 
 pub struct McpServer {
     allowed_dirs: Vec<PathBuf>,
+    allow_remote_db: bool,
     registry: DatasetRegistry,
     db_queries: HashMap<String, String>,
+    csv_options: HashMap<String, Value>,
     live_path: Option<PathBuf>,
     live_state: LiveState,
 }
@@ -68,24 +72,34 @@ impl McpServer {
             }
             allowed_dirs.push(canon);
         }
+        let started_at_ms = now_ms();
+        let session_id = format!("{}-{started_at_ms}", std::process::id());
         Ok(Self {
             allowed_dirs,
+            allow_remote_db: false,
             registry: DatasetRegistry::default(),
             db_queries: HashMap::new(),
+            csv_options: HashMap::new(),
             live_path: if cfg!(test) {
                 None
             } else {
                 Some(live_state_path())
             },
             live_state: LiveState {
+                session_id,
                 seq: 0,
                 status: "idle".to_string(),
                 activity: "Ready".to_string(),
-                updated_at_ms: now_ms(),
+                updated_at_ms: started_at_ms,
                 active_project_path: None,
                 recent_events: Vec::new(),
             },
         })
+    }
+
+    pub fn with_remote_db(mut self, allow: bool) -> Self {
+        self.allow_remote_db = allow;
+        self
     }
 
     fn emit_live(
@@ -289,18 +303,35 @@ impl McpServer {
             || args.get("has_header").is_some()
             || args.get("encoding").is_some();
 
+        let mut saved_csv_opts: Option<Value> = None;
         let entry = if (ext == "csv" || ext == "tsv") && has_csv_opts {
+            let delimiter = args
+                .get("delimiter")
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            let has_header = args.get("has_header").and_then(Value::as_bool);
+            let encoding = args
+                .get("encoding")
+                .and_then(Value::as_str)
+                .map(str::to_owned);
             let opts = CsvImportOptions {
-                delimiter: args
-                    .get("delimiter")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned),
-                has_header: args.get("has_header").and_then(Value::as_bool),
-                encoding: args
-                    .get("encoding")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned),
+                delimiter: delimiter.clone(),
+                has_header,
+                encoding: encoding.clone(),
             };
+            let mut opts_map = serde_json::Map::new();
+            if let Some(d) = delimiter {
+                opts_map.insert("delimiter".to_string(), json!(d));
+            }
+            if let Some(h) = has_header {
+                opts_map.insert("has_header".to_string(), json!(h));
+            }
+            if let Some(e) = encoding {
+                opts_map.insert("encoding".to_string(), json!(e));
+            }
+            if !opts_map.is_empty() {
+                saved_csv_opts = Some(Value::Object(opts_map));
+            }
             load_csv_with_options(&canon, &opts).map_err(|e| {
                 let msg = fmt_core_err(e);
                 self.emit_live("error", format!("Failed loading {file_label}"), Some(msg.clone()), None);
@@ -315,6 +346,9 @@ impl McpServer {
         };
 
         let meta = self.registry.insert(entry);
+        if let Some(opts_val) = saved_csv_opts {
+            self.csv_options.insert(meta.id.clone(), opts_val);
+        }
         self.emit_live(
             "done",
             format!("Loaded {file_label} ({} rows)", meta.row_count),
@@ -394,6 +428,13 @@ impl McpServer {
         let effective_conn = if driver == "sqlite" {
             let canon = self.ensure_read_allowed(connection)?;
             strip_verbatim_prefix(&canon)
+        } else if matches!(driver.as_str(), "postgres" | "mysql") {
+            if !self.allow_remote_db {
+                return Err(format!(
+                    "Access denied: remote database driver '{driver}' is disabled. Restart plotway-mcp with --allow-remote-db to allow remote database queries."
+                ));
+            }
+            connection.to_string()
         } else {
             connection.to_string()
         };
@@ -476,6 +517,8 @@ impl McpServer {
                 if let Some(q) = self.db_queries.get(&meta.id) {
                     obj["query"] = json!(q);
                 }
+            } else if let Some(opts) = self.csv_options.get(&meta.id) {
+                obj["csv_options"] = opts.clone();
             }
             datasets_json.push(obj);
         }
@@ -674,7 +717,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "query_db_readonly",
-            "description": "Run a read-only SELECT or WITH query against sqlite, postgres, or mysql. SQLite paths must be inside allowed directories. Passwords are redacted from stored metadata.",
+            "description": "Run a read-only SELECT or WITH query against sqlite, postgres, or mysql. SQLite paths must be inside allowed directories. Remote postgres/mysql queries require --allow-remote-db. Passwords are redacted from stored metadata.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -867,5 +910,93 @@ mod tests {
             strip_verbatim_prefix(Path::new("/tmp/sales.csv")),
             "/tmp/sales.csv"
         );
+    }
+
+    #[test]
+    fn blocks_remote_db_without_flag() {
+        let tmp = TempDirGuard::new("remotedb");
+        let mut srv = McpServer::new(vec![tmp.0.clone()]).unwrap();
+        for driver in ["postgres", "mysql"] {
+            let req = json!({
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "tools/call",
+                "params": {
+                    "name": "query_db_readonly",
+                    "arguments": {
+                        "driver": driver,
+                        "connection": "postgres://user:pass@localhost:5432/db",
+                        "sql": "SELECT 1"
+                    }
+                }
+            });
+            let resp = srv.handle_line(&req.to_string()).unwrap();
+            assert_eq!(resp["result"]["isError"], true);
+            let msg = resp["result"]["content"][0]["text"].as_str().unwrap();
+            assert!(msg.contains("--allow-remote-db"));
+        }
+    }
+
+    #[test]
+    fn create_project_preserves_csv_options() {
+        let tmp = TempDirGuard::new("csvopts");
+        let csv_path = tmp.0.join("semi.csv");
+        fs::write(&csv_path, "region;sales\nNorth;10\n").unwrap();
+
+        let mut srv = McpServer::new(vec![tmp.0.clone()]).unwrap();
+        let load_req = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+                "name": "load_dataset",
+                "arguments": {
+                    "path": csv_path.to_string_lossy(),
+                    "delimiter": ";",
+                    "has_header": true,
+                    "encoding": "utf-8"
+                }
+            }
+        });
+        let load_resp = srv.handle_line(&load_req.to_string()).unwrap();
+        assert_eq!(load_resp["result"]["isError"], false);
+        let ds_id = load_resp["result"]["structuredContent"]["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        let proj_path = tmp.0.join("out.plotway");
+        let proj_req = json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+                "name": "create_project",
+                "arguments": {
+                    "output_path": proj_path.to_string_lossy(),
+                    "name": "Semi Project",
+                    "sheets": [{
+                        "id": "s1",
+                        "name": "Sheet 1",
+                        "spec": {
+                            "version": 1,
+                            "dataset_id": ds_id,
+                            "columns": [{ "field": "region", "role": "dimension" }],
+                            "rows": [{ "field": "sales", "role": "measure", "agg": "sum" }],
+                            "filters": [],
+                            "marks": {},
+                            "sort": [],
+                            "chart_type": "auto"
+                        }
+                    }]
+                }
+            }
+        });
+        let proj_resp = srv.handle_line(&proj_req.to_string()).unwrap();
+        assert_eq!(proj_resp["result"]["isError"], false);
+        let saved: Value = serde_json::from_str(&fs::read_to_string(&proj_path).unwrap()).unwrap();
+        assert_eq!(saved["datasets"][0]["csv_options"]["delimiter"], ";");
+        assert_eq!(saved["datasets"][0]["csv_options"]["has_header"], true);
+        assert_eq!(saved["datasets"][0]["csv_options"]["encoding"], "utf-8");
     }
 }

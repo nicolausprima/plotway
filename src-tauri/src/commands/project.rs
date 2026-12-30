@@ -19,6 +19,16 @@ pub struct ProjectJoinDef {
     pub kind: JoinKind,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ProjectCsvOptions {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delimiter: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub has_header: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub encoding: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectDatasetRef {
     pub id: String,
@@ -28,6 +38,8 @@ pub struct ProjectDatasetRef {
     pub driver: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub query: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub csv_options: Option<ProjectCsvOptions>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -117,10 +129,20 @@ fn autosave_path(app: &AppHandle) -> Result<PathBuf, CoreError> {
 #[tauri::command]
 pub fn save_project(path: String, mut project: ProjectFile) -> Result<(), IpcError> {
     sanitize_project_for_disk(&mut project);
+    let target = PathBuf::from(&path);
+    let tmp = PathBuf::from(format!("{path}.tmp"));
     let json = serde_json::to_string_pretty(&project)
         .map_err(|e| IpcError::from(CoreError::io("Failed to serialize project.", Some(e.to_string()))))?;
-    fs::write(&path, json)
-        .map_err(|e| IpcError::from(CoreError::io("Failed to write .plotway file.", Some(e.to_string()))))
+    fs::write(&tmp, json)
+        .map_err(|e| IpcError::from(CoreError::io("Failed to write .plotway temp file.", Some(e.to_string()))))?;
+    if let Err(e) = fs::rename(&tmp, &target) {
+        let _ = fs::remove_file(&tmp);
+        return Err(IpcError::from(CoreError::io(
+            "Failed to finalize .plotway file.",
+            Some(e.to_string()),
+        )));
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -201,6 +223,11 @@ mod tests {
                     format: "csv".to_string(),
                     driver: None,
                     query: None,
+                    csv_options: Some(ProjectCsvOptions {
+                        delimiter: Some(";".to_string()),
+                        has_header: Some(true),
+                        encoding: Some("windows-1252".to_string()),
+                    }),
                 },
                 ProjectDatasetRef {
                     id: "d2".to_string(),
@@ -208,6 +235,7 @@ mod tests {
                     format: "csv".to_string(),
                     driver: None,
                     query: None,
+                    csv_options: None,
                 },
             ],
             joins: vec![ProjectJoinDef {

@@ -6,8 +6,14 @@ use std::path::PathBuf;
 
 use server::McpServer;
 
-fn parse_allow_dirs() -> Vec<PathBuf> {
+struct CliArgs {
+    allow_dirs: Vec<PathBuf>,
+    allow_remote_db: bool,
+}
+
+fn parse_cli_args() -> CliArgs {
     let mut dirs = Vec::new();
+    let mut allow_remote_db = false;
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
         if arg == "--allow-dir" {
@@ -19,8 +25,10 @@ fn parse_allow_dirs() -> Vec<PathBuf> {
             }
         } else if let Some(val) = arg.strip_prefix("--allow-dir=") {
             dirs.push(PathBuf::from(val));
+        } else if arg == "--allow-remote-db" {
+            allow_remote_db = true;
         } else if arg == "--help" || arg == "-h" {
-            eprintln!("Usage: plotway-mcp [--allow-dir <DIR>]...");
+            eprintln!("Usage: plotway-mcp [--allow-dir <DIR>]... [--allow-remote-db]");
             eprintln!("Local stdio MCP server for Plotway (read-only analytics + .plotway export).");
             std::process::exit(0);
         } else if arg == "--version" || arg == "-V" {
@@ -42,13 +50,16 @@ fn parse_allow_dirs() -> Vec<PathBuf> {
         }
     }
 
-    dirs
+    CliArgs {
+        allow_dirs: dirs,
+        allow_remote_db,
+    }
 }
 
 fn main() {
-    let allow_dirs = parse_allow_dirs();
-    let mut server = match McpServer::new(allow_dirs) {
-        Ok(s) => s,
+    let cli = parse_cli_args();
+    let mut server = match McpServer::new(cli.allow_dirs) {
+        Ok(s) => s.with_remote_db(cli.allow_remote_db),
         Err(e) => {
             eprintln!("plotway-mcp: failed to initialize server: {e}");
             std::process::exit(1);

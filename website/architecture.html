@@ -161,9 +161,9 @@
             <p style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--color-ink-muted);">All datasets stay local and are protected by strict expression parsing, read-only SQL guards, and a tight Content Security Policy.</p>
           </div>
           <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; flex: 1 1 360px; max-width: 540px; font-size: 15px; line-height: 1.5; color: var(--color-ink-muted);">
-            <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">No telemetry, no analytics, and no dataset uploads. The only network request checks GitHub Releases once on startup for update notifications.</li>
+            <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">No telemetry, no analytics, and no dataset uploads from the desktop app. The only network request checks GitHub Releases once on startup for update notifications. The optional MCP server exposes 6 read-only tools + 1 project writer (<code>create_project</code>), requires opt-in <code>--allow-remote-db</code> for remote databases, and sends tool outputs to your configured AI client (which may be a cloud service).</li>
             <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">Calculated fields compile via a strict recursive-descent parser directly into Polars expressions (no eval).</li>
-            <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">Tokenized read-only SQL guard limits queries to SELECT and WITH statements inside read-only transactions. Passwords are never saved in .plotway files.</li>
+            <li style="padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">Tokenized read-only SQL guard limits queries to SELECT and WITH statements inside read-only transactions. Remote DB credentials are redacted and skipped by .plotway saves and autosave/session restore.</li>
             <li>External release links are strictly allowlisted to the official Plotway GitHub repository. MIT Licensed.</li>
           </ul>
         </div>

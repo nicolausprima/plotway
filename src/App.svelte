@@ -13,6 +13,7 @@
     getAppInfo,
     listDatasets,
     loadAutosave,
+    loadCsvWithOptions,
     loadDataset,
     loadDbQuery,
     loadProject,
@@ -38,6 +39,7 @@
     createEmptySpec,
     type CalcFieldSpec,
     type ChartType,
+    type CsvImportOptions,
     type DatasetMeta,
     type DateGranularity,
     type FieldSchema,
@@ -94,6 +96,7 @@
   let datasets = $state<DatasetMeta[]>([]);
   let datasetQueries = $state<Record<string, string>>({});
   let datasetJoins = $state<Record<string, ProjectJoinDef>>({});
+  let datasetCsvOptions = $state<Record<string, CsvImportOptions>>({});
   let activeDatasetId = $state("");
 
   // Multi-sheet + Dashboard state
@@ -142,7 +145,9 @@
   let agentLive = $state<AgentLiveState | null>(null);
   let showAgentLog = $state(false);
   let lastAgentSeq = -1;
+  let lastAgentSessionId = "";
   let lastAgentProjectPath = "";
+  let pendingAiProjectPath = $state<string | null>(null);
   let agentPollTimer: ReturnType<typeof setInterval> | null = null;
   let showLegendModal = $state(false);
   let renameTargetId = $state<string | null>(null);
@@ -326,6 +331,7 @@
     if (id === "__dashboard__") {
       activeTab = "__dashboard__";
       drillTrail = [];
+      scheduleAutosave();
       return;
     }
     const target = sheets.find((s) => s.id === id);
@@ -342,6 +348,7 @@
     }
     undoStack = [];
     redoStack = [];
+    scheduleAutosave();
     scheduleQuery(0);
   }
 
@@ -355,6 +362,7 @@
     };
     sheets = [...sheets, newSheet];
     switchToSheet(id);
+    scheduleAutosave();
   }
 
   function removeSheet(id: string) {
@@ -364,6 +372,7 @@
     if (activeTab === id) {
       switchToSheet(sheets[0].id);
     }
+    scheduleAutosave();
   }
 
   function duplicateSheet(id: string) {
@@ -381,6 +390,7 @@
     next.splice(idx + 1, 0, copy);
     sheets = next;
     switchToSheet(newId);
+    scheduleAutosave();
     showToast(`Duplicate created: ${copy.name}`);
   }
 
@@ -404,6 +414,7 @@
       s.id === renameTargetId ? { ...s, name: trimmed } : s
     );
     renameTargetId = null;
+    scheduleAutosave();
   }
 
   function cancelRenameSheet() {
@@ -581,6 +592,7 @@
       datasets = metas;
       datasetQueries = {};
       datasetJoins = {};
+      datasetCsvOptions = {};
       activeDatasetId = last.id;
       sheets = [{ id: "sheet_1", name: "Sheet 1", spec: next }];
       activeTab = "sheet_1";
@@ -679,6 +691,12 @@
   }
 
   async function handleTrySampleData() {
+    if (
+      datasets.length > 0 &&
+      !window.confirm("Loading sample data will replace the current workspace. Continue?")
+    ) {
+      return;
+    }
     try {
       loadingSample = true;
       if (queryTimer) {
@@ -701,6 +719,7 @@
       queryError = null;
       datasetQueries = {};
       datasetJoins = {};
+      datasetCsvOptions = {};
       savedDashboard = undefined;
       const meta = await loadSampleDataset();
       const isSampleDs = (d: DatasetMeta) =>
@@ -889,7 +908,7 @@
           updatePercent = ev.payload.percent;
         });
         showToast(`Downloading Plotway v${updateInfo.version}...`);
-        await downloadAndInstallUpdate(updateInfo.downloadUrl);
+        await downloadAndInstallUpdate(updateInfo.downloadUrl, updateInfo.digest);
       } catch {
         showToast("Direct update failed, opening release page...");
         openExternalUrl(updateInfo.url).catch(() => {});
@@ -905,23 +924,45 @@
 
   async function handleRemoveDataset(id: string) {
     try {
-      await removeDataset(id);
-      datasets = datasets.filter((d) => d.id !== id);
-      if (id in datasetQueries) {
-        const rest = { ...datasetQueries };
-        delete rest[id];
-        datasetQueries = rest;
+      // Collect target dataset and any dependent join datasets (transitive)
+      const toRemove = new Set<string>([id]);
+      let added = true;
+      while (added) {
+        added = false;
+        for (const [joinId, j] of Object.entries(datasetJoins)) {
+          if (
+            !toRemove.has(joinId) &&
+            (toRemove.has(j.left_id) || toRemove.has(j.right_id))
+          ) {
+            toRemove.add(joinId);
+            added = true;
+          }
+        }
       }
-      if (id in datasetJoins) {
-        const restJoins = { ...datasetJoins };
-        delete restJoins[id];
-        datasetJoins = restJoins;
+
+      for (const remId of toRemove) {
+        await removeDataset(remId);
       }
+
+      datasets = datasets.filter((d) => !toRemove.has(d.id));
+      const restQueries = { ...datasetQueries };
+      const restJoins = { ...datasetJoins };
+      const restCsvOpts = { ...datasetCsvOptions };
+      for (const remId of toRemove) {
+        delete restQueries[remId];
+        delete restJoins[remId];
+        delete restCsvOpts[remId];
+      }
+      datasetQueries = restQueries;
+      datasetJoins = restJoins;
+      datasetCsvOptions = restCsvOpts;
+
       const nextId = datasets[0]?.id ?? "";
       const activeSheetAffected =
-        activeDatasetId === id || (!isDashboard && spec.dataset_id === id);
+        toRemove.has(activeDatasetId) ||
+        (!isDashboard && toRemove.has(spec.dataset_id));
       sheets = sheets.map((s) =>
-        s.spec.dataset_id === id ? { ...s, spec: createEmptySpec(nextId) } : s
+        toRemove.has(s.spec.dataset_id) ? { ...s, spec: createEmptySpec(nextId) } : s
       );
       if (activeSheetAffected) {
         activeDatasetId = nextId;
@@ -947,6 +988,7 @@
 
   function handleSelectDataset(id: string) {
     activeDatasetId = id;
+    drillTrail = [];
     sortField = "";
     topN = "";
     undoStack = [];
@@ -965,12 +1007,14 @@
           const fmt = d.source_format.toLowerCase();
           const isDb = DB_FORMATS.has(fmt);
           const q = datasetQueries[d.id];
+          const csvOpts = datasetCsvOptions[d.id];
           return {
             id: d.id,
             path: d.path,
             format: d.source_format,
             ...(isDb ? { driver: fmt } : {}),
             ...(isDb && q ? { query: q } : {}),
+            ...(!isDb && csvOpts ? { csv_options: csvOpts } : {}),
           };
         }),
       joins: datasets
@@ -1023,10 +1067,12 @@
     queryError = null;
     datasetQueries = {};
     datasetJoins = {};
+    datasetCsvOptions = {};
 
     const idMap = new Map<string, string>();
     const loaded: DatasetMeta[] = [];
     const nextQueries: Record<string, string> = {};
+    const nextCsvOptions: Record<string, CsvImportOptions> = {};
     const warnings: string[] = [];
 
     for (const ref of proj.datasets) {
@@ -1051,6 +1097,11 @@
             loaded.push(meta);
             nextQueries[meta.id] = ref.query;
           }
+        } else if (ref.csv_options) {
+          const meta = await loadCsvWithOptions(ref.path, ref.csv_options);
+          idMap.set(ref.id, meta.id);
+          loaded.push(meta);
+          nextCsvOptions[meta.id] = ref.csv_options;
         } else {
           const meta = await loadDataset(ref.path, ref.format);
           idMap.set(ref.id, meta.id);
@@ -1110,6 +1161,7 @@
     datasets = loaded;
     datasetQueries = nextQueries;
     datasetJoins = nextJoins;
+    datasetCsvOptions = nextCsvOptions;
 
     let unlinkedCount = 0;
     const restoredSheets: SheetState[] = proj.sheets.map((s) => {
@@ -1153,10 +1205,11 @@
         switchToSheet(target.id);
       }
     } else {
-      activeDatasetId = loaded[0]?.id ?? "";
-      if (proj.active_sheet_id === "__dashboard__") {
-        activeTab = "__dashboard__";
-      }
+      const fallbackId = loaded[0]?.id ?? "";
+      sheets = [{ id: "sheet_1", name: "Sheet 1", spec: createEmptySpec(fallbackId) }];
+      spec = createEmptySpec(fallbackId);
+      activeDatasetId = fallbackId;
+      activeTab = proj.active_sheet_id === "__dashboard__" ? "__dashboard__" : "sheet_1";
     }
 
     showWelcome = false;
@@ -1665,8 +1718,27 @@
         const next = await pollAgentLiveState();
         if (!next) return;
         const isInitial = lastAgentSeq === -1;
+        const nextSessionId = next.session_id ?? "";
+        const sessionChanged = !isInitial && nextSessionId !== lastAgentSessionId;
+        const seqReset = !isInitial && next.seq < lastAgentSeq;
+        if (sessionChanged || seqReset) {
+          lastAgentSeq = -1;
+        }
+        lastAgentSessionId = nextSessionId;
         const seqAdvanced = next.seq > lastAgentSeq;
-        agentLive = next;
+        const isStaleWorking =
+          next.status === "working" &&
+          next.updated_at_ms > 0 &&
+          Date.now() - next.updated_at_ms > 30_000;
+        agentLive = isStaleWorking
+          ? {
+              ...next,
+              status: "idle",
+              activity: next.activity.endsWith("(stale)")
+                ? next.activity
+                : `${next.activity} (stale)`,
+            }
+          : next;
         lastAgentSeq = next.seq;
 
         if (isInitial) {
@@ -1682,9 +1754,8 @@
             next.activity.toLowerCase().includes("saved project"))
         ) {
           lastAgentProjectPath = next.active_project_path;
-          const proj = await loadProject(next.active_project_path);
-          showWelcome = false;
-          await hydrateProject(proj, "AI live updated");
+          pendingAiProjectPath = next.active_project_path;
+          showToast("AI updated project. Click the live pill to load.", 6000);
         }
       } catch {
         // Ignore transient poll read errors while MCP writes live state.
@@ -1807,12 +1878,17 @@
             class:working={agentLive.status === "working"}
             class:done={agentLive.status === "done"}
             class:error={agentLive.status === "error"}
+            class:pending={!!pendingAiProjectPath}
             type="button"
-            title="Live AI activity via Plotway MCP"
+            title={pendingAiProjectPath
+              ? "Pending AI project ready. Click to open."
+              : "Live AI activity via Plotway MCP"}
             onclick={() => (showAgentLog = !showAgentLog)}
           >
             <span class="agent-dot" aria-hidden="true"></span>
-            <span class="agent-live-text">{agentLive.activity}</span>
+            <span class="agent-live-text">
+              {pendingAiProjectPath ? `AI Update Ready: ${agentLive.activity}` : agentLive.activity}
+            </span>
           </button>
           {#if showAgentLog}
             <div class="agent-live-popover" role="region" aria-label="AI live activity log">
@@ -1846,24 +1922,41 @@
                   </div>
                 {/each}
               </div>
-              {#if agentLive.active_project_path}
+              {#if agentLive.active_project_path || pendingAiProjectPath}
                 <button
                   class="btn btn-compact agent-open-btn"
+                  class:pending={!!pendingAiProjectPath}
                   type="button"
                   onclick={async () => {
-                    const p = agentLive?.active_project_path;
+                    const p = pendingAiProjectPath ?? agentLive?.active_project_path;
                     if (!p) return;
+                    const hasActiveWorkspace =
+                      datasets.length > 0 ||
+                      sheets.some(
+                        (s) =>
+                          s.spec.columns.length > 0 ||
+                          s.spec.rows.length > 0 ||
+                          !!s.spec.marks.color
+                      );
+                    if (
+                      hasActiveWorkspace &&
+                      !window.confirm("Load the AI project and replace the current workspace?")
+                    ) {
+                      return;
+                    }
                     showAgentLog = false;
                     try {
                       const proj = await loadProject(p);
+                      pendingAiProjectPath = null;
                       showWelcome = false;
                       await hydrateProject(proj, "AI project opened");
+                      scheduleAutosave();
                     } catch (err) {
                       queryError = formatIpcError(err);
                     }
                   }}
                 >
-                  Open Latest AI Project
+                  {pendingAiProjectPath ? "Load Pending AI Project" : "Open Latest AI Project"}
                 </button>
               {/if}
             </div>
@@ -2072,6 +2165,7 @@
               sheets = sheets.map((s) =>
                 s.id === activeTab ? { ...s, name: next } : s
               );
+              scheduleAutosave();
             }}
             onTitleStyleChange={(nextStyle) => {
               const next = cloneSpec(spec);
@@ -3648,6 +3742,12 @@
     color: #b91c1c;
   }
 
+  .agent-live-pill.pending {
+    border-color: #f59e0b;
+    background: #fffbeb;
+    color: #b45309;
+  }
+
   .agent-live-text {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3752,5 +3852,11 @@
     width: 100%;
     justify-content: center;
     margin-top: 9px;
+  }
+
+  .agent-open-btn.pending {
+    border-color: #f59e0b;
+    background: #fffbeb;
+    color: #b45309;
   }
 </style>

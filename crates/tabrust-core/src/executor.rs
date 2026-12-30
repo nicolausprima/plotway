@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -309,6 +310,43 @@ pub fn get_field_values(
     Ok(out)
 }
 
+fn sanitize_csv_cell(s: &str) -> Cow<'_, str> {
+    if s.starts_with(['=', '+', '-', '@']) {
+        Cow::Owned(format!("'{s}"))
+    } else {
+        Cow::Borrowed(s)
+    }
+}
+
+fn sanitize_csv_formulas(df: &mut DataFrame) -> Result<(), CoreError> {
+    let string_cols: Vec<String> = df
+        .get_columns()
+        .iter()
+        .filter(|c| matches!(c.dtype(), DataType::String))
+        .map(|c| c.name().to_string())
+        .collect();
+    for name in string_cols {
+        let Some(idx) = df.get_column_index(&name) else {
+            continue;
+        };
+        let ca = df.get_columns()[idx].str().map_err(|e| {
+            CoreError::io(
+                "Failed to access string column for CSV export.",
+                Some(e.to_string()),
+            )
+        })?;
+        let sanitized: StringChunked = ca
+            .into_iter()
+            .map(|opt| opt.map(sanitize_csv_cell))
+            .collect();
+        let mut new_series = sanitized.into_series();
+        new_series.rename(name.into());
+        df.replace_column(idx, new_series)
+            .map_err(|e| CoreError::io("Failed to sanitize CSV column.", Some(e.to_string())))?;
+    }
+    Ok(())
+}
+
 pub fn export_viz_to_file(
     entry: &DatasetEntry,
     spec: &VizSpec,
@@ -323,6 +361,7 @@ pub fn export_viz_to_file(
 
     match format.to_lowercase().as_str() {
         "csv" => {
+            sanitize_csv_formulas(&mut df)?;
             CsvWriter::new(file)
                 .include_header(true)
                 .finish(&mut df)
@@ -424,5 +463,33 @@ mod tests {
         assert!((a - 0.25).abs() < 1e-12, "expected 0.25, got {a}");
         assert!((b - 0.75).abs() < 1e-12, "expected 0.75, got {b}");
         assert!(((a + b) - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn sanitize_csv_formulas_prefixes_strings_only() {
+        let mut df = df![
+            "note" => ["=SUM(A1:A2)", "+1+1", "-2", "@cmd", "normal"],
+            "amount" => [-42.5_f64, 10.0, 0.0, -0.1, 5.5]
+        ]
+        .expect("build df");
+        sanitize_csv_formulas(&mut df).expect("sanitize");
+
+        let notes: Vec<&str> = df
+            .column("note")
+            .unwrap()
+            .str()
+            .unwrap()
+            .into_no_null_iter()
+            .collect();
+        assert_eq!(notes, vec!["'=SUM(A1:A2)", "'+1+1", "'-2", "'@cmd", "normal"]);
+
+        let amounts: Vec<f64> = df
+            .column("amount")
+            .unwrap()
+            .f64()
+            .unwrap()
+            .into_no_null_iter()
+            .collect();
+        assert_eq!(amounts, vec![-42.5, 10.0, 0.0, -0.1, 5.5]);
     }
 }

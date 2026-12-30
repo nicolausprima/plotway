@@ -239,7 +239,7 @@
             <span class="pw-num-badge" style="background: var(--color-mint);">02</span>
             <div style="display: flex; flex-direction: column; gap: 6px;">
               <h3 class="pw-h3">Private by design.</h3>
-              <p style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--color-ink-muted);">Your files never leave your computer. Database queries stay read-only, passwords are redacted, and formulas compile safely without eval.</p>
+              <p style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--color-ink-muted);">The desktop app does not upload your datasets. Database queries stay read-only, remote DB credentials are redacted (and skipped on autosave/restore), and formulas compile safely without eval.</p>
             </div>
           </article>
 
@@ -247,7 +247,7 @@
             <span class="pw-num-badge" style="background: var(--color-coral);">03</span>
             <div style="display: flex; flex-direction: column; gap: 6px;">
               <h3 class="pw-h3">Smooth, responsive controls.</h3>
-              <p style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--color-ink-muted);">Pointer-based drag-and-drop feels natural on Windows. Auto-save restores your last workspace session cleanly after restart.</p>
+              <p style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--color-ink-muted);">Pointer-based drag-and-drop feels natural on Windows. Auto-save restores your last workspace session cleanly after restart (redacted remote DB credentials are skipped).</p>
             </div>
           </article>
         </div>
@@ -272,7 +272,7 @@
           <div style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 10px; padding: 24px; border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border); font-size: 14px; color: var(--color-ink-muted);">
             <p style="margin: 0; font-weight: var(--font-weight-display); color: var(--color-ink);">Supported sources (read-only DBs)</p>
             <p style="margin: 0; line-height: 1.6;">CSV, TSV, JSON, NDJSON, Excel (.xlsx/.xls/.xlsm), Parquet, SQLite, PostgreSQL, and MySQL / MariaDB.</p>
-            <p style="margin: 2px 0 0; font-size: 13px; color: var(--color-ink-faint);">Passwords are redacted and never stored in .plotway files. Planned: DuckDB.</p>
+            <p style="margin: 2px 0 0; font-size: 13px; color: var(--color-ink-faint);">Remote DB credentials are redacted and skipped by .plotway saves and autosave/session restore. Planned: DuckDB.</p>
           </div>
         </article>
 
@@ -392,7 +392,7 @@
         <div style="display: flex; flex-direction: column; gap: 10px;">
           <details>
             <summary>Does Plotway upload my data anywhere?</summary>
-            <p>No. Reading files, filtering, joining, aggregating, and exporting all run locally with zero telemetry, no analytics, and no dataset uploads. The only network request checks GitHub Releases once on startup for update notifications.</p>
+            <p>No. The desktop app runs reading, filtering, joining, aggregating, and exporting locally with zero telemetry, no analytics, and no dataset uploads. The only network request checks GitHub Releases once on startup for update notifications. If you enable the optional local MCP server (6 read-only tools + 1 project writer, <code>create_project</code>; remote DB access requires opt-in <code>--allow-remote-db</code>), tool outputs are sent to your configured AI client, which may be a cloud service.</p>
           </details>
           <details>
             <summary>Why does Windows SmartScreen show a warning?</summary>

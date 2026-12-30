@@ -299,6 +299,7 @@ export interface AgentLiveEvent {
 }
 
 export interface AgentLiveState {
+  session_id?: string | null;
   seq: number;
   status: string;
   activity: string;
@@ -326,8 +327,14 @@ export async function openExternalUrl(url: string): Promise<void> {
   return invoke<void>("open_external_url", { url });
 }
 
-export async function downloadAndInstallUpdate(url: string): Promise<void> {
-  return invoke<void>("download_and_install_update", { url });
+export async function downloadAndInstallUpdate(
+  url: string,
+  expectedSha256?: string
+): Promise<void> {
+  return invoke<void>("download_and_install_update", {
+    url,
+    ...(expectedSha256 ? { expectedSha256 } : {}),
+  });
 }
 
 export async function loadSampleDataset(): Promise<DatasetMeta> {

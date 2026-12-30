@@ -12,6 +12,7 @@
   let allowDir = $state("");
   let copied = $state(false);
   let loading = $state(true);
+  let dialogEl = $state<HTMLDivElement | null>(null);
 
   const TOOLS = [
     ["list_datasets", "List loaded datasets & enabled drivers"],
@@ -38,14 +39,26 @@
     )
   );
 
-  onMount(async () => {
-    try {
-      const res = await getMcpSetupInfo();
-      info = res;
-      allowDir = res.default_allow_dir;
-    } finally {
-      loading = false;
-    }
+  onMount(() => {
+    dialogEl?.focus();
+    const handleKeydown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeydown);
+
+    getMcpSetupInfo()
+      .then((res) => {
+        info = res;
+        allowDir = res.default_allow_dir;
+      })
+      .finally(() => {
+        loading = false;
+      });
+
+    return () => window.removeEventListener("keydown", handleKeydown);
   });
 
   async function handleBrowse() {
@@ -64,15 +77,14 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={onClose}>
+<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>
   <div
     class="modal"
     role="dialog"
     aria-modal="true"
     aria-label="MCP Server Setup"
     tabindex="-1"
-    onclick={(e) => e.stopPropagation()}
-    onkeydown={(e) => e.key === "Escape" && onClose()}
+    bind:this={dialogEl}
   >
     <div class="modal-header">
       <div class="title-row">
@@ -89,7 +101,9 @@
     <div class="modal-body">
       <p class="intro">
         Connect AI assistants (Claude Desktop, Cursor, Antigravity) to Plotway locally over
-        <code>stdio</code>. No open ports, no cloud uploads.
+        <code>stdio</code> with no open listening ports. The desktop app itself does not upload
+        datasets, but MCP tool outputs are sent to your configured AI client (which may be a cloud
+        service).
       </p>
 
       {#if !loading && info && !info.found}
@@ -128,7 +142,11 @@
         <ol>
           <li>Pick the folder containing your CSV, Excel, Parquet, or SQLite files above.</li>
           <li>Click <strong>Copy JSON</strong> and paste into your AI app's MCP config file.</li>
-          <li>Restart your AI client. All 7 read-only tools activate automatically.</li>
+          <li>
+            Restart your AI client. 6 read-only tools + 1 project writer (<code>create_project</code>)
+            activate automatically. Remote PostgreSQL/MySQL queries require adding the opt-in
+            <code>--allow-remote-db</code> flag.
+          </li>
         </ol>
       </div>
 
