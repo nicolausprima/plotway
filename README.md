@@ -5,7 +5,7 @@
     <strong>Free, offline desktop visual analytics for 1M+ row datasets.</strong>
   </p>
   <p>
-    Built with Rust, Polars, Tauri v2, Svelte 5, and Apache ECharts. Your data never leaves your computer.
+    Built with Rust, Polars, Tauri v2, Svelte 5, and Apache ECharts. The desktop app processes data locally without uploading datasets.
   </p>
 
   <p>
@@ -85,7 +85,7 @@ cargo test -p tabrust-connectors --test perf_1m -- --nocapture
 | **Advanced Analytics** | **Dual-Axis Chart**, **Average & Target Reference Lines**, linear regression **Trendline**, **KPI Delta (%)**, **Interactive Drill-Down** with breadcrumbs, `SUM`/`AVG`/`COUNT`/`COUNTD`/`MIN`/`MAX`/`MEDIAN`, **Quick Table Calculations**, **Date Drill-down**, **Calculated Fields** (`fx`, no `eval`), and **Joins**. |
 | **Styling & Themes** | 6 one-click color palettes (`Default`, `Ocean`, `Warm`, `Forest`, `Mono`, `Vibrant`), Legend show/hide/position & label editor, Gridlines/Axis toggles, right-click quick controls, custom Canvas & Card backgrounds/borders, and custom Title Text Style popover. |
 | **Dashboards** | Multi-sheet tabs with custom **Rename Sheet** modal; **Tiled** and **Floating** freeform drag/resize layouts; **Text**, **Divider**, and **Blank** objects; sidebar **Global Filter**; click-outside cross-filter reset; synced **Sort & Top-N**; and edge-to-edge **Full Screen** presentation mode (`F11` / `Esc`). |
-| **Export & Updates** | Export charts, **Table**, **Pivot**, and **KPI** views to `PNG` / `SVG` / `CSV`, **Copy as Image**, plus `Parquet`, `PDF` (print), and single-chart templates (`.pwviz`). Save full `.plotway` workspaces (including **join definitions**) with **auto-save & session restore**. Built-in **one-click in-app update installer** from GitHub Releases. |
+| **Export & Updates** | Export charts, **Table**, **Pivot**, and **KPI** views to `PNG` / `SVG` / `CSV`, **Copy as Image**, plus `Parquet`, `PDF` (print), and single-chart templates (`.pwviz`). Save full `.plotway` workspaces (including **join definitions**) with **auto-save & session restore** (skipping redacted remote DB credentials). Built-in **one-click in-app update installer** from GitHub Releases. |
 
 ---
 
@@ -144,7 +144,11 @@ Configure in your MCP client (restricting access with `--allow-dir`):
 }
 ```
 
-Available tools: `list_datasets`, `load_dataset`, `inspect_schema`, `get_table_page`, `run_viz_query`, `query_db_readonly`, and `create_project`.
+Available tools: **6 read-only tools + 1 project writer (`create_project`)**: `list_datasets`, `load_dataset`, `inspect_schema`, `get_table_page`, `run_viz_query`, `query_db_readonly`, and `create_project`.
+
+Notes:
+- **Remote databases:** `query_db_readonly` supports local SQLite files inside `--allow-dir` by default. Connecting to remote PostgreSQL or MySQL servers via MCP requires the opt-in `--allow-remote-db` flag.
+- **Data flow:** The Plotway desktop app itself does not upload datasets. When using the optional MCP server, tool outputs are sent to your configured AI client (which may be a cloud service).
 
 ---
 
@@ -165,9 +169,9 @@ Available tools: `list_datasets`, `load_dataset`, `inspect_schema`, `get_table_p
 
 ## Privacy & Security
 
-- **Local-first processing:** No telemetry, no cloud uploads, and no external analytics calls. The only network request checks GitHub Releases once on startup to notify you of new versions.
+- **Local-first processing:** The desktop app has no telemetry, no external analytics calls, and does not upload datasets. The only network request checks GitHub Releases once on startup to notify you of new versions. If you enable the optional MCP server, tool outputs are returned to your configured AI client (which may be a cloud service).
 - **No `eval`:** Calculated fields use a strict recursive-descent expression parser compiled directly to Polars expressions.
-- **Read-only SQL guard & password redaction:** Database queries are restricted to `SELECT` and `WITH` statements inside read-only transactions (`ROLLBACK` after reading). Connection passwords are redacted and never saved inside `.plotway` project files.
+- **Read-only SQL guard & password redaction:** Database queries are restricted to `SELECT` and `WITH` statements inside read-only transactions (`ROLLBACK` after reading). Remote DB credentials are redacted and skipped by `.plotway` project saves and autosave/session restore.
 - **Allowlisted updater & links:** External links and direct installer downloads are strictly limited to `https://github.com/nicolausprima/plotway/`.
 - **Content Security Policy:** Configured in `src-tauri/tauri.conf.json`.
 

@@ -209,6 +209,7 @@ export interface ProjectDatasetRef {
   format: string;
   driver?: string;
   query?: string;
+  csv_options?: CsvImportOptions;
 }
 
 export interface ProjectSheet {

@@ -1,5 +1,11 @@
 <script lang="ts">
-  import { formatIpcError, loadCsvWithOptions, previewCsvImport } from "../../lib/ipc";
+  import { onMount } from "svelte";
+  import {
+    formatIpcError,
+    loadCsvWithOptions,
+    previewCsvImport,
+    removeDataset,
+  } from "../../lib/ipc";
   import type { CsvImportOptions, CsvPreview, DatasetMeta } from "../../lib/types";
 
   interface Props {
@@ -18,7 +24,20 @@
   let loadingPreview = $state(false);
   let importing = $state(false);
   let error = $state<{ message: string; detail?: string } | null>(null);
+  let dialogEl = $state<HTMLDivElement | null>(null);
   let previewSeq = 0;
+
+  onMount(() => {
+    dialogEl?.focus();
+    const handleKeydown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !importing) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeydown);
+    return () => window.removeEventListener("keydown", handleKeydown);
+  });
 
   const safeIdx = $derived(
     paths.length === 0 ? 0 : Math.min(activeIdx, paths.length - 1)
@@ -87,6 +106,9 @@
       onImported(metas);
       onClose();
     } catch (err) {
+      if (metas.length > 0) {
+        await Promise.allSettled(metas.map((m) => removeDataset(m.id)));
+      }
       error = formatIpcError(err);
     } finally {
       importing = false;
@@ -94,15 +116,14 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={() => !importing && onClose()}>
+<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && !importing && onClose()}>
   <div
     class="modal"
     role="dialog"
     aria-modal="true"
     aria-label="Import CSV Options"
     tabindex="-1"
-    onclick={(e) => e.stopPropagation()}
-    onkeydown={(e) => e.key === "Escape" && !importing && onClose()}
+    bind:this={dialogEl}
   >
     <div class="modal-header">
       <h3>{paths.length > 1 ? `Import CSV Files (${paths.length})` : "Import CSV"}</h3>
@@ -134,6 +155,7 @@
             </button>
           {/each}
         </div>
+        <p class="batch-note">These import options apply to all {paths.length} files in the batch.</p>
       {:else if activePath}
         <div class="single-file mono" title={activePath}>{fileBaseName(activePath)}</div>
       {/if}
@@ -324,6 +346,12 @@
     background: var(--accent-soft);
     color: var(--text-primary);
     font-weight: 600;
+  }
+
+  .batch-note {
+    margin: -4px 0 0;
+    font-size: 11px;
+    color: var(--text-muted);
   }
 
   .opts-row {

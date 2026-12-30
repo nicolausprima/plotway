@@ -29,11 +29,14 @@ enum NormalizedEncoding {
     Latin1,
 }
 
-fn normalize_encoding(enc: Option<&str>) -> NormalizedEncoding {
+fn normalize_encoding(enc: Option<&str>) -> Result<NormalizedEncoding, CoreError> {
     match enc.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
-        Some("windows-1252" | "cp1252" | "win1252") => NormalizedEncoding::Windows1252,
-        Some("latin-1" | "latin1" | "iso-8859-1" | "iso8859-1") => NormalizedEncoding::Latin1,
-        _ => NormalizedEncoding::Utf8,
+        None | Some("") | Some("utf-8" | "utf8" | "utf_8") => Ok(NormalizedEncoding::Utf8),
+        Some("windows-1252" | "cp1252" | "win1252") => Ok(NormalizedEncoding::Windows1252),
+        Some("latin-1" | "latin1" | "iso-8859-1" | "iso8859-1") => Ok(NormalizedEncoding::Latin1),
+        Some(other) => Err(CoreError::validation(format!(
+            "Unsupported CSV encoding '{other}'. Supported encodings: utf-8, windows-1252, latin-1."
+        ))),
     }
 }
 
@@ -80,18 +83,30 @@ fn decode_bytes(bytes: &[u8], encoding: NormalizedEncoding) -> String {
     raw.strip_prefix('\u{FEFF}').unwrap_or(&raw).to_string()
 }
 
-fn parse_explicit_delimiter(delim: Option<&str>) -> Option<u8> {
-    let d = delim?;
+fn parse_explicit_delimiter(delim: Option<&str>) -> Result<Option<u8>, CoreError> {
+    let Some(d) = delim else {
+        return Ok(None);
+    };
     if d.is_empty() || d.eq_ignore_ascii_case("auto") {
-        return None;
+        return Ok(None);
     }
     match d.to_ascii_lowercase().as_str() {
-        "\\t" | "\t" | "tab" => Some(b'\t'),
-        "," | "comma" => Some(b','),
-        ";" | "semicolon" => Some(b';'),
-        "|" | "pipe" => Some(b'|'),
-        _ if d.len() == 1 && d.is_ascii() => Some(d.as_bytes()[0]),
-        _ => None,
+        "\\t" | "\t" | "tab" => Ok(Some(b'\t')),
+        "," | "comma" => Ok(Some(b',')),
+        ";" | "semicolon" => Ok(Some(b';')),
+        "|" | "pipe" => Ok(Some(b'|')),
+        _ if d.len() == 1 && d.is_ascii() => {
+            let b = d.as_bytes()[0];
+            if matches!(b, b'\r' | b'\n' | b'"') {
+                return Err(CoreError::validation(format!(
+                    "Invalid CSV delimiter '{d}'. Newlines and quotes cannot be used as delimiters."
+                )));
+            }
+            Ok(Some(b))
+        }
+        _ => Err(CoreError::validation(format!(
+            "Invalid CSV delimiter '{d}'. Use auto, comma, semicolon, tab, pipe, or a single ASCII character."
+        ))),
     }
 }
 
@@ -200,7 +215,7 @@ fn read_sample_bytes(path: &Path, limit: usize) -> Result<(Vec<u8>, bool), CoreE
 }
 
 fn resolve_delimiter(path: &Path, opts: &CsvImportOptions, encoding: NormalizedEncoding) -> Result<u8, CoreError> {
-    if let Some(d) = parse_explicit_delimiter(opts.delimiter.as_deref()) {
+    if let Some(d) = parse_explicit_delimiter(opts.delimiter.as_deref())? {
         return Ok(d);
     }
     let (sample_bytes, _) = read_sample_bytes(path, 64 * 1024)?;
@@ -282,11 +297,13 @@ pub fn preview_csv(
             path.display()
         )));
     }
-    let encoding = normalize_encoding(opts.encoding.as_deref());
+    let encoding = normalize_encoding(opts.encoding.as_deref())?;
     let (sample_bytes, truncated) = read_sample_bytes(path, PREVIEW_SAMPLE_BYTES)?;
     let decoded = decode_bytes(&sample_bytes, encoding);
-    let sep = parse_explicit_delimiter(opts.delimiter.as_deref())
-        .unwrap_or_else(|| detect_delimiter(&decoded, path));
+    let sep = match parse_explicit_delimiter(opts.delimiter.as_deref())? {
+        Some(d) => d,
+        None => detect_delimiter(&decoded, path),
+    };
     let has_header = opts.has_header.unwrap_or(true);
     let rows_needed = if max_rows == 0 {
         DEFAULT_PREVIEW_ROWS
@@ -355,9 +372,18 @@ pub fn load_csv_with_options(
         )));
     }
 
-    let encoding = normalize_encoding(opts.encoding.as_deref());
+    let encoding = normalize_encoding(opts.encoding.as_deref())?;
     let sep = resolve_delimiter(path, opts, encoding)?;
     let has_header = opts.has_header.unwrap_or(true);
+    let source_format = if path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("tsv"))
+    {
+        "tsv".to_string()
+    } else {
+        "csv".to_string()
+    };
     let name = path
         .file_name()
         .and_then(|n| n.to_str())
@@ -394,7 +420,7 @@ pub fn load_csv_with_options(
             Uuid::new_v4().to_string(),
             name,
             path.to_string_lossy().into_owned(),
-            "csv".to_string(),
+            source_format,
             lf,
             row_count,
         )
@@ -418,7 +444,7 @@ pub fn load_csv_with_options(
             Uuid::new_v4().to_string(),
             name,
             path.to_string_lossy().into_owned(),
-            "csv".to_string(),
+            source_format,
             df,
         ))
     }
@@ -485,5 +511,34 @@ mod tests {
         assert_eq!(preview.detected_delimiter, ",");
         assert_eq!(preview.columns, vec!["item", "note"]);
         assert_eq!(preview.rows, vec![vec!["cr\u{00E8}me, brulee", "10"]]);
+    }
+
+    #[test]
+    fn tsv_preserves_source_format() {
+        let path = std::env::temp_dir().join(format!("tabrust_tsv_test_{}.tsv", Uuid::new_v4()));
+        fs::write(&path, "a\tb\n1\t2\n").expect("write temp tsv");
+        let entry = load_csv_with_options(&path, &CsvImportOptions::default()).expect("load tsv");
+        let _ = fs::remove_file(&path);
+        assert_eq!(entry.meta.source_format, "tsv");
+    }
+
+    #[test]
+    fn invalid_encoding_and_delimiter_return_errors() {
+        let file = TempCsv::new(b"a,b\n1,2\n");
+        let bad_enc = CsvImportOptions {
+            delimiter: None,
+            has_header: Some(true),
+            encoding: Some("shift_jis".to_string()),
+        };
+        assert!(preview_csv(&file.0, &bad_enc, 5).is_err());
+        assert!(load_csv_with_options(&file.0, &bad_enc).is_err());
+
+        let bad_delim = CsvImportOptions {
+            delimiter: Some("::".to_string()),
+            has_header: Some(true),
+            encoding: None,
+        };
+        assert!(preview_csv(&file.0, &bad_delim, 5).is_err());
+        assert!(load_csv_with_options(&file.0, &bad_delim).is_err());
     }
 }

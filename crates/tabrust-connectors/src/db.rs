@@ -76,9 +76,36 @@ fn match_dollar_quote_tag(bytes: &[u8], idx: usize) -> Option<&[u8]> {
     None
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SqlDialect {
+    Sqlite,
+    Postgres,
+    Mysql,
+    Generic,
+}
+
+impl SqlDialect {
+    pub fn from_driver(driver: &str) -> Self {
+        match driver.trim().to_ascii_lowercase().as_str() {
+            "sqlite" => Self::Sqlite,
+            "postgres" | "postgresql" | "pg" => Self::Postgres,
+            "mysql" | "mariadb" => Self::Mysql,
+            _ => Self::Generic,
+        }
+    }
+
+    fn allows_backslash_escape(self) -> bool {
+        matches!(self, Self::Mysql)
+    }
+
+    fn allows_hash_comment(self) -> bool {
+        matches!(self, Self::Mysql)
+    }
+}
+
 /// Lightweight SQL tokenizer that skips whitespace, comments, string literals,
 /// quoted identifiers, and PostgreSQL dollar-quoted strings.
-fn tokenize_sql(sql: &str) -> Result<Vec<SqlToken<'_>>, CoreError> {
+fn tokenize_sql(sql: &str, dialect: SqlDialect) -> Result<Vec<SqlToken<'_>>, CoreError> {
     let bytes = sql.as_bytes();
     let len = bytes.len();
     let mut tokens = Vec::new();
@@ -101,8 +128,8 @@ fn tokenize_sql(sql: &str) -> Result<Vec<SqlToken<'_>>, CoreError> {
             continue;
         }
 
-        // MySQL line comment: # ... \n
-        if b == b'#' {
+        // MySQL line comment: # ... \n (only allowed for MySQL dialect)
+        if b == b'#' && dialect.allows_hash_comment() {
             i += 1;
             while i < len && bytes[i] != b'\n' {
                 i += 1;
@@ -110,8 +137,14 @@ fn tokenize_sql(sql: &str) -> Result<Vec<SqlToken<'_>>, CoreError> {
             continue;
         }
 
-        // Block comment: /* ... */ (supports nesting)
+        // Block comment: /* ... */ (supports nesting).
+        // Reject MySQL executable comments /*! ... */ in all dialects.
         if b == b'/' && bytes.get(i + 1) == Some(&b'*') {
+            if bytes.get(i + 2) == Some(&b'!') {
+                return Err(CoreError::validation(
+                    "Executable SQL comments (/*! ... */) are forbidden in read-only queries.",
+                ));
+            }
             i += 2;
             let mut depth = 1usize;
             while i < len && depth > 0 {
@@ -133,13 +166,13 @@ fn tokenize_sql(sql: &str) -> Result<Vec<SqlToken<'_>>, CoreError> {
             continue;
         }
 
-        // Single-quoted string literal: '...' with '' and \' / \\ escapes
+        // Single-quoted string literal: '...' with '' escape; \' and \\ only for MySQL.
         if b == b'\'' {
             i += 1;
             let mut closed = false;
             while i < len {
                 let c = bytes[i];
-                if c == b'\\' {
+                if c == b'\\' && dialect.allows_backslash_escape() {
                     if i + 1 < len {
                         i += 2;
                     } else {
@@ -261,13 +294,23 @@ fn tokenize_sql(sql: &str) -> Result<Vec<SqlToken<'_>>, CoreError> {
 }
 
 /// Ensures DB queries executed by `tabrust` remain strictly read-only.
+/// Uses strict generic lexer rules (no MySQL `#` comments or `\'` escapes).
 pub fn validate_readonly_sql(sql: &str) -> Result<String, CoreError> {
+    validate_readonly_sql_for_dialect(sql, SqlDialect::Generic)
+}
+
+/// Ensures DB queries executed by `tabrust` remain strictly read-only using
+/// dialect-aware comment and string escaping rules.
+pub fn validate_readonly_sql_for_dialect(
+    sql: &str,
+    dialect: SqlDialect,
+) -> Result<String, CoreError> {
     let trimmed = sql.trim();
     if trimmed.is_empty() {
         return Err(CoreError::validation("SQL query cannot be empty."));
     }
 
-    let tokens = tokenize_sql(trimmed)?;
+    let tokens = tokenize_sql(trimmed, dialect)?;
     if tokens.is_empty() {
         return Err(CoreError::validation("SQL query cannot be empty."));
     }
@@ -342,6 +385,104 @@ pub fn enabled_db_drivers() -> Vec<&'static str> {
     out
 }
 
+fn sanitize_url_query(query: &str) -> String {
+    query
+        .split('&')
+        .map(|part| {
+            if let Some((k, _)) = part.split_once('=') {
+                if k.eq_ignore_ascii_case("password") {
+                    return format!("{k}=***");
+                }
+            }
+            part.to_string()
+        })
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+/// Redacts `password` values in libpq-style key=value DSNs, supporting
+/// whitespace around `=`, single/double-quoted values, and backslash escapes.
+fn sanitize_kv_dsn(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let len = bytes.len();
+    let mut out = String::with_capacity(len);
+    let mut i = 0;
+
+    while i < len {
+        // Preserve leading whitespace verbatim.
+        let ws_start = i;
+        while i < len && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i > ws_start {
+            out.push_str(&input[ws_start..i]);
+        }
+        if i >= len {
+            break;
+        }
+
+        // Read key up to whitespace or '='.
+        let key_start = i;
+        while i < len && !bytes[i].is_ascii_whitespace() && bytes[i] != b'=' {
+            i += 1;
+        }
+        let key_end = i;
+        let key = &input[key_start..key_end];
+
+        // Peek past optional whitespace for '='.
+        let mut after_ws = i;
+        while after_ws < len && bytes[after_ws].is_ascii_whitespace() {
+            after_ws += 1;
+        }
+        if after_ws >= len || bytes[after_ws] != b'=' {
+            out.push_str(&input[key_start..key_end]);
+            continue;
+        }
+
+        // Advance past '=' and any whitespace before value.
+        let mut val_start = after_ws + 1;
+        while val_start < len && bytes[val_start].is_ascii_whitespace() {
+            val_start += 1;
+        }
+        out.push_str(&input[key_start..val_start]);
+
+        // Parse quoted or unquoted value.
+        let mut val_end = val_start;
+        if val_start < len && (bytes[val_start] == b'\'' || bytes[val_start] == b'"') {
+            let quote = bytes[val_start];
+            val_end += 1;
+            while val_end < len {
+                let c = bytes[val_end];
+                if c == b'\\' && val_end + 1 < len {
+                    val_end += 2;
+                } else if c == quote {
+                    val_end += 1;
+                    break;
+                } else {
+                    val_end += 1;
+                }
+            }
+        } else {
+            while val_end < len && !bytes[val_end].is_ascii_whitespace() {
+                if bytes[val_end] == b'\\' && val_end + 1 < len {
+                    val_end += 2;
+                } else {
+                    val_end += 1;
+                }
+            }
+        }
+
+        if key.eq_ignore_ascii_case("password") {
+            out.push_str("***");
+        } else {
+            out.push_str(&input[val_start..val_end]);
+        }
+        i = val_end;
+    }
+
+    out
+}
+
 /// Removes credentials from URLs and key-value DSNs before storing metadata or showing errors.
 pub fn sanitize_connection_url(conn_str: &str) -> String {
     let trimmed = conn_str.trim();
@@ -350,38 +491,53 @@ pub fn sanitize_connection_url(conn_str: &str) -> String {
         let rest = &trimmed[rest_start..];
         let auth_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
         let authority = &rest[..auth_end];
-        if let Some(at_idx) = authority.rfind('@') {
+        let sanitized_authority = if let Some(at_idx) = authority.rfind('@') {
             let userinfo = &authority[..at_idx];
             let host = &authority[at_idx + 1..];
             let sanitized_user = match userinfo.split_once(':') {
                 Some((user, _)) => format!("{user}:***"),
                 None => userinfo.to_string(),
             };
-            return format!(
-                "{}{}@{}{}",
-                &trimmed[..rest_start],
-                sanitized_user,
-                host,
-                &rest[auth_end..]
-            );
-        }
-        return trimmed.to_string();
+            format!("{sanitized_user}@{host}")
+        } else {
+            authority.to_string()
+        };
+
+        let suffix = &rest[auth_end..];
+        let sanitized_suffix = if let Some(hash_idx) = suffix.find('#') {
+            let before_hash = &suffix[..hash_idx];
+            let fragment = &suffix[hash_idx..];
+            if let Some(q_idx) = before_hash.find('?') {
+                format!(
+                    "{}?{}{}",
+                    &before_hash[..q_idx],
+                    sanitize_url_query(&before_hash[q_idx + 1..]),
+                    fragment
+                )
+            } else {
+                suffix.to_string()
+            }
+        } else if let Some(q_idx) = suffix.find('?') {
+            format!(
+                "{}?{}",
+                &suffix[..q_idx],
+                sanitize_url_query(&suffix[q_idx + 1..])
+            )
+        } else {
+            suffix.to_string()
+        };
+
+        return format!(
+            "{}{}{}",
+            &trimmed[..rest_start],
+            sanitized_authority,
+            sanitized_suffix
+        );
     }
 
     // Handle libpq-style key=value connection strings (e.g. "host=... user=... password=secret").
-    if trimmed.to_lowercase().contains("password=") {
-        let parts: Vec<String> = trimmed
-            .split_whitespace()
-            .map(|part| {
-                if let Some((k, _)) = part.split_once('=') {
-                    if k.eq_ignore_ascii_case("password") {
-                        return format!("{k}=***");
-                    }
-                }
-                part.to_string()
-            })
-            .collect();
-        return parts.join(" ");
+    if trimmed.to_ascii_lowercase().contains("password") {
+        return sanitize_kv_dsn(trimmed);
     }
 
     trimmed.to_string()
@@ -415,7 +571,8 @@ pub(crate) fn extract_db_display_name(conn_str: &str, fallback: &str) -> String 
 }
 
 pub fn load_db_query(driver: &str, connection: &str, sql: &str) -> Result<DatasetEntry, CoreError> {
-    let safe_sql = validate_readonly_sql(sql)?;
+    let dialect = SqlDialect::from_driver(driver);
+    let safe_sql = validate_readonly_sql_for_dialect(sql, dialect)?;
     if connection.trim().is_empty() {
         return Err(CoreError::validation("Connection string / DB path is required."));
     }
@@ -468,6 +625,38 @@ mod tests {
     }
 
     #[test]
+    fn sanitize_redacts_url_query_password() {
+        let out = sanitize_connection_url("postgres://localhost:5432/analytics?password=s3cr3t&sslmode=disable");
+        assert_eq!(out, "postgres://localhost:5432/analytics?password=***&sslmode=disable");
+
+        let out_both = sanitize_connection_url(
+            "postgres://alice:p1@localhost:5432/analytics?sslmode=disable&Password=p2#section",
+        );
+        assert_eq!(
+            out_both,
+            "postgres://alice:***@localhost:5432/analytics?sslmode=disable&Password=***#section"
+        );
+    }
+
+    #[test]
+    fn sanitize_redacts_kv_password_spaces_and_quotes() {
+        let out_spaces = sanitize_connection_url("host=localhost user=alice password = secret dbname=analytics");
+        assert_eq!(out_spaces, "host=localhost user=alice password = *** dbname=analytics");
+
+        let out_single = sanitize_connection_url("host=localhost user=alice password='a b' dbname=analytics");
+        assert_eq!(out_single, "host=localhost user=alice password=*** dbname=analytics");
+
+        let out_double = sanitize_connection_url(r#"host=localhost user=alice password="a b" dbname=analytics"#);
+        assert_eq!(out_double, "host=localhost user=alice password=*** dbname=analytics");
+
+        let out_escaped = sanitize_connection_url(r"host=localhost password='a \'b\' c' dbname=analytics");
+        assert_eq!(out_escaped, "host=localhost password=*** dbname=analytics");
+
+        let out_prefix_unchanged = sanitize_connection_url("host=localhost mypassword=keep dbname=analytics");
+        assert_eq!(out_prefix_unchanged, "host=localhost mypassword=keep dbname=analytics");
+    }
+
+    #[test]
     fn sanitize_keeps_sqlite_path() {
         let path = r"C:\data\analytics.db";
         assert_eq!(sanitize_connection_url(path), path);
@@ -504,8 +693,8 @@ mod tests {
     fn readonly_sql_ignores_keywords_in_strings_comments_and_identifiers() {
         assert!(validate_readonly_sql("SELECT 'DELETE FROM users; DROP TABLE x'").is_ok());
         assert!(validate_readonly_sql("SELECT 'it''s DELETE'").is_ok());
-        assert!(validate_readonly_sql(r"SELECT 'it\'s DROP TABLE x'").is_ok());
-        assert!(validate_readonly_sql(r"SELECT 'ok \\' AS s").is_ok());
+        assert!(validate_readonly_sql_for_dialect(r"SELECT 'it\'s DROP TABLE x'", SqlDialect::Mysql).is_ok());
+        assert!(validate_readonly_sql_for_dialect(r"SELECT 'ok \\' AS s", SqlDialect::Mysql).is_ok());
         assert!(validate_readonly_sql("SELECT 'a' /* DELETE */ -- DROP\n FROM t").is_ok());
         assert!(validate_readonly_sql(r#"SELECT "delete", "update", "set" FROM "drop""#).is_ok());
         assert!(validate_readonly_sql("SELECT `delete`, `insert` FROM `create`").is_ok());
@@ -591,9 +780,9 @@ mod tests {
         assert!(validate_readonly_sql("SELECT REPLACE(name,'a','b') FROM users").is_ok());
         assert!(validate_readonly_sql("SELECT TRUNCATE(amount,2)").is_ok());
         assert!(validate_readonly_sql("SELECT INSERT('abcdef',2,2,'XX')").is_ok());
-        assert!(validate_readonly_sql("# leading comment\nSELECT 1").is_ok());
-        assert!(validate_readonly_sql("SELECT # DELETE FROM t\n 1").is_ok());
-        assert!(validate_readonly_sql("SELECT 1 # trailing comment without newline").is_ok());
+        assert!(validate_readonly_sql_for_dialect("# leading comment\nSELECT 1", SqlDialect::Mysql).is_ok());
+        assert!(validate_readonly_sql_for_dialect("SELECT # DELETE FROM t\n 1", SqlDialect::Mysql).is_ok());
+        assert!(validate_readonly_sql_for_dialect("SELECT 1 # trailing comment without newline", SqlDialect::Mysql).is_ok());
 
         // Still rejected outside scalar function position or after semicolon
         assert!(validate_readonly_sql("REPLACE INTO t VALUES (1)").is_err());
@@ -604,6 +793,42 @@ mod tests {
         assert!(validate_readonly_sql("SELECT 1; REPLACE('a','b','c')").is_err());
         assert!(validate_readonly_sql("SELECT 1; DELETE FROM t").is_err());
         assert!(validate_readonly_sql("SELECT 'a#b'; DELETE FROM t").is_err());
-        assert!(validate_readonly_sql("# comment only").is_err());
+        assert!(validate_readonly_sql_for_dialect("# comment only", SqlDialect::Mysql).is_err());
+    }
+
+    #[test]
+    fn readonly_sql_dialect_bypass_checks() {
+        // Backslash escape is only recognized in MySQL.
+        assert!(validate_readonly_sql_for_dialect(r"SELECT 'a\' AS x; DELETE FROM users", SqlDialect::Sqlite).is_err());
+        assert!(validate_readonly_sql_for_dialect(r"SELECT 'a\' AS x; DELETE FROM users", SqlDialect::Postgres).is_err());
+        assert!(validate_readonly_sql_for_dialect(r"SELECT 'a\' AS x; DELETE FROM users", SqlDialect::Mysql).is_err());
+
+        // In SQLite/Postgres, backslash is literal so string closes normally.
+        assert!(validate_readonly_sql_for_dialect(r"SELECT 'a\' AS x", SqlDialect::Sqlite).is_ok());
+        assert!(validate_readonly_sql_for_dialect(r"SELECT 'a\' AS x", SqlDialect::Postgres).is_ok());
+        assert!(validate_readonly_sql_for_dialect(r"SELECT 'a\' AS x", SqlDialect::Mysql).is_err());
+
+        // Hash line comments are only recognized in MySQL.
+        assert!(validate_readonly_sql_for_dialect("SELECT 1 # DELETE FROM users", SqlDialect::Sqlite).is_err());
+        assert!(validate_readonly_sql_for_dialect("SELECT 1 # DELETE FROM users", SqlDialect::Postgres).is_err());
+        assert!(validate_readonly_sql_for_dialect("SELECT 1 # DELETE FROM users", SqlDialect::Generic).is_err());
+        assert!(validate_readonly_sql_for_dialect("SELECT 1 # DELETE FROM users", SqlDialect::Mysql).is_ok());
+
+        // MySQL executable comments are forbidden in every dialect.
+        for dialect in [
+            SqlDialect::Sqlite,
+            SqlDialect::Postgres,
+            SqlDialect::Mysql,
+            SqlDialect::Generic,
+        ] {
+            assert!(
+                validate_readonly_sql_for_dialect("SELECT /*!50000 1 */", dialect).is_err(),
+                "expected executable comment rejection for {dialect:?}"
+            );
+            assert!(
+                validate_readonly_sql_for_dialect("/*!40101 SET NAMES utf8 */ SELECT 1", dialect).is_err(),
+                "expected leading executable comment rejection for {dialect:?}"
+            );
+        }
     }
 }

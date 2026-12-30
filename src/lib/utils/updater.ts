@@ -2,6 +2,7 @@ export interface UpdateInfo {
   version: string;
   url: string;
   downloadUrl?: string;
+  digest?: string;
 }
 
 const RELEASES_API = "https://api.github.com/repos/nicolausprima/plotway/releases/latest";
@@ -43,16 +44,25 @@ export async function checkForUpdate(currentVersion: string): Promise<UpdateInfo
     const data = (await res.json()) as {
       tag_name?: string;
       html_url?: string;
-      assets?: Array<{ name?: string; browser_download_url?: string }>;
+      assets?: Array<{
+        name?: string;
+        browser_download_url?: string;
+        digest?: string;
+      }>;
     };
     const tag = data.tag_name?.trim();
     if (!tag) return null;
     if (!isNewerVersion(tag, currentVersion)) return null;
-    const exeAsset = data.assets?.find((a) => a.name?.endsWith(".exe"));
+    const version = tag.replace(/^v/i, "");
+    const expectedName = `Plotway_${version}_x64-setup.exe`;
+    const exeAsset = data.assets?.find((a) => a.name === expectedName);
+    const rawDigest = exeAsset?.digest?.trim();
+    const digest = rawDigest ? rawDigest.replace(/^sha256:/i, "") : undefined;
     return {
-      version: tag.replace(/^v/i, ""),
+      version,
       url: data.html_url || RELEASES_PAGE,
       downloadUrl: exeAsset?.browser_download_url,
+      ...(digest ? { digest } : {}),
     };
   } catch {
     return null;
