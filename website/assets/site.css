@@ -24,6 +24,10 @@ body {
   line-height: var(--leading-body);
 }
 
+code, pre, kbd, samp, button, input, select, textarea {
+  font-family: var(--font-body);
+}
+
 a[href],
 button,
 summary {

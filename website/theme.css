@@ -8,12 +8,6 @@
   font-weight: 100 900;
   src: url("design-systems/tilework/fonts/inter-latin.woff2") format("woff2");
 }
-@font-face {
-  font-family: "Doto";
-  font-style: normal;
-  font-weight: 400 900;
-  src: url("design-systems/tilework/fonts/doto-latin.woff2") format("woff2");
-}
 :root {
   /* Palette - Playful Clean Light (inspired by Family.co) */
   --color-pure-white: #ffffff;
@@ -60,8 +54,8 @@
 
   --font-display: var(--font-tilework-sans);
   --font-body: var(--font-tilework-sans);
-  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
-  --font-matrix: "Doto", var(--font-mono);
+  --font-mono: var(--font-tilework-sans);
+  --font-matrix: var(--font-tilework-sans);
 
   --blur-overlay: 16px;
   --page-max-width: 1160px;
