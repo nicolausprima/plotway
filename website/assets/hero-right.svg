@@ -9,7 +9,7 @@
   <!-- Cute "fx" formula pill sticker (calculated fields) -->
   <g transform="translate(46, 46) rotate(-12)">
     <rect width="62" height="40" rx="14" fill="#ede9fe" stroke="#ddd6fe" stroke-width="2"/>
-    <text x="19" y="26" font-family="ui-monospace, Menlo, monospace" font-size="18" font-weight="800" font-style="italic" fill="#7c3aed">fx</text>
+    <text x="19" y="26" font-family="Inter, system-ui, sans-serif" font-size="18" font-weight="800" font-style="italic" fill="#7c3aed">fx</text>
   </g>
 
   <!-- Cute "SUM" aggregation badge -->
