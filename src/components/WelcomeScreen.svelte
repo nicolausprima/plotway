@@ -72,25 +72,22 @@
       </svg>
       <div>
         <h1 class="welcome-title">Welcome to Plotway</h1>
-        <p class="welcome-sub">Fast, local visual analytics. Open your own data or explore a pre-built retail dashboard.</p>
+        <p class="welcome-sub">Local visual analytics. Open a data file or try the sample retail workbook.</p>
       </div>
     </div>
 
     <div class="action-grid">
       <button class="action-card primary" type="button" disabled={loadingSample} onclick={onTrySample}>
-        <span class="action-badge">Instant</span>
         <strong>{loadingSample ? "Loading sample..." : "Try Sample Data"}</strong>
         <span class="action-desc">500-row retail sales dataset with 3 sheets and an executive dashboard.</span>
       </button>
 
       <button class="action-card" type="button" onclick={onOpenFile}>
-        <span class="action-badge subtle">Local file</span>
         <strong>Open Data File</strong>
-        <span class="action-desc">CSV, TSV, JSON, NDJSON, Excel, or Parquet. (Use DB for SQLite, PostgreSQL, or MySQL.)</span>
+        <span class="action-desc">CSV, TSV, JSON, NDJSON, Excel, or Parquet. Connect to SQLite, PostgreSQL, or MySQL via DB.</span>
       </button>
 
       <button class="action-card" type="button" onclick={onOpenProject}>
-        <span class="action-badge subtle">Workspace</span>
         <strong>Open Project</strong>
         <span class="action-desc">Resume a saved <code>.plotway</code> workbook with all sheets and styles.</span>
       </button>
@@ -106,7 +103,7 @@
           {#each recentFiles as entry (entry.path)}
             <button class="recent-row" type="button" title={entry.path} onclick={() => onOpenRecent(entry)}>
               <span class="recent-kind" class:proj={entry.kind === "project"}>
-                {entry.kind === "project" ? "PW" : "DATA"}
+                {entry.kind === "project" ? "Project" : "Data"}
               </span>
               <span class="recent-info">
                 <span class="recent-name">{entry.name}</span>
@@ -128,7 +125,7 @@
           title="Resume your last saved workspace session"
           onclick={onDismiss}
         >
-          Continue last session →
+          Continue last session
         </button>
       {:else}
         <button class="link-btn" type="button" onclick={onDismiss}>
@@ -221,8 +218,8 @@
   }
 
   .action-card.primary {
-    border-color: #93c5fd;
-    background: #eff6ff;
+    border-color: var(--accent);
+    background: var(--accent-soft);
   }
 
   .action-card strong {
@@ -233,21 +230,6 @@
   .action-desc {
     font-size: 11.5px;
     line-height: 1.45;
-    color: var(--text-secondary);
-  }
-
-  .action-badge {
-    padding: 2px 7px;
-    border-radius: 999px;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    background: #2563eb;
-    color: #fff;
-  }
-
-  .action-badge.subtle {
-    background: var(--bg-surface-subtle);
     color: var(--text-secondary);
   }
 
@@ -302,14 +284,14 @@
     font-weight: 700;
     padding: 2px 6px;
     border-radius: 4px;
-    background: #dbeafe;
-    color: #1d4ed8;
+    background: var(--pill-dim-bg);
+    color: var(--pill-dim-text);
     flex: none;
   }
 
   .recent-kind.proj {
-    background: #dcfce7;
-    color: #15803d;
+    background: var(--pill-meas-bg);
+    color: var(--pill-meas-text);
   }
 
   .recent-info {
@@ -365,7 +347,7 @@
   }
 
   .link-btn.strong {
-    color: #2563eb;
+    color: var(--accent);
     font-weight: 600;
   }
 
@@ -374,9 +356,9 @@
     align-items: center;
     padding: 6px 14px;
     border-radius: 999px;
-    border: 1px solid #93c5fd;
-    background: #eff6ff;
-    color: #1d4ed8;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--text-inverse);
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
@@ -384,8 +366,8 @@
   }
 
   .continue-btn:hover {
-    background: #dbeafe;
-    border-color: #2563eb;
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
   }
 
   @media (max-width: 720px) {

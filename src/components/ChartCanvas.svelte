@@ -447,9 +447,13 @@
   }
 
   .viz-title-input:focus {
-    outline: none;
     border-color: var(--border-default);
     background: var(--bg-surface);
+  }
+
+  .viz-title-input:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
   }
 
   .viz-title-text {
@@ -467,7 +471,12 @@
     right: 0;
     height: 2px;
     background: var(--accent);
-    animation: pulse 1.1s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .progress-bar {
+      animation: pulse 1.1s ease-in-out infinite;
+    }
   }
 
   @keyframes pulse {
@@ -508,7 +517,7 @@
     padding: 10px 12px;
     margin-bottom: 10px;
     border-radius: var(--radius-sm);
-    border: 1px solid #fecaca;
+    border: 1px solid color-mix(in srgb, var(--status-danger) 30%, var(--bg-surface));
     background: var(--status-danger-bg);
     color: var(--status-danger);
     font-size: 12px;
@@ -533,8 +542,8 @@
     margin: 6px 0 0;
     padding: 8px;
     border-radius: var(--radius-xs);
-    background: #fff;
-    border: 1px solid #fecaca;
+    background: var(--bg-surface);
+    border: 1px solid color-mix(in srgb, var(--status-danger) 30%, var(--bg-surface));
     font-size: 11px;
     white-space: pre-wrap;
     color: var(--text-primary);
@@ -604,9 +613,13 @@
   }
 
   .kpi-label-input:focus {
-    outline: none;
     border-color: var(--border-default);
     background: var(--bg-surface);
+  }
+
+  .kpi-label-input:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
   }
 
   .kpi-value {
@@ -632,13 +645,13 @@
   }
 
   .kpi-delta.pos {
-    background: #dcfce7;
-    color: #15803d;
+    background: var(--pill-meas-bg);
+    color: var(--status-success);
   }
 
   .kpi-delta.neg {
-    background: #fee2e2;
-    color: #b91c1c;
+    background: var(--status-danger-bg);
+    color: var(--status-danger);
   }
 
   .kpi-note {

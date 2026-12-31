@@ -92,6 +92,21 @@
       });
   });
 
+  function handleTabKeydown(e: KeyboardEvent, idx: number) {
+    if (paths.length <= 1) return;
+    let nextIdx: number | null = null;
+    if (e.key === "ArrowRight") nextIdx = (idx + 1) % paths.length;
+    else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + paths.length) % paths.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = paths.length - 1;
+    if (nextIdx === null) return;
+    e.preventDefault();
+    activeIdx = nextIdx;
+    const strip = (e.currentTarget as HTMLElement).parentElement;
+    const tabs = strip?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    tabs?.[nextIdx]?.focus();
+  }
+
   async function handleImport() {
     if (paths.length === 0 || importing) return;
     error = null;
@@ -148,8 +163,10 @@
               type="button"
               role="tab"
               aria-selected={idx === safeIdx}
+              tabindex={idx === safeIdx ? 0 : -1}
               title={p}
               onclick={() => (activeIdx = idx)}
+              onkeydown={(e) => handleTabKeydown(e, idx)}
             >
               {fileBaseName(p)}
             </button>
@@ -188,7 +205,7 @@
       </div>
 
       <div class="preview-header">
-        <span class="preview-title">Preview</span>
+        <span class="preview-title">{preview && preview.rows.length > 8 ? "Preview (first 8 rows)" : "Preview"}</span>
         {#if loadingPreview}
           <span class="preview-meta">Loading preview...</span>
         {:else if preview?.detected_delimiter}
@@ -470,7 +487,7 @@
   .err-box {
     padding: 6px 8px;
     border-radius: var(--radius-xs);
-    border: 1px solid #fecaca;
+    border: 1px solid color-mix(in srgb, var(--status-danger) 30%, transparent);
     background: var(--status-danger-bg);
     color: var(--status-danger);
     font-size: 11.5px;

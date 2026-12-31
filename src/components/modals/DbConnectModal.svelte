@@ -17,6 +17,7 @@
   let statusMsg = $state<string | null>(null);
   let error = $state<{ message: string; detail?: string } | null>(null);
   let busy = $state<"test" | "load" | null>(null);
+  let dialogEl = $state<HTMLDivElement | null>(null);
 
   const connPlaceholder = $derived(
     driver === "sqlite"
@@ -28,8 +29,21 @@
           : "postgres://user:pass@localhost:5432/dbname"
   );
 
-  onMount(async () => {
-    enabledDrivers = await getEnabledDbDrivers();
+  onMount(() => {
+    dialogEl?.focus();
+    const handleKeydown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeydown);
+
+    getEnabledDbDrivers().then((res) => {
+      enabledDrivers = res;
+    });
+
+    return () => window.removeEventListener("keydown", handleKeydown);
   });
 
   async function handleTest() {
@@ -61,15 +75,14 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={onClose}>
+<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>
   <div
     class="modal"
     role="dialog"
     aria-modal="true"
     aria-label="Database Connection"
     tabindex="-1"
-    onclick={(e) => e.stopPropagation()}
-    onkeydown={(e) => e.key === "Escape" && onClose()}
+    bind:this={dialogEl}
   >
     <div class="modal-header">
       <h3>Database Connection (Read-Only)</h3>

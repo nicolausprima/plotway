@@ -31,25 +31,35 @@
         </tr>
       </thead>
       <tbody>
-        {#each page.rows as row, rIdx (rIdx)}
+        {#if page.rows.length === 0}
           <tr>
-            {#each page.columns as col, cIdx (col.name)}
-              <td
-                class:num={col.logical_type === "integer" || col.logical_type === "float"}
-                class:tabular-nums={col.logical_type === "integer" || col.logical_type === "float"}
-              >
-                {formatCell(row[cIdx], numberFormat, decimals)}
-              </td>
-            {/each}
+            <td class="empty-row" colspan={Math.max(1, page.columns.length)}>
+              No rows to display.
+            </td>
           </tr>
-        {/each}
+        {:else}
+          {#each page.rows as row, rIdx (rIdx)}
+            <tr>
+              {#each page.columns as col, cIdx (col.name)}
+                {@const cellText = formatCell(row[cIdx], numberFormat, decimals)}
+                <td
+                  class:num={col.logical_type === "integer" || col.logical_type === "float"}
+                  class:tabular-nums={col.logical_type === "integer" || col.logical_type === "float"}
+                  title={cellText}
+                >
+                  {cellText}
+                </td>
+              {/each}
+            </tr>
+          {/each}
+        {/if}
       </tbody>
     </table>
   </div>
 
   <div class="pager tabular-nums">
     <span>
-      Showing {formatRowCount(startRow)}-{formatRowCount(endRow)} of {formatRowCount(page.total_rows)} rows · {page.elapsed_ms} ms
+      Showing {formatRowCount(startRow)}–{formatRowCount(endRow)} of {formatRowCount(page.total_rows)} rows · {page.elapsed_ms} ms
     </span>
     <div class="pager-btns">
       <button
@@ -120,6 +130,18 @@
 
   tbody tr:hover td {
     background: var(--bg-surface-subtle);
+  }
+
+  tbody td.empty-row {
+    height: 72px;
+    max-width: none;
+    text-align: center;
+    color: var(--text-muted);
+    background: transparent;
+  }
+
+  tbody tr:hover td.empty-row {
+    background: transparent;
   }
 
   th.num,

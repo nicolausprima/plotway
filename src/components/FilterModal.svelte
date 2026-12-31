@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { formatIpcError, getFieldValues } from "../lib/ipc";
   import type { FieldSchema, FilterSpec } from "../lib/types";
 
@@ -23,6 +24,19 @@
   let error = $state<string | null>(null);
   let fetchError = $state<string | null>(null);
   let fetchSeq = 0;
+  let dialogEl = $state<HTMLDivElement | null>(null);
+
+  onMount(() => {
+    dialogEl?.focus();
+    const handleKeydown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeydown);
+    return () => window.removeEventListener("keydown", handleKeydown);
+  });
 
   const isNumeric = $derived(field.logical_type === "integer" || field.logical_type === "float");
   const isDate = $derived(field.logical_type === "date" || field.logical_type === "date_time");
@@ -115,8 +129,8 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={onClose}>
-  <div class="modal" role="dialog" aria-modal="true" aria-label="Filter {field.name}" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && onClose()}>
+<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Filter {field.name}" tabindex="-1" bind:this={dialogEl}>
     <div class="modal-header">
       <h3>Filter: {field.name}</h3>
       <button class="btn btn-ghost btn-icon" type="button" onclick={onClose} aria-label="Close">×</button>

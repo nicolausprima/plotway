@@ -1,6 +1,7 @@
 # DESIGN_SYSTEM: `Plotway`
 
 > **Status:** v1.0 (terkunci)
+> **UI Language:** English (matching `src/`)
 > **Gaya:** Clean Light · Graphite Minimal (`#18181B`) · Flat Hairline · Modern Soft (`6px / 8px`) · Compact Pro Desktop
 > **Acuan:** [PRD.md](./PRD.md)
 
@@ -30,12 +31,12 @@
   /* Borders (Flat Hairline) */
   --border-subtle: #e5e7eb;    /* pemisah internal halus */
   --border-default: #d1d5db;   /* input, tombol outline, batas drop-zone */
-  --border-strong: #9ca3af;    /* fokus hover kuat / divider drag */
+  --border-strong: #8b929d;    /* fokus hover kuat / divider drag */
 
   /* Text */
   --text-primary: #18181b;     /* teks utama, judul, nilai penting */
   --text-secondary: #52525b;   /* label UI, nama kolom sekunder */
-  --text-muted: #71717a;       /* placeholder, metadata, status bar */
+  --text-muted: #63636c;       /* placeholder, metadata, status bar */
   --text-inverse: #ffffff;     /* teks di atas tombol graphite */
 
   /* Primary Accent (Graphite Minimal) */
@@ -139,7 +140,7 @@ Skala spacing dasar kelipatan `4px`: `2, 4, 6, 8, 12, 16, 20, 24px`.
 
 ```text
 +-------------------------------------------------------------------+
-| Top Toolbar (40px): logo, file, save, undo/redo, refresh, export |
+| Top Toolbar (36px): logo, file, save, undo/redo, refresh, export |
 +---------------+-----------------------------------+---------------+
 |               | Columns Shelf (32px min)          |               |
 |               +-----------------------------------+  Inspector &  |
@@ -154,7 +155,7 @@ Skala spacing dasar kelipatan `4px`: `2, 4, 6, 8, 12, 16, 20, 24px`.
 +-------------------------------------------------------------------+
 ```
 
-- **Top Toolbar:** tinggi `40px`, padding horizontal `8px`, gap item `4px`.
+- **Top Toolbar:** tinggi `36px`, padding horizontal `8px`, gap item `4px`.
 - **Data Pane (kiri):** default `220px`, resizable `180–340px`.
 - **Inspector / Chart Picker (kanan):** default `240px`, dapat di-collapse jadi strip tipis `36px`.
 - **Shelf Row (*Columns*, *Rows*):** tinggi minimal `32px`, padding `4px 8px`, bisa *wrap* jika pill banyak.
@@ -176,7 +177,7 @@ Skala spacing dasar kelipatan `4px`: `2, 4, 6, 8, 12, 16, 20, 24px`.
 - **Invalid / Error:** border `--status-danger`, teks `--status-danger`, tooltip jelaskan penyebab.
 
 ### 6.2 Data Pane
-- Header `DATA` (11px uppercase), diikuti dropdown sumber aktif + tombol `+ Tambah Data`.
+- Header `DATA` (11px uppercase), diikuti dropdown sumber aktif + tombol `Data`.
 - Kotak search field tipis (`26px` tinggi).
 - Dua grup terpisah garis hairline:
   - **Dimensions** (ikon warna `--pill-dim-icon`: `Abc` teks, `📅` tanggal, `✓` boolean, `🌐` geo).
@@ -195,9 +196,9 @@ Skala spacing dasar kelipatan `4px`: `2, 4, 6, 8, 12, 16, 20, 24px`.
 - Kolom teks **rata kiri**, kolom angka **rata kanan** + `tabular-nums`.
 
 ### 6.5 Empty, Loading & Error States
-- **Empty Canvas:** tampilkan ikon garis sederhana, 1 kalimat aksi (contoh: *"Seret field ke Columns dan Rows untuk membuat grafik"*), tanpa ilustrasi ramai.
-- **Loading Query:** indikator progres tipis di tepi atas canvas + badge `"Menghitung…"` + tombol **Batal** jika > 1 detik.
-- **Error:** banner ringkas `--status-danger-bg` dengan border tipis, pesan singkat bahasa manusia, dan toggle *"Detail teknis"* untuk stack/query.
+- **Empty Canvas:** tampilkan ikon garis sederhana, 1 kalimat aksi (contoh: *"Drag fields to Columns and Rows to build a chart"*), tanpa ilustrasi ramai.
+- **Loading Query:** indikator progres tipis di tepi atas canvas + badge `"Computing..."` + tombol **Cancel** jika > 1 detik.
+- **Error:** banner ringkas `--status-danger-bg` dengan border tipis, pesan singkat bahasa Inggris, dan toggle *"Technical details"* untuk stack/query.
 
 ---
 

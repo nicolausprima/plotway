@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { formatIpcError, validateCalcField } from "../../lib/ipc";
   import type { CalcFieldSpec, FieldRole } from "../../lib/types";
 
@@ -17,6 +18,19 @@
   let role = $state<FieldRole>("measure");
   let error = $state<string | null>(null);
   let checking = $state(false);
+  let dialogEl = $state<HTMLDivElement | null>(null);
+
+  onMount(() => {
+    dialogEl?.focus();
+    const handleKeydown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeydown);
+    return () => window.removeEventListener("keydown", handleKeydown);
+  });
 
   async function submit() {
     error = null;
@@ -33,15 +47,14 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={onClose}>
+<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>
   <div
     class="modal"
     role="dialog"
     aria-modal="true"
     aria-label="Create Calculated Field"
     tabindex="-1"
-    onclick={(e) => e.stopPropagation()}
-    onkeydown={(e) => e.key === "Escape" && onClose()}
+    bind:this={dialogEl}
   >
     <div class="modal-header">
       <h3>Calculated Field (fx)</h3>

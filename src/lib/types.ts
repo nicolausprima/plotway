@@ -227,7 +227,7 @@ export interface ProjectDashWidget {
   bg_color?: string;
   border_color?: string;
   show_border?: boolean;
-  col_span: 1 | 2;
+  col_span: number;
   height_px: number;
   x: number;
   y: number;

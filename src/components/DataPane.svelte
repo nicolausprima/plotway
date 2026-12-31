@@ -75,10 +75,10 @@
           <button
             class="remove-ds"
             type="button"
-            title="Close dataset"
+            title="Remove dataset from workspace"
             onclick={() => onRemoveDataset(activeDataset.id)}
           >
-            Close
+            Remove
           </button>
         </div>
       {/if}

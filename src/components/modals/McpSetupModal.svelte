@@ -108,8 +108,8 @@
 
       {#if !loading && info && !info.found}
         <div class="warn-box">
-          <strong>Dev build note:</strong> <code>plotway-mcp.exe</code> is bundled automatically in
-          release installers. To use it in dev mode, run:
+          <strong>Source build note:</strong> <code>plotway-mcp.exe</code> is bundled automatically in
+          release installers. When running from source, build it with:
           <code class="cmd-line">cargo build --release -p tabrust-mcp --bin plotway-mcp</code>
         </div>
       {/if}
@@ -131,7 +131,7 @@
         <div class="cfg-head">
           <span>MCP Client Configuration (JSON)</span>
           <button class="btn btn-compact" type="button" onclick={handleCopy}>
-            {copied ? "Copied!" : "Copy JSON"}
+            {copied ? "Copied" : "Copy JSON"}
           </button>
         </div>
         <pre class="code-box mono">{configJson}</pre>
@@ -218,13 +218,13 @@
   }
 
   .status-pill.ok {
-    background: #dcfce7;
-    color: #15803d;
+    background: var(--pill-meas-bg);
+    color: var(--status-success);
   }
 
   .status-pill.warn {
-    background: #fef3c7;
-    color: #b45309;
+    background: var(--status-warning-bg);
+    color: var(--status-warning);
   }
 
   .modal-body {
@@ -245,9 +245,9 @@
   .warn-box {
     padding: 8px 10px;
     border-radius: var(--radius-xs);
-    border: 1px solid #fde68a;
-    background: #fffbeb;
-    color: #92400e;
+    border: 1px solid color-mix(in srgb, var(--status-warning) 30%, transparent);
+    background: var(--status-warning-bg);
+    color: var(--status-warning);
     font-size: 11.5px;
     line-height: 1.45;
   }
@@ -257,7 +257,7 @@
     margin-top: 4px;
     padding: 4px 6px;
     border-radius: 4px;
-    background: rgba(146, 64, 14, 0.08);
+    background: color-mix(in srgb, var(--status-warning) 8%, transparent);
     font-family: var(--font-mono, monospace);
     font-size: 11px;
     user-select: all;
@@ -292,8 +292,8 @@
     margin: 0;
     padding: 10px;
     border-radius: var(--radius-sm);
-    background: #18181b;
-    color: #f4f4f5;
+    background: var(--accent);
+    color: var(--accent-soft);
     font-size: 11px;
     line-height: 1.45;
     overflow-x: auto;

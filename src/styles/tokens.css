@@ -8,12 +8,12 @@
   /* Borders (Flat Hairline) */
   --border-subtle: #e5e7eb;
   --border-default: #d1d5db;
-  --border-strong: #9ca3af;
+  --border-strong: #8b929d;
 
   /* Text */
   --text-primary: #18181b;
   --text-secondary: #52525b;
-  --text-muted: #71717a;
+  --text-muted: #63636c;
   --text-inverse: #ffffff;
 
   /* Primary Accent (Graphite Minimal) */
@@ -65,7 +65,7 @@
   --shadow-floating: 0 4px 16px rgba(24, 24, 27, 0.1), 0 0 0 1px var(--border-subtle);
 
   /* Layout Shell Dimensions (Compact Pro Desktop) */
-  --toolbar-h: 40px;
+  --toolbar-h: 36px;
   --statusbar-h: 30px;
   --datapane-w: 220px;
   --inspector-w: 240px;

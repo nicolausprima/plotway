@@ -142,8 +142,8 @@
     const cellBuckets = new Map<string, number[]>();
 
     for (const r of result.rows) {
-      const rk = rowIdx >= 0 ? String(r[rowIdx] ?? "-") : "Total";
-      const ck = colIdx >= 0 ? String(r[colIdx] ?? "-") : result.columns[valIdx]?.name ?? "Value";
+      const rk = rowIdx >= 0 ? String(r[rowIdx] ?? "–") : "Total";
+      const ck = colIdx >= 0 ? String(r[colIdx] ?? "–") : result.columns[valIdx]?.name ?? "Value";
       const raw = r[valIdx];
 
       if (!rowSet.has(rk)) {
@@ -240,14 +240,14 @@
                   ? NON_ADDITIVE_TOOLTIP
                   : undefined}
               >
-                {cellVal === null ? "-" : fmt(cellVal)}
+                {cellVal === null ? "–" : fmt(cellVal)}
               </td>
             {/each}
             <td
               class="num tabular-nums total-cell"
               title={rt === null ? NON_ADDITIVE_TOOLTIP : undefined}
             >
-              {rt === null ? "-" : fmt(rt)}
+              {rt === null ? "–" : fmt(rt)}
             </td>
           </tr>
         {/each}
@@ -260,14 +260,14 @@
               class="num tabular-nums total-hdr"
               title={ct === null ? NON_ADDITIVE_TOOLTIP : undefined}
             >
-              {ct === null ? "-" : fmt(ct)}
+              {ct === null ? "–" : fmt(ct)}
             </th>
           {/each}
           <th
             class="num tabular-nums grand-total"
             title={pivot.grandTotal === null ? NON_ADDITIVE_TOOLTIP : undefined}
           >
-            {pivot.grandTotal === null ? "-" : fmt(pivot.grandTotal)}
+            {pivot.grandTotal === null ? "–" : fmt(pivot.grandTotal)}
           </th>
         </tr>
       </tfoot>

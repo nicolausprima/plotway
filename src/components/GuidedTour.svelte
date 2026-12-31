@@ -19,7 +19,7 @@
     {
       selector: '[data-tour="open-data"]',
       title: "1. Open Your Data",
-      body: "Click + Data to load CSV, Excel, JSON, Parquet, or SQLite files locally, or use Sample Data from Welcome.",
+      body: "Click Data to load CSV, Excel, JSON, Parquet, or SQLite files locally, or use Sample Data from Welcome.",
       view: "sheet",
     },
     {
@@ -31,7 +31,7 @@
     {
       selector: '[data-tour="chart-picker"]',
       title: "3. Pick Chart & Analytics",
-      body: "Choose from 14 chart types, then scroll the Inspector for Themes, Legend & Grid, Dual-Axis, Trendline, and KPI Delta.",
+      body: "Choose from 13 chart types plus Auto, then scroll the Chart Picker (Inspector) for Themes, Legend & Grid, Dual-Axis, Trendline, and KPI Delta.",
       view: "sheet",
     },
     {
@@ -152,7 +152,7 @@
   .tour-spot {
     position: fixed;
     border-radius: 8px;
-    box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.34), 0 0 0 2px #2563eb;
+    box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.34), 0 0 0 2px var(--accent);
     pointer-events: none;
     transition: all 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -162,8 +162,8 @@
     width: 310px;
     padding: 14px 16px;
     border-radius: 10px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
     box-shadow: 0 16px 36px rgba(15, 23, 42, 0.18);
     display: flex;
     flex-direction: column;
@@ -179,33 +179,33 @@
   .tour-progress {
     font-size: 11px;
     font-weight: 600;
-    color: #2563eb;
+    color: var(--accent);
   }
 
   .tour-skip {
     border: none;
     background: transparent;
     font-size: 11.5px;
-    color: #64748b;
+    color: var(--text-muted);
     cursor: pointer;
   }
 
   .tour-skip:hover {
-    color: #18181b;
+    color: var(--text-primary);
   }
 
   .tour-title {
     margin: 0;
     font-size: 13.5px;
     font-weight: 700;
-    color: #18181b;
+    color: var(--text-primary);
   }
 
   .tour-body {
     margin: 0;
     font-size: 12px;
     line-height: 1.48;
-    color: #52525b;
+    color: var(--text-secondary);
   }
 
   .tour-actions {
@@ -218,11 +218,11 @@
   .tour-btn {
     padding: 5px 12px;
     border-radius: 6px;
-    border: 1px solid #e2e8f0;
-    background: #ffffff;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
     font-size: 12px;
     font-weight: 500;
-    color: #18181b;
+    color: var(--text-primary);
     cursor: pointer;
   }
 
@@ -232,8 +232,13 @@
   }
 
   .tour-btn.primary {
-    background: #2563eb;
-    border-color: #2563eb;
-    color: #ffffff;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--text-inverse);
+  }
+
+  .tour-btn.primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
   }
 </style>

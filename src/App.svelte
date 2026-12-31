@@ -150,9 +150,47 @@
   let pendingAiProjectPath = $state<string | null>(null);
   let agentPollTimer: ReturnType<typeof setInterval> | null = null;
   let showLegendModal = $state(false);
+  let legendModalEl = $state<HTMLDivElement | null>(null);
+  let confirmModal = $state<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    resolve: (ok: boolean) => void;
+  } | null>(null);
+  let confirmCancelBtnEl = $state<HTMLButtonElement | null>(null);
   let renameTargetId = $state<string | null>(null);
   let renameDraft = $state("");
   let renameInputEl = $state<HTMLInputElement | null>(null);
+
+  function requestConfirm(
+    title: string,
+    message: string,
+    confirmLabel = "Replace Workspace"
+  ): Promise<boolean> {
+    return new Promise((resolve) => {
+      if (confirmModal) confirmModal.resolve(false);
+      confirmModal = { title, message, confirmLabel, resolve };
+      queueMicrotask(() => {
+        confirmCancelBtnEl?.focus();
+      });
+    });
+  }
+
+  function settleConfirm(ok: boolean) {
+    if (!confirmModal) return;
+    const res = confirmModal.resolve;
+    confirmModal = null;
+    res(ok);
+  }
+
+  function openLegendModal() {
+    showLegendModal = true;
+    queueMicrotask(() => {
+      const firstInput = legendModalEl?.querySelector<HTMLInputElement>("input");
+      if (firstInput) firstInput.focus();
+      else legendModalEl?.focus();
+    });
+  }
   let toast = $state<string | null>(null);
   let updateInfo = $state<UpdateInfo | null>(null);
   let updatingApp = $state(false);
@@ -691,11 +729,12 @@
   }
 
   async function handleTrySampleData() {
-    if (
-      datasets.length > 0 &&
-      !window.confirm("Loading sample data will replace the current workspace. Continue?")
-    ) {
-      return;
+    if (datasets.length > 0) {
+      const confirmed = await requestConfirm(
+        "Replace Workspace",
+        "Loading sample data will replace the current workspace. Continue?"
+      );
+      if (!confirmed) return;
     }
     try {
       loadingSample = true;
@@ -795,7 +834,7 @@
             id: "w_sample_1",
             kind: "sheet",
             sheet_id: "sample_region",
-            col_span: 1,
+            col_span: 6,
             height_px: 290,
             x: 16,
             y: 16,
@@ -806,7 +845,7 @@
             id: "w_sample_2",
             kind: "sheet",
             sheet_id: "sample_category",
-            col_span: 1,
+            col_span: 6,
             height_px: 290,
             x: 552,
             y: 16,
@@ -817,7 +856,7 @@
             id: "w_sample_3",
             kind: "sheet",
             sheet_id: "sample_trend",
-            col_span: 2,
+            col_span: 12,
             height_px: 300,
             x: 16,
             y: 322,
@@ -1631,6 +1670,10 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape" && confirmModal) {
+      settleConfirm(false);
+      return;
+    }
     if (e.key === "Escape" && renameTargetId) {
       cancelRenameSheet();
       return;
@@ -1821,7 +1864,7 @@
         <Icon name="join" size={12} colored />
         <span>Join</span>
       </button>
-      <button class="btn btn-compact" type="button" disabled={!activeDataset} onclick={() => (showCalcModal = true)} title="Create calculated field">
+      <button class="btn btn-compact" type="button" disabled={!activeDataset} onclick={() => (showCalcModal = true)} title="Create calculated field (fx)">
         <Icon name="fx" size={12} colored />
         <span>fx</span>
       </button>
@@ -1938,11 +1981,12 @@
                           s.spec.rows.length > 0 ||
                           !!s.spec.marks.color
                       );
-                    if (
-                      hasActiveWorkspace &&
-                      !window.confirm("Load the AI project and replace the current workspace?")
-                    ) {
-                      return;
+                    if (hasActiveWorkspace) {
+                      const confirmed = await requestConfirm(
+                        "Replace Workspace",
+                        "Load the AI project and replace the current workspace?"
+                      );
+                      if (!confirmed) return;
                     }
                     showAgentLog = false;
                     try {
@@ -1963,7 +2007,7 @@
           {/if}
         </div>
       {/if}
-      <button class="btn btn-compact" type="button" onclick={() => (showMcpModal = true)} title="Built-in MCP server setup for AI assistants">
+      <button class="btn btn-compact" type="button" onclick={() => (showMcpModal = true)} title="AI assistant MCP server setup">
         <span>MCP</span>
       </button>
       <button class="btn btn-ghost btn-icon" type="button" title="Welcome & Quick Tour" aria-label="Help and Tour" onclick={() => (showTour = true)}>
@@ -2436,7 +2480,7 @@
                 class="btn btn-sm"
                 type="button"
                 disabled={!vizResult || vizResult.columns.filter((c) => c.role === "measure").length === 0}
-                onclick={() => (showLegendModal = true)}
+                onclick={openLegendModal}
               >
                 Edit Legend Labels...
               </button>
@@ -2629,7 +2673,7 @@
       if (e.target === e.currentTarget) cancelRenameSheet();
     }}
   >
-    <div class="legend-modal" role="dialog" aria-label="Rename Sheet">
+    <div class="legend-modal" role="dialog" aria-modal="true" aria-label="Rename Sheet">
       <form
         onsubmit={(e) => {
           e.preventDefault();
@@ -2676,10 +2720,17 @@
       if (e.target === e.currentTarget) showLegendModal = false;
     }}
   >
-    <div class="legend-modal" role="dialog" aria-label="Edit Legend Labels">
+    <div
+      bind:this={legendModalEl}
+      class="legend-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Edit Legend Labels"
+      tabindex="-1"
+    >
       <div class="legend-modal-hdr">
         <h3>Edit Legend Labels</h3>
-        <button class="act-close" type="button" onclick={() => (showLegendModal = false)}>×</button>
+        <button class="act-close" type="button" aria-label="Close" onclick={() => (showLegendModal = false)}>×</button>
       </div>
       <div class="legend-modal-body">
         {#each vizResult.columns.filter((c) => c.role === "measure") as col (col.name)}
@@ -2820,7 +2871,7 @@
         type="button"
         onclick={() => {
           appMenu = null;
-          showLegendModal = true;
+          openLegendModal();
         }}
       >
         <span>Edit Legend Labels...</span>
@@ -2857,6 +2908,45 @@
       <span>{isFullscreen ? "Exit Full Screen" : "Full Screen"}</span>
       <span class="ctx-key">F11</span>
     </button>
+  </div>
+{/if}
+
+{#if confirmModal}
+  <div
+    class="modal-backdrop"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) settleConfirm(false);
+    }}
+  >
+    <div
+      class="legend-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-modal-title"
+      aria-describedby="confirm-modal-desc"
+    >
+      <div class="legend-modal-hdr">
+        <h3 id="confirm-modal-title">{confirmModal.title}</h3>
+        <button class="act-close" type="button" aria-label="Close" onclick={() => settleConfirm(false)}>×</button>
+      </div>
+      <div class="legend-modal-body">
+        <p id="confirm-modal-desc" class="confirm-desc">{confirmModal.message}</p>
+      </div>
+      <div class="legend-modal-ftr" style="gap: 8px;">
+        <button
+          bind:this={confirmCancelBtnEl}
+          class="btn btn-sm"
+          type="button"
+          onclick={() => settleConfirm(false)}
+        >
+          Cancel
+        </button>
+        <button class="btn btn-sm btn-primary" type="button" onclick={() => settleConfirm(true)}>
+          {confirmModal.confirmLabel}
+        </button>
+      </div>
+    </div>
   </div>
 {/if}
 
@@ -2988,9 +3078,9 @@
     padding: 0 7px 0 9px;
     margin-right: 4px;
     border-radius: var(--radius-pill);
-    border: 1px solid #86efac;
-    background: #dcfce7;
-    color: #14532d;
+    border: 1px solid var(--pill-meas-border);
+    background: var(--pill-meas-bg);
+    color: var(--pill-meas-text);
     font-size: 11px;
     font-weight: 600;
     white-space: nowrap;
@@ -3430,7 +3520,7 @@
   .seg-btn.active {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--text-inverse);
     font-weight: 500;
   }
 
@@ -3460,7 +3550,7 @@
   .ctx-pos-btn.active {
     background: var(--accent) !important;
     border-color: var(--accent) !important;
-    color: #fff !important;
+    color: var(--text-inverse) !important;
   }
 
   .modal-backdrop {
@@ -3523,6 +3613,13 @@
 
   .legend-col-name {
     font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .confirm-desc {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.5;
     color: var(--text-secondary);
   }
 
@@ -3725,27 +3822,27 @@
   }
 
   .agent-live-pill.working {
-    border-color: #93c5fd;
-    background: #eff6ff;
-    color: #1d4ed8;
+    border-color: var(--pill-dim-border);
+    background: var(--status-info-bg);
+    color: var(--status-info);
   }
 
   .agent-live-pill.done {
-    border-color: #86efac;
-    background: #f0fdf4;
-    color: #15803d;
+    border-color: var(--pill-meas-border);
+    background: var(--status-success-bg);
+    color: var(--status-success);
   }
 
   .agent-live-pill.error {
-    border-color: #fca5a5;
-    background: #fef2f2;
-    color: #b91c1c;
+    border-color: color-mix(in srgb, var(--status-danger) 35%, var(--bg-surface));
+    background: var(--status-danger-bg);
+    color: var(--status-danger);
   }
 
   .agent-live-pill.pending {
-    border-color: #f59e0b;
-    background: #fffbeb;
-    color: #b45309;
+    border-color: color-mix(in srgb, var(--status-warning) 55%, var(--bg-surface));
+    background: var(--status-warning-bg);
+    color: var(--status-warning);
   }
 
   .agent-live-text {
@@ -3759,7 +3856,7 @@
     height: 7px;
     border-radius: 999px;
     flex-shrink: 0;
-    background: #94a3b8;
+    background: var(--border-strong);
   }
 
   .agent-dot.small {
@@ -3767,16 +3864,21 @@
   }
 
   .agent-dot.working {
-    background: #2563eb;
-    animation: agentPulse 1.1s ease-in-out infinite;
+    background: var(--pill-dim-icon);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .agent-dot.working {
+      animation: agentPulse 1.1s ease-in-out infinite;
+    }
   }
 
   .agent-dot.done {
-    background: #16a34a;
+    background: var(--pill-meas-icon);
   }
 
   .agent-dot.error {
-    background: #dc2626;
+    background: var(--status-danger);
   }
 
   @keyframes agentPulse {
@@ -3855,8 +3957,8 @@
   }
 
   .agent-open-btn.pending {
-    border-color: #f59e0b;
-    background: #fffbeb;
-    color: #b45309;
+    border-color: color-mix(in srgb, var(--status-warning) 55%, var(--bg-surface));
+    background: var(--status-warning-bg);
+    color: var(--status-warning);
   }
 </style>

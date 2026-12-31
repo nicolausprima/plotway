@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import type { TextStyle } from "../lib/types";
   import Icon from "./Icon.svelte";
 
@@ -13,6 +14,23 @@
   let { x, y, style, onChange, onClose }: Props = $props();
 
   let openMenu = $state<"font" | "size" | null>(null);
+  let dialogEl = $state<HTMLDivElement | null>(null);
+
+  onMount(() => {
+    dialogEl?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        if (openMenu) {
+          openMenu = null;
+        } else {
+          onClose();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const fonts: { id: NonNullable<TextStyle["font_family"]>; label: string; preview: string }[] = [
     { id: "sans", label: "Sans (Inter)", preview: "font-family: var(--font-sans);" },
@@ -32,7 +50,10 @@
     Math.min(x, (typeof window !== "undefined" ? window.innerWidth : 1200) - 252)
   );
   const safeY = $derived(
-    Math.min(y, (typeof window !== "undefined" ? window.innerHeight : 760) - 220)
+    Math.min(
+      y,
+      (typeof window !== "undefined" ? window.innerHeight : 760) - (openMenu ? 268 : 220)
+    )
   );
 
   function patch(p: Partial<TextStyle>) {
@@ -48,9 +69,10 @@
 ></button>
 
 <div
+  bind:this={dialogEl}
   class="ts-pop"
   role="dialog"
-  aria-label="Text formatting"
+  aria-label="Text Style"
   tabindex="-1"
   style="left:{Math.max(8, safeX)}px; top:{Math.max(8, safeY)}px;"
   oncontextmenu={(e) => e.preventDefault()}
@@ -139,6 +161,8 @@
       class:active={style.bold ?? true}
       type="button"
       title="Bold"
+      aria-label="Bold"
+      aria-pressed={style.bold ?? true}
       onclick={() => patch({ bold: !(style.bold ?? true) })}
     >
       <strong>B</strong>
@@ -148,6 +172,8 @@
       class:active={style.italic ?? false}
       type="button"
       title="Italic"
+      aria-label="Italic"
+      aria-pressed={style.italic ?? false}
       onclick={() => patch({ italic: !style.italic })}
     >
       <em>I</em>
@@ -339,14 +365,14 @@
   }
 
   .dd-item.selected {
-    background: #eff6ff;
-    color: #1d4ed8;
+    background: var(--status-info-bg);
+    color: var(--status-info);
     font-weight: 600;
   }
 
   .dd-check {
     font-size: 11px;
-    color: #2563eb;
+    color: var(--pill-dim-icon);
   }
 
   .ts-btns {

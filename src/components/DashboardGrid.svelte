@@ -30,8 +30,8 @@
     bgColor?: string;
     borderColor?: string;
     showBorder?: boolean;
-    // Tiled mode
-    colSpan: 1 | 2;
+    // Tiled mode (12-column grid)
+    colSpan: number;
     heightPx: number;
     // Floating mode
     x: number;
@@ -160,8 +160,325 @@
   let results = $state<Record<string, VizResult | null>>({});
   let tablePages = $state<Record<string, TablePage | null>>({});
 
-  // Pointer drag / resize state for Floating mode
+  const TITLE_WIDGET_ID = "__dash_title__";
+  const TILED_GAP_PX = 10;
+  const STAGE_PRESETS: Record<Exclude<typeof sizeMode, "auto">, { w: number; h: number }> = {
+    "1280x720": { w: 1280, h: 720 },
+    "1600x900": { w: 1600, h: 900 },
+    "1120x790": { w: 1120, h: 790 },
+  };
+  const SPAN_PRESETS = [
+    { span: 4, label: "1/3" },
+    { span: 6, label: "1/2" },
+    { span: 8, label: "2/3" },
+    { span: 12, label: "Full" },
+  ] as const;
+
+  function widgetGuardrails(kind: DashWidget["kind"]): {
+    minSpan: number;
+    minH: number;
+    defaultSpan: number;
+    defaultH: number;
+  } {
+    switch (kind) {
+      case "sheet":
+        return { minSpan: 4, minH: 220, defaultSpan: 6, defaultH: 320 };
+      case "text":
+        return { minSpan: 2, minH: 56, defaultSpan: 6, defaultH: 72 };
+      case "divider":
+        return { minSpan: 3, minH: 24, defaultSpan: 12, defaultH: 24 };
+      case "blank":
+        return { minSpan: 1, minH: 24, defaultSpan: 4, defaultH: 120 };
+    }
+  }
+
+  let measureCtx: CanvasRenderingContext2D | null = null;
+  function measureTextWidth(
+    text: string,
+    s?: TextStyle,
+    fallbackSize = 13,
+    fallbackBold = false
+  ): number {
+    const fontSize = s?.font_size ?? fallbackSize;
+    const weight = (s?.bold ?? fallbackBold) ? "600" : "400";
+    const italic = s?.italic ? "italic " : "";
+    const family =
+      s?.font_family === "serif"
+        ? "Georgia, 'Times New Roman', serif"
+        : s?.font_family === "mono"
+          ? "ui-monospace, SFMono-Regular, Consolas, monospace"
+          : "Inter, 'Segoe UI', system-ui, sans-serif";
+    const lines = (text || " ").split(/\r?\n/);
+    const longest = lines.reduce((a, b) => (a.length >= b.length ? a : b), "");
+    if (typeof document !== "undefined") {
+      if (!measureCtx) {
+        const c = document.createElement("canvas");
+        measureCtx = c.getContext("2d");
+      }
+      if (measureCtx) {
+        measureCtx.font = `${italic}${weight} ${fontSize}px ${family}`;
+        return Math.ceil(measureCtx.measureText(longest).width);
+      }
+    }
+    return Math.ceil(longest.length * fontSize * 0.6);
+  }
+
+  function getColStepPx(): number {
+    const fallbackW = sizeMode !== "auto" ? STAGE_PRESETS[sizeMode].w : 960;
+    const gridW = gridEl?.clientWidth || canvasEl?.clientWidth || fallbackW;
+    return Math.max(20, (gridW + TILED_GAP_PX) / 12);
+  }
+
+  function getWidgetMinPx(w: DashWidget): { minW: number; minH: number } {
+    const headerFloor = 210;
+    if (w.kind === "sheet") {
+      return { minW: 260, minH: 220 };
+    }
+    if (w.id === TITLE_WIDGET_ID) {
+      const fontSize = w.textStyle?.font_size ?? 16;
+      const textW = measureTextWidth(w.text || "Main Dashboard", w.textStyle, 16, true) + 28;
+      const minH = Math.max(56, 28 + Math.ceil(fontSize * 1.45) + 20);
+      return { minW: Math.max(headerFloor, textW), minH };
+    }
+    if (w.kind === "text") {
+      const fontSize = w.textStyle?.font_size ?? 13;
+      const lineCount = Math.max(1, (w.text ?? "").split(/\r?\n/).length);
+      const minH = Math.max(56, 28 + lineCount * Math.ceil(fontSize * 1.45) + 20);
+      return { minW: Math.max(headerFloor, 200), minH };
+    }
+    if (w.kind === "divider") {
+      return { minW: headerFloor, minH: 24 };
+    }
+    return { minW: 80, minH: 24 };
+  }
+
+  function getWidgetMinSpan(w: DashWidget, colStepPx = getColStepPx()): number {
+    const baseMin = widgetGuardrails(w.kind).minSpan;
+    if (w.kind === "sheet") {
+      return Math.max(4, Math.min(12, Math.ceil(260 / colStepPx)));
+    }
+    if (w.kind === "divider") return 3;
+    if (w.kind === "blank") return 1;
+    const { minW } = getWidgetMinPx(w);
+    return Math.max(baseMin, Math.min(12, Math.ceil(minW / colStepPx)));
+  }
+
+  function clampSpan(kind: DashWidget["kind"], span: number): number {
+    const { minSpan } = widgetGuardrails(kind);
+    return Math.max(minSpan, Math.min(12, Math.round(span)));
+  }
+
+  function clampWidgetSpan(w: DashWidget, span: number, colStepPx = getColStepPx()): number {
+    const minSpan = getWidgetMinSpan(w, colStepPx);
+    return Math.max(minSpan, Math.min(12, Math.round(span)));
+  }
+
+  function clampHeight(kind: DashWidget["kind"], h: number): number {
+    const { minH } = widgetGuardrails(kind);
+    const maxH = Math.max(minH, canvasMaxHeight);
+    return Math.max(minH, Math.min(maxH, Math.round(h)));
+  }
+
+  function computeTiledRows(list: DashWidget[]): DashWidget[][] {
+    const rows: DashWidget[][] = [];
+    let current: DashWidget[] = [];
+    let usedCols = 0;
+    for (const w of list) {
+      const span = Math.max(1, Math.min(12, Math.round(w.colSpan)));
+      if (current.length > 0 && usedCols + span > 12) {
+        rows.push(current);
+        current = [w];
+        usedCols = span;
+      } else {
+        current.push(w);
+        usedCols += span;
+      }
+    }
+    if (current.length > 0) rows.push(current);
+    return rows;
+  }
+
+  function getTiledRowBounds(targetId: string): {
+    rowIndex: number;
+    rowCount: number;
+    otherRowsH: number;
+    maxAllowedH: number;
+    minH: number;
+  } {
+    const target = widgets.find((w) => w.id === targetId);
+    const minH = target ? getWidgetMinPx(target).minH : 56;
+    const rows = computeTiledRows(widgets);
+    const rowIndex = rows.findIndex((r) => r.some((w) => w.id === targetId));
+    if (rowIndex < 0) {
+      return {
+        rowIndex: 0,
+        rowCount: Math.max(1, rows.length),
+        otherRowsH: 0,
+        maxAllowedH: Math.max(minH, canvasMaxHeight),
+        minH,
+      };
+    }
+    let otherRowsH = 0;
+    for (let i = 0; i < rows.length; i++) {
+      if (i === rowIndex) continue;
+      otherRowsH += rows[i].reduce((m, w) => Math.max(m, w.heightPx), 0);
+    }
+    otherRowsH += Math.max(0, rows.length - 1) * TILED_GAP_PX;
+    const maxAllowedH = Math.max(minH, canvasMaxHeight - otherRowsH);
+    return { rowIndex, rowCount: rows.length, otherRowsH, maxAllowedH, minH };
+  }
+
+  function fitTiledRowsToCanvas() {
+    if (layoutMode !== "tiled" || widgets.length === 0) return;
+    const rows = computeTiledRows(widgets);
+    const gapsH = Math.max(0, rows.length - 1) * TILED_GAP_PX;
+    const totalH = rows.reduce((sum, r) => sum + r.reduce((m, w) => Math.max(m, w.heightPx), 0), 0) + gapsH;
+    let excess = totalH - canvasMaxHeight;
+    if (excess <= 0) return;
+
+    const patches = new Map<string, number>();
+    let guard = 0;
+    while (excess > 0 && guard < 100) {
+      guard++;
+      let reduced = false;
+      for (let i = 0; i < rows.length && excess > 0; i++) {
+        const row = rows[i];
+        const curRowH = row.reduce((m, w) => Math.max(m, patches.get(w.id) ?? w.heightPx), 0);
+        const flex = row.filter((w) => w.kind === "sheet" || w.kind === "blank");
+        if (flex.length === 0) continue;
+        const rowMinH = row.reduce((m, w) => {
+          const h = patches.get(w.id) ?? w.heightPx;
+          const min = w.kind === "sheet" || w.kind === "blank" ? getWidgetMinPx(w).minH : h;
+          return Math.max(m, min);
+        }, 0);
+        const canCut = curRowH - rowMinH;
+        if (canCut <= 0) continue;
+        const cut = Math.min(excess, canCut);
+        const targetRowH = curRowH - cut;
+        for (const fw of flex) {
+          const fh = patches.get(fw.id) ?? fw.heightPx;
+          if (fh > targetRowH) {
+            patches.set(fw.id, Math.max(getWidgetMinPx(fw).minH, targetRowH));
+          }
+        }
+        excess -= cut;
+        reduced = true;
+      }
+      if (!reduced) break;
+    }
+
+    if (patches.size > 0) {
+      widgets = widgets.map((w) => {
+        const nextH = patches.get(w.id);
+        return nextH !== undefined && nextH !== w.heightPx ? { ...w, heightPx: nextH } : w;
+      });
+    }
+  }
+
+  function clampWidgetHeight(w: DashWidget, h: number): number {
+    const { minH, maxAllowedH } = getTiledRowBounds(w.id);
+    return Math.max(minH, Math.min(maxAllowedH, Math.round(h)));
+  }
+
+  function wouldOverlap(
+    id: string,
+    rect: { x: number; y: number; w: number; h: number },
+    gap = 6
+  ): boolean {
+    for (const other of widgets) {
+      if (other.id === id) continue;
+      const noOverlap =
+        rect.x + rect.w + gap <= other.x ||
+        other.x + other.w + gap <= rect.x ||
+        rect.y + rect.h + gap <= other.y ||
+        other.y + other.h + gap <= rect.y;
+      if (!noOverlap) return true;
+    }
+    return false;
+  }
+
+  function getFloatingBounds(): { w: number; h: number } {
+    const fallbackW = sizeMode !== "auto" ? STAGE_PRESETS[sizeMode].w : 960;
+    const w = Math.max(160, Math.floor(gridEl?.clientWidth || canvasEl?.clientWidth || fallbackW));
+    const h = Math.max(40, Math.floor(gridEl?.clientHeight || canvasMaxHeight));
+    return { w, h };
+  }
+
+  function clampFloatingX(x: number, w: number): number {
+    const bounds = getFloatingBounds();
+    return Math.max(0, Math.min(Math.max(0, bounds.w - w), Math.round(x)));
+  }
+
+  function clampFloatingY(y: number, h: number): number {
+    const bounds = getFloatingBounds();
+    return Math.max(0, Math.min(Math.max(0, bounds.h - h), Math.round(y)));
+  }
+
+  function clampFloatingW(w: number, x: number): number {
+    const bounds = getFloatingBounds();
+    return Math.max(160, Math.min(Math.max(160, bounds.w - x), Math.round(w)));
+  }
+
+  function clampFloatingH(h: number, y: number): number {
+    const bounds = getFloatingBounds();
+    return Math.max(40, Math.min(Math.max(40, bounds.h - y), Math.round(h)));
+  }
+
+  function normalizeLegacyColSpan(kind: DashWidget["kind"], raw: number | undefined): number {
+    if (raw === 1) return clampSpan(kind, 6);
+    if (raw === 2) return clampSpan(kind, 12);
+    if (typeof raw === "number" && Number.isFinite(raw)) return clampSpan(kind, raw);
+    return widgetGuardrails(kind).defaultSpan;
+  }
+
+  function formatSpanLabel(span: number): string {
+    const preset = SPAN_PRESETS.find((p) => p.span === span);
+    return preset ? preset.label : `${span}/12`;
+  }
+
+  // Pointer drag / resize state for Floating & Tiled modes
+  let scrollEl = $state<HTMLDivElement | null>(null);
+  let headerEl = $state<HTMLDivElement | null>(null);
   let canvasEl = $state<HTMLDivElement | null>(null);
+  let gridEl = $state<HTMLDivElement | null>(null);
+  let viewportScrollH = $state(0);
+  let headerBarH = $state(0);
+  let hitLimitId = $state<string | null>(null);
+
+  $effect(() => {
+    const sc = scrollEl;
+    const hd = headerEl;
+    if (!sc || typeof ResizeObserver === "undefined") return;
+    const update = () => {
+      viewportScrollH = sc.clientHeight;
+      headerBarH = hd?.offsetHeight ?? 0;
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(sc);
+    if (hd) ro.observe(hd);
+    return () => ro.disconnect();
+  });
+
+  const canvasMaxHeight = $derived.by(() => {
+    const headerReserve = crossFilter ? (headerBarH > 0 ? headerBarH + 10 : 44) : 0;
+    if (sizeMode !== "auto") {
+      return Math.max(160, Math.floor(STAGE_PRESETS[sizeMode].h - headerReserve));
+    }
+    const padV = fullscreen ? 20 : 24;
+    const avail = viewportScrollH > 0 ? viewportScrollH - padV : 520;
+    return Math.max(160, Math.floor(avail - headerReserve));
+  });
+
+  $effect(() => {
+    void layoutMode;
+    void sizeMode;
+    void canvasMaxHeight;
+    void widgets.length;
+    if (initialized && layoutMode === "tiled") {
+      fitTiledRowsToCanvas();
+    }
+  });
   let activeOp = $state<{
     id: string;
     type: "move" | "resize";
@@ -171,7 +488,31 @@
     origY: number;
     origW: number;
     origH: number;
+    origColSpan: number;
+    origHeightPx: number;
+    colStepPx: number;
   } | null>(null);
+
+  function makeTitleWidget(): DashWidget {
+    return {
+      id: TITLE_WIDGET_ID,
+      kind: "text",
+      text: dashTitle || "Main Dashboard",
+      textStyle: dashTitleStyle ?? {
+        font_size: 16,
+        bold: true,
+        align: "left",
+        color: "#18181B",
+      },
+      showBorder: true,
+      colSpan: 12,
+      heightPx: 56,
+      x: 12,
+      y: 12,
+      w: 560,
+      h: 52,
+    };
+  }
 
   // Initialize widgets once from savedDashboard or existing sheets
   let initialized = false;
@@ -185,7 +526,7 @@
         dashTitle = savedDashboard.title || "Main Dashboard";
         if (savedDashboard.title_style) dashTitleStyle = savedDashboard.title_style;
         if (savedDashboard.bg_color) dashBgColor = savedDashboard.bg_color;
-        widgets = savedDashboard.widgets.map((w) => ({
+        const mapped: DashWidget[] = savedDashboard.widgets.map((w) => ({
           id: w.id,
           kind: w.kind,
           sheetId: w.sheet_id,
@@ -194,26 +535,34 @@
           bgColor: w.bg_color,
           borderColor: w.border_color,
           showBorder: w.show_border,
-          colSpan: w.col_span === 2 ? 2 : 1,
-          heightPx: w.height_px || 320,
+          colSpan: normalizeLegacyColSpan(w.kind, w.col_span),
+          heightPx: clampHeight(w.kind, w.height_px || widgetGuardrails(w.kind).defaultH),
           x: w.x,
           y: w.y,
           w: w.w,
           h: w.h,
         }));
+        if (savedDashboard.show_title && !mapped.some((w) => w.id === TITLE_WIDGET_ID)) {
+          mapped.unshift(makeTitleWidget());
+        }
+        widgets = mapped;
       } else if (sheets.length > 0) {
         initialized = true;
-        widgets = sheets.map((sh, idx) => ({
+        const initial: DashWidget[] = sheets.map((sh, idx) => ({
           id: `w_sh_${sh.id}`,
           kind: "sheet",
           sheetId: sh.id,
-          colSpan: 1,
+          colSpan: 6,
           heightPx: 320,
           x: 16 + (idx % 2) * 480,
           y: 16 + Math.floor(idx / 2) * 320,
           w: 460,
           h: 300,
         }));
+        if (showTitle) {
+          initial.unshift(makeTitleWidget());
+        }
+        widgets = initial;
       }
     }
   });
@@ -375,7 +724,7 @@
       id: `w_sh_${sh.id}_${Date.now()}`,
       kind: "sheet",
       sheetId: sh.id,
-      colSpan: 1,
+      colSpan: 6,
       heightPx: 320,
       x: 24 + (idx % 3) * 32,
       y: 24 + (idx % 3) * 32,
@@ -387,12 +736,13 @@
   }
 
   function addObject(kind: "text" | "divider" | "blank") {
+    const g = widgetGuardrails(kind);
     const w: DashWidget = {
       id: `w_${kind}_${Date.now()}`,
       kind,
       text: kind === "text" ? "Enter title or analysis note..." : undefined,
-      colSpan: kind === "divider" ? 2 : 1,
-      heightPx: kind === "divider" ? 24 : kind === "text" ? 72 : 120,
+      colSpan: g.defaultSpan,
+      heightPx: g.defaultH,
       x: 32,
       y: 32,
       w: kind === "divider" ? 600 : 320,
@@ -402,8 +752,21 @@
     selectedId = w.id;
   }
 
+  function toggleTitle(next: boolean) {
+    showTitle = next;
+    if (next) {
+      if (!widgets.some((w) => w.id === TITLE_WIDGET_ID)) {
+        widgets = [makeTitleWidget(), ...widgets];
+      }
+    } else {
+      widgets = widgets.filter((w) => w.id !== TITLE_WIDGET_ID);
+      if (selectedId === TITLE_WIDGET_ID) selectedId = null;
+    }
+  }
+
   function removeWidget(id: string) {
     widgets = widgets.filter((w) => w.id !== id);
+    if (id === TITLE_WIDGET_ID) showTitle = false;
     if (selectedId === id) selectedId = null;
   }
 
@@ -417,20 +780,68 @@
     widgets = copy;
   }
 
-  function toggleSpan(id: string) {
-    widgets = widgets.map((w) =>
-      w.id === id ? { ...w, colSpan: w.colSpan === 1 ? 2 : 1 } : w
-    );
+  function cycleSpan(id: string) {
+    widgets = widgets.map((w) => {
+      if (w.id !== id) return w;
+      const minSpan = getWidgetMinSpan(w);
+      const validPresets = SPAN_PRESETS.filter((p) => p.span >= minSpan);
+      if (validPresets.length === 0) return { ...w, colSpan: 12 };
+      const nextPreset = validPresets.find((p) => p.span > w.colSpan) ?? validPresets[0];
+      return { ...w, colSpan: clampWidgetSpan(w, nextPreset.span) };
+    });
+  }
+
+  function resetWidgetSize(id: string) {
+    widgets = widgets.map((w) => {
+      if (w.id !== id) return w;
+      const g = widgetGuardrails(w.kind);
+      return {
+        ...w,
+        colSpan: clampWidgetSpan(w, g.defaultSpan),
+        heightPx: clampWidgetHeight(w, g.defaultH),
+      };
+    });
   }
 
   function updateWidget(id: string, patch: Partial<DashWidget>) {
-    widgets = widgets.map((w) => (w.id === id ? { ...w, ...patch } : w));
+    let shouldRefit = false;
+    widgets = widgets.map((w) => {
+      if (w.id !== id) return w;
+      const next: DashWidget = { ...w, ...patch };
+      if (
+        w.kind === "text" &&
+        (patch.text !== undefined || patch.textStyle !== undefined)
+      ) {
+        const { minW, minH } = getWidgetMinPx(next);
+        if (layoutMode === "tiled") {
+          next.heightPx = clampWidgetHeight(next, Math.max(next.heightPx, minH));
+          const neededSpan = clampWidgetSpan(next, next.colSpan);
+          if (neededSpan > next.colSpan) next.colSpan = neededSpan;
+          shouldRefit = true;
+        } else {
+          const bounds = getFloatingBounds();
+          next.h = Math.max(next.h, Math.min(Math.max(40, bounds.h - next.y), minH));
+          next.w = Math.max(next.w, Math.min(Math.max(160, bounds.w - next.x), minW));
+        }
+      }
+      return next;
+    });
+    if (id === TITLE_WIDGET_ID) {
+      if (patch.text !== undefined) dashTitle = patch.text;
+      if (patch.textStyle !== undefined) dashTitleStyle = patch.textStyle;
+    }
+    if (shouldRefit) {
+      fitTiledRowsToCanvas();
+    }
   }
 
   function startOp(e: PointerEvent, w: DashWidget, type: "move" | "resize") {
-    if (layoutMode !== "floating" || e.button !== 0) return;
+    if (e.button !== 0) return;
+    if (type === "move" && layoutMode !== "floating") return;
     e.stopPropagation();
     selectedId = w.id;
+    const gridW = gridEl?.clientWidth ?? canvasEl?.clientWidth ?? 960;
+    const colStepPx = Math.max(20, (gridW + TILED_GAP_PX) / 12);
     activeOp = {
       id: w.id,
       type,
@@ -440,6 +851,9 @@
       origY: w.y,
       origW: w.w,
       origH: w.h,
+      origColSpan: w.colSpan,
+      origHeightPx: w.heightPx,
+      colStepPx,
     };
   }
 
@@ -447,21 +861,71 @@
     if (!activeOp) return;
     const dx = e.clientX - activeOp.startX;
     const dy = e.clientY - activeOp.startY;
+    const target = widgets.find((w) => w.id === activeOp!.id);
+    if (!target) return;
     if (activeOp.type === "move") {
-      updateWidget(activeOp.id, {
-        x: Math.max(0, Math.round(activeOp.origX + dx)),
-        y: Math.max(0, Math.round(activeOp.origY + dy)),
-      });
+      const rawX = Math.round(activeOp.origX + dx);
+      const rawY = Math.round(activeOp.origY + dy);
+      const desiredX = clampFloatingX(rawX, target.w);
+      const desiredY = clampFloatingY(rawY, target.h);
+      let hit = desiredX !== rawX || desiredY !== rawY;
+      let nextX = desiredX;
+      let nextY = desiredY;
+      if (wouldOverlap(target.id, { x: desiredX, y: desiredY, w: target.w, h: target.h })) {
+        hit = true;
+        if (!wouldOverlap(target.id, { x: desiredX, y: target.y, w: target.w, h: target.h })) {
+          nextY = target.y;
+        } else if (!wouldOverlap(target.id, { x: target.x, y: desiredY, w: target.w, h: target.h })) {
+          nextX = target.x;
+        } else {
+          nextX = target.x;
+          nextY = target.y;
+        }
+      }
+      hitLimitId = hit ? target.id : null;
+      updateWidget(activeOp.id, { x: nextX, y: nextY });
+    } else if (layoutMode === "tiled") {
+      const dCols = Math.round(dx / activeOp.colStepPx);
+      const rawSpan = activeOp.origColSpan + dCols;
+      const nextSpan = clampWidgetSpan(target, rawSpan, activeOp.colStepPx);
+      const snappedH = Math.round((activeOp.origHeightPx + dy) / 20) * 20;
+      const nextH = clampWidgetHeight(target, snappedH);
+      const hit = nextSpan !== rawSpan || nextH !== snappedH;
+      hitLimitId = hit ? target.id : null;
+      updateWidget(activeOp.id, { colSpan: nextSpan, heightPx: nextH });
     } else {
-      updateWidget(activeOp.id, {
-        w: Math.max(160, Math.round(activeOp.origW + dx)),
-        h: Math.max(40, Math.round(activeOp.origH + dy)),
-      });
+      const { minW, minH } = getWidgetMinPx(target);
+      const bounds = getFloatingBounds();
+      const maxW = Math.max(160, bounds.w - target.x);
+      const maxH = Math.max(40, bounds.h - target.y);
+      const effMinW = Math.min(minW, maxW);
+      const effMinH = Math.min(minH, maxH);
+      const rawW = Math.round(activeOp.origW + dx);
+      const rawH = Math.round(activeOp.origH + dy);
+      const desiredW = Math.max(effMinW, Math.min(maxW, rawW));
+      const desiredH = Math.max(effMinH, Math.min(maxH, rawH));
+      let hit = desiredW !== rawW || desiredH !== rawH;
+      let nextW = desiredW;
+      let nextH = desiredH;
+      if (wouldOverlap(target.id, { x: target.x, y: target.y, w: desiredW, h: desiredH })) {
+        hit = true;
+        if (!wouldOverlap(target.id, { x: target.x, y: target.y, w: desiredW, h: target.h })) {
+          nextH = target.h;
+        } else if (!wouldOverlap(target.id, { x: target.x, y: target.y, w: target.w, h: desiredH })) {
+          nextW = target.w;
+        } else {
+          nextW = target.w;
+          nextH = target.h;
+        }
+      }
+      hitLimitId = hit ? target.id : null;
+      updateWidget(activeOp.id, { w: nextW, h: nextH });
     }
   }
 
   function onWinUp() {
     activeOp = null;
+    hitLimitId = null;
   }
 
   const canvasStyle = $derived.by(() => {
@@ -477,7 +941,7 @@
   }
 </script>
 
-<svelte:window onpointermove={onWinMove} onpointerup={onWinUp} />
+<svelte:window onpointermove={onWinMove} onpointerup={onWinUp} onpointercancel={onWinUp} />
 
 <div class="dash-root" class:fullscreen>
   <!-- Left Dashboard Sidebar (hidden in Full Screen) -->
@@ -577,7 +1041,11 @@
         </div>
 
         <label class="title-check">
-          <input type="checkbox" bind:checked={showTitle} />
+          <input
+            type="checkbox"
+            checked={showTitle}
+            onchange={(e) => toggleTitle((e.currentTarget as HTMLInputElement).checked)}
+          />
           <span>Show dashboard title</span>
         </label>
 
@@ -654,32 +1122,66 @@
           </section>
 
           {#if layoutMode === "floating"}
+            {@const minPx = getWidgetMinPx(selectedWidget)}
             <section class="side-sec">
               <div class="panel-label">Position & Size (px)</div>
               <div class="pos-grid">
-                <label class="pos-lbl">X <input class="input tabular-nums" type="number" value={selectedWidget.x} oninput={(e) => updateWidget(selectedWidget!.id, { x: Number((e.currentTarget as HTMLInputElement).value) || 0 })} /></label>
-                <label class="pos-lbl">Y <input class="input tabular-nums" type="number" value={selectedWidget.y} oninput={(e) => updateWidget(selectedWidget!.id, { y: Number((e.currentTarget as HTMLInputElement).value) || 0 })} /></label>
-                <label class="pos-lbl">W <input class="input tabular-nums" type="number" value={selectedWidget.w} oninput={(e) => updateWidget(selectedWidget!.id, { w: Math.max(160, Number((e.currentTarget as HTMLInputElement).value) || 160) })} /></label>
-                <label class="pos-lbl">H <input class="input tabular-nums" type="number" value={selectedWidget.h} oninput={(e) => updateWidget(selectedWidget!.id, { h: Math.max(40, Number((e.currentTarget as HTMLInputElement).value) || 40) })} /></label>
+                <label class="pos-lbl">X <input class="input tabular-nums" type="number" min="0" value={selectedWidget.x} oninput={(e) => updateWidget(selectedWidget!.id, { x: clampFloatingX(Number((e.currentTarget as HTMLInputElement).value) || 0, selectedWidget!.w) })} /></label>
+                <label class="pos-lbl">Y <input class="input tabular-nums" type="number" min="0" value={selectedWidget.y} oninput={(e) => updateWidget(selectedWidget!.id, { y: clampFloatingY(Number((e.currentTarget as HTMLInputElement).value) || 0, selectedWidget!.h) })} /></label>
+                <label class="pos-lbl">W <input class="input tabular-nums" type="number" min={minPx.minW} value={selectedWidget.w} onchange={(e) => updateWidget(selectedWidget!.id, { w: Math.max(Math.min(minPx.minW, Math.max(160, getFloatingBounds().w - selectedWidget!.x)), clampFloatingW(Number((e.currentTarget as HTMLInputElement).value) || minPx.minW, selectedWidget!.x)) })} /></label>
+                <label class="pos-lbl">H <input class="input tabular-nums" type="number" min={minPx.minH} value={selectedWidget.h} onchange={(e) => updateWidget(selectedWidget!.id, { h: Math.max(Math.min(minPx.minH, Math.max(40, getFloatingBounds().h - selectedWidget!.y)), clampFloatingH(Number((e.currentTarget as HTMLInputElement).value) || minPx.minH, selectedWidget!.y)) })} /></label>
               </div>
             </section>
           {:else}
+            {@const g = widgetGuardrails(selectedWidget.kind)}
+            {@const minSpan = getWidgetMinSpan(selectedWidget)}
+            {@const minPx = getWidgetMinPx(selectedWidget)}
+            {@const maxTiledH = getTiledRowBounds(selectedWidget.id).maxAllowedH}
             <section class="side-sec">
-              <div class="panel-label">Tiled Size</div>
-              <label class="pos-lbl">
-                Height (px)
-                <input
-                  class="input tabular-nums"
-                  type="number"
-                  min="40"
-                  max="900"
-                  step="20"
-                  value={selectedWidget.heightPx}
-                  oninput={(e) => updateWidget(selectedWidget!.id, { heightPx: Math.max(40, Number((e.currentTarget as HTMLInputElement).value) || 280) })}
-                />
-              </label>
-              <button class="btn" type="button" onclick={() => toggleSpan(selectedWidget!.id)}>
-                Width: {selectedWidget.colSpan === 2 ? "Full (2x)" : "Half (1x)"}
+              <div class="panel-label">Tiled Size (12-col Grid)</div>
+              <div class="span-preset-row" role="group" aria-label="Width presets">
+                {#each SPAN_PRESETS as preset (preset.span)}
+                  <button
+                    class="preset-btn"
+                    class:active={selectedWidget.colSpan === preset.span}
+                    type="button"
+                    disabled={preset.span < minSpan}
+                    aria-pressed={selectedWidget.colSpan === preset.span}
+                    aria-label="Set width to {preset.label} ({preset.span} columns)"
+                    onclick={() => updateWidget(selectedWidget!.id, { colSpan: clampWidgetSpan(selectedWidget!, preset.span) })}
+                  >
+                    {preset.label}
+                  </button>
+                {/each}
+              </div>
+              <div class="pos-grid">
+                <label class="pos-lbl">
+                  Cols ({minSpan}–12)
+                  <input
+                    class="input tabular-nums"
+                    type="number"
+                    min={minSpan}
+                    max="12"
+                    step="1"
+                    value={selectedWidget.colSpan}
+                    onchange={(e) => updateWidget(selectedWidget!.id, { colSpan: clampWidgetSpan(selectedWidget!, Number((e.currentTarget as HTMLInputElement).value) || g.defaultSpan) })}
+                  />
+                </label>
+                <label class="pos-lbl">
+                  Height (px)
+                  <input
+                    class="input tabular-nums"
+                    type="number"
+                    min={minPx.minH}
+                    max={maxTiledH}
+                    step="20"
+                    value={selectedWidget.heightPx}
+                    onchange={(e) => updateWidget(selectedWidget!.id, { heightPx: clampWidgetHeight(selectedWidget!, Number((e.currentTarget as HTMLInputElement).value) || g.defaultH) })}
+                  />
+                </label>
+              </div>
+              <button class="btn" type="button" onclick={() => resetWidgetSize(selectedWidget!.id)}>
+                Reset size
               </button>
             </section>
           {/if}
@@ -737,35 +1239,30 @@
   {/if}
 
   <!-- Main Dashboard Canvas -->
-  <div class="dash-scroll" style="background:{dashBgColor};">
+  <div class="dash-scroll" style="background:{dashBgColor};" bind:this={scrollEl}>
     <div class="dash-stage" style={canvasStyle} bind:this={canvasEl}>
-      {#if showTitle || crossFilter}
-        <div class="dash-header-bar">
-          {#if showTitle}
-            <input
-              class="dash-title-input"
-              type="text"
-              spellcheck="false"
-              style={toCssTextStyle(dashTitleStyle, 16, true)}
-              bind:value={dashTitle}
-              aria-label="Dashboard title"
-              title="Right-click to style title"
-              oncontextmenu={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                styleMenu = { target: "title", x: e.clientX, y: e.clientY };
-              }}
-            />
-          {:else}
-            <span></span>
-          {/if}
+      {#if crossFilter}
+        <div class="dash-header-bar" bind:this={headerEl}>
+          <span class="cf-chip">
+            Filter: <strong>{crossFilter.field}</strong> = {crossFilter.value}
+          </span>
+          <button
+            class="act-btn"
+            type="button"
+            aria-label="Clear cross-filter"
+            onclick={() => onCrossFilter(null)}
+          >
+            Clear
+          </button>
         </div>
       {/if}
 
       <div
+        bind:this={gridEl}
         class="dash-canvas"
         class:floating={layoutMode === "floating"}
         class:tiled={layoutMode === "tiled"}
+        style={!fullscreen ? `height:${canvasMaxHeight}px;max-height:${canvasMaxHeight}px;` : undefined}
         role="presentation"
         onclick={(e) => {
           if (e.target === e.currentTarget && crossFilter) {
@@ -778,12 +1275,12 @@
           <article
             class="dash-card"
             class:selected={!fullscreen && selectedId === w.id}
-            class:wide={layoutMode === "tiled" && w.colSpan === 2}
+            class:at-limit={!fullscreen && hitLimitId === w.id}
             class:is-divider={w.kind === "divider"}
             style={`${
               layoutMode === "floating"
                 ? `left:${w.x}px; top:${w.y}px; width:${w.w}px; height:${w.h}px;`
-                : `height:${w.heightPx}px;`
+                : `grid-column: span ${w.colSpan}; height:${w.heightPx}px;`
             }${w.bgColor ? `background:${w.bgColor};` : ""}${
               w.showBorder === false
                 ? "border-color:transparent;"
@@ -808,16 +1305,24 @@
                 <button class="card-name" type="button" onclick={() => onOpenSheet(sh.id)}>
                   {sh.name}
                 </button>
+              {:else if w.id === TITLE_WIDGET_ID}
+                <span class="card-obj-label">Title</span>
               {:else}
                 <span class="card-obj-label">{w.kind}</span>
               {/if}
 
               <div class="card-actions">
                 {#if layoutMode === "tiled"}
-                  <button class="act-btn" type="button" title="Move up/left" onclick={() => moveTiled(w.id, -1)}>←</button>
-                  <button class="act-btn" type="button" title="Move down/right" onclick={() => moveTiled(w.id, 1)}>→</button>
-                  <button class="act-btn" type="button" title="Toggle width 1x / 2x" onclick={() => toggleSpan(w.id)}>
-                    {w.colSpan === 2 ? "1x" : "2x"}
+                  <button class="act-btn" type="button" title="Move up/left" aria-label="Move widget up or left" onclick={() => moveTiled(w.id, -1)}>←</button>
+                  <button class="act-btn" type="button" title="Move down/right" aria-label="Move widget down or right" onclick={() => moveTiled(w.id, 1)}>→</button>
+                  <button
+                    class="act-btn"
+                    type="button"
+                    title="Cycle width (1/3, 1/2, 2/3, Full)"
+                    aria-label="Widget width {formatSpanLabel(w.colSpan)}, click to cycle"
+                    onclick={() => cycleSpan(w.id)}
+                  >
+                    {formatSpanLabel(w.colSpan)}
                   </button>
                 {/if}
                 <button class="act-btn act-del" type="button" title="Remove widget" onclick={() => removeWidget(w.id)}>×</button>
@@ -875,15 +1380,36 @@
               {/if}
             </div>
 
-            {#if layoutMode === "floating" && !fullscreen}
+            {#if !fullscreen}
+              {@const minSpan = getWidgetMinSpan(w)}
+              {@const minPx = getWidgetMinPx(w)}
               <div
                 class="resize-handle"
                 role="slider"
-                aria-label="Resize widget"
-                aria-valuenow={w.w}
-                tabindex="-1"
-                title="Drag to resize"
+                aria-label={layoutMode === "tiled" ? "Resize widget width and height" : "Resize widget"}
+                aria-valuemin={layoutMode === "tiled" ? minSpan : minPx.minW}
+                aria-valuemax={layoutMode === "tiled" ? 12 : 2400}
+                aria-valuenow={layoutMode === "tiled" ? w.colSpan : w.w}
+                aria-valuetext={layoutMode === "tiled" ? `${formatSpanLabel(w.colSpan)}, ${w.heightPx}px` : `${w.w}px`}
+                tabindex="0"
+                title={layoutMode === "tiled" ? "Drag to resize (snaps to 12-col grid and 20px height)" : "Drag to resize"}
                 onpointerdown={(e) => startOp(e, w, "resize")}
+                onkeydown={(e) => {
+                  if (layoutMode !== "tiled") return;
+                  if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    updateWidget(w.id, { colSpan: clampWidgetSpan(w, w.colSpan + 1) });
+                  } else if (e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    updateWidget(w.id, { colSpan: clampWidgetSpan(w, w.colSpan - 1) });
+                  } else if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    updateWidget(w.id, { heightPx: clampWidgetHeight(w, w.heightPx + 20) });
+                  } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    updateWidget(w.id, { heightPx: clampWidgetHeight(w, w.heightPx - 20) });
+                  }
+                }}
               ></div>
             {/if}
           </article>
@@ -1156,18 +1682,9 @@
     background: var(--bg-surface);
   }
 
-  .dash-title-input {
-    flex: 1;
-    min-width: 0;
-    border: none;
-    background: transparent;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--text-primary);
-  }
-
-  .dash-title-input:focus {
-    outline: none;
+  .cf-chip {
+    font-size: 11.5px;
+    color: var(--text-secondary);
   }
 
   .gf-stack {
@@ -1205,22 +1722,59 @@
     border-color: var(--accent);
   }
 
+  .span-preset-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .preset-btn {
+    height: 26px;
+    padding: 0 2px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .preset-btn:hover:not(:disabled) {
+    background: var(--bg-surface-subtle);
+    color: var(--text-primary);
+  }
+
+  .preset-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--text-inverse);
+  }
+
+  .preset-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
   .dash-canvas.tiled {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 10px;
     align-content: start;
+    overflow: hidden;
   }
 
   .dash-canvas.floating {
     position: relative;
-    min-height: 700px;
+    min-height: 0;
+    overflow: hidden;
     border-radius: var(--radius-md);
     border: 1px dashed var(--border-default);
     background: var(--bg-surface);
   }
 
   .dash-card {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -1238,6 +1792,10 @@
 
   .dash-card.selected {
     border-color: var(--accent);
+  }
+
+  .dash-card.at-limit {
+    border-color: var(--status-warning) !important;
   }
 
   .dash-root.fullscreen .dash-scroll {
@@ -1259,10 +1817,6 @@
   .dash-root.fullscreen .dash-canvas.tiled .dash-card {
     height: 100% !important;
     min-height: 0;
-  }
-
-  .dash-card.wide {
-    grid-column: span 2;
   }
 
   .card-hdr {
@@ -1363,8 +1917,9 @@
     resize: none;
   }
 
-  .text-obj:focus {
-    outline: none;
+  .text-obj:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
   }
 
   .divider-line {
@@ -1388,5 +1943,10 @@
     cursor: nwse-resize;
     border-right: 2px solid var(--border-strong);
     border-bottom: 2px solid var(--border-strong);
+  }
+
+  .resize-handle:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
   }
 </style>

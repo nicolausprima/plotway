@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { createJoinDataset, formatIpcError } from "../../lib/ipc";
   import type { DatasetMeta, JoinKind, ProjectJoinDef } from "../../lib/types";
 
@@ -18,6 +19,19 @@
   let name = $state("");
   let error = $state<string | null>(null);
   let busy = $state(false);
+  let dialogEl = $state<HTMLDivElement | null>(null);
+
+  onMount(() => {
+    dialogEl?.focus();
+    const handleKeydown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeydown);
+    return () => window.removeEventListener("keydown", handleKeydown);
+  });
 
   $effect(() => {
     if (!leftId && datasets[0]) leftId = datasets[0].id;
@@ -89,15 +103,14 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={onClose}>
+<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>
   <div
     class="modal"
     role="dialog"
     aria-modal="true"
     aria-label="Join Dataset"
     tabindex="-1"
-    onclick={(e) => e.stopPropagation()}
-    onkeydown={(e) => e.key === "Escape" && onClose()}
+    bind:this={dialogEl}
   >
     <div class="modal-header">
       <h3>Join Datasets</h3>
