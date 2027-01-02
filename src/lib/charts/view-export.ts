@@ -912,7 +912,7 @@ function csvEscape(value: CellValue): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "boolean") return value ? "true" : "false";
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
-  const safe = /^[=+\-@]/.test(value) ? `'${value}` : value;
+  const safe = /^[\s\x00-\x1f]*[=+\-@|]/.test(value) ? `'${value}` : value;
   if (/[",\r\n]/.test(safe)) {
     return `"${safe.replace(/"/g, '""')}"`;
   }

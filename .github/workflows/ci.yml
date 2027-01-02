@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -42,6 +44,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -64,13 +68,13 @@ jobs:
           workspaces: ". -> target"
 
       - name: Check Rust workspace and tests
-        run: cargo check --workspace --tests
+        run: cargo check --locked --workspace --tests
 
       - name: Run tabrust-core unit tests
-        run: cargo test -p tabrust-core --lib
+        run: cargo test --locked -p tabrust-core --lib
 
       - name: Run tabrust-connectors unit and SQLite integration tests
-        run: cargo test -p tabrust-connectors --features "excel sqlite postgres mysql" --lib --test sqlite_integration
+        run: cargo test --locked -p tabrust-connectors --features "excel sqlite postgres mysql" --lib --test sqlite_integration
 
       - name: Run tabrust-mcp unit tests
-        run: cargo test -p tabrust-mcp --bin plotway-mcp
+        run: cargo test --locked -p tabrust-mcp --bin plotway-mcp

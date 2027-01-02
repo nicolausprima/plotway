@@ -321,6 +321,14 @@ export async function pickDirectory(): Promise<string | null> {
 
 export async function openExternalUrl(url: string): Promise<void> {
   if (!isTauri()) {
+    const lower = url.toLowerCase();
+    const safe =
+      url.startsWith("https://github.com/nicolausprima/plotway/") &&
+      !lower.includes("..") &&
+      !lower.includes("%2e") &&
+      !lower.includes("%2f") &&
+      !url.includes("\\");
+    if (!safe) return;
     window.open(url, "_blank", "noopener,noreferrer");
     return;
   }

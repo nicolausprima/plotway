@@ -145,8 +145,17 @@ pub fn save_project(path: String, mut project: ProjectFile) -> Result<(), IpcErr
     Ok(())
 }
 
+const MAX_PROJECT_BYTES: u64 = 32 * 1024 * 1024;
+
 #[tauri::command]
 pub fn load_project(path: String) -> Result<ProjectFile, IpcError> {
+    let meta = fs::metadata(&path)
+        .map_err(|e| IpcError::from(CoreError::io("Failed to inspect .plotway file.", Some(e.to_string()))))?;
+    if meta.len() > MAX_PROJECT_BYTES {
+        return Err(IpcError::from(CoreError::validation(
+            "Project file exceeds maximum allowed size (32 MiB).",
+        )));
+    }
     let raw = fs::read_to_string(&path)
         .map_err(|e| IpcError::from(CoreError::io("Failed to read .plotway file.", Some(e.to_string()))))?;
     let clean = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
@@ -172,6 +181,13 @@ pub fn load_autosave(app: AppHandle) -> Result<Option<ProjectFile>, IpcError> {
     let target = autosave_path(&app).map_err(IpcError::from)?;
     if !target.exists() {
         return Ok(None);
+    }
+    let meta = fs::metadata(&target)
+        .map_err(|e| IpcError::from(CoreError::io("Failed to inspect autosave file.", Some(e.to_string()))))?;
+    if meta.len() > MAX_PROJECT_BYTES {
+        return Err(IpcError::from(CoreError::validation(
+            "Autosave file exceeds maximum allowed size (32 MiB).",
+        )));
     }
     let raw = fs::read_to_string(&target)
         .map_err(|e| IpcError::from(CoreError::io("Failed to read autosave file.", Some(e.to_string()))))?;

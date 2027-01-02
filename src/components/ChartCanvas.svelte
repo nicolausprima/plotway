@@ -58,6 +58,24 @@
   }: Props = $props();
   let titleStyleMenu = $state<{ x: number; y: number } | null>(null);
 
+  const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+  function sanitizeHexColor(raw?: string): string | null {
+    if (!raw) return null;
+    const trimmed = raw.trim();
+    if (trimmed === "transparent") return "transparent";
+    return HEX_COLOR_RE.test(trimmed) ? trimmed : null;
+  }
+
+  function sanitizeAlign(raw?: string): "left" | "center" | "right" {
+    return raw === "center" || raw === "right" ? raw : "left";
+  }
+
+  function sanitizeFontSize(raw: number | undefined, fallback: number): number {
+    if (typeof raw !== "number" || !Number.isFinite(raw)) return fallback;
+    return Math.max(8, Math.min(96, raw));
+  }
+
   const titleCss = $derived.by(() => {
     const s = spec.options?.title_style;
     const family =
@@ -66,11 +84,11 @@
         : s?.font_family === "mono"
           ? "var(--font-mono)"
           : "var(--font-sans)";
-    const size = s?.font_size ?? 14;
+    const size = sanitizeFontSize(s?.font_size, 14);
     const weight = (s?.bold ?? true) ? 600 : 400;
     const italic = s?.italic ? "italic" : "normal";
-    const color = s?.color ?? "var(--text-primary)";
-    const align = s?.align ?? "left";
+    const color = sanitizeHexColor(s?.color) ?? "var(--text-primary)";
+    const align = sanitizeAlign(s?.align);
     return `font-family:${family};font-size:${size}px;font-weight:${weight};font-style:${italic};color:${color};text-align:${align};`;
   });
   let chartEl = $state<HTMLDivElement | null>(null);
@@ -83,7 +101,7 @@
   const isTable = $derived(result?.effective_chart === "table" || (spec.chart_type === "table" && !!tablePage));
   const isPivot = $derived(spec.chart_type === "pivot" || result?.effective_chart === "pivot");
   const isKpi = $derived(result?.effective_chart === "kpi");
-  const frameBg = $derived(spec.options?.background_color || "");
+  const frameBg = $derived(sanitizeHexColor(spec.options?.background_color) ?? "");
 
   function metricDisplayName(colName: string): string {
     return spec.options?.metric_labels?.[colName]?.trim() || colName;

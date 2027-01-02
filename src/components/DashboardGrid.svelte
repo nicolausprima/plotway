@@ -69,6 +69,7 @@
   let dashTitle = $state("Main Dashboard");
   let dashTitleStyle = $state<TextStyle>({ font_size: 16, bold: true, align: "left", color: "#18181B" });
   let dashBgColor = $state("#F7F7F8");
+  const safeDashBg = $derived(sanitizeHexColor(dashBgColor));
   let globalFilterField = $state("");
   let globalFilterValue = $state("");
   let globalFilterOptions = $state<string[]>([]);
@@ -141,6 +142,24 @@
 
   const bgSwatches = ["#FFFFFF", "#F7F7F8", "#EFF6FF", "#F0FDF4", "#FEFCE8", "#18181B"];
 
+  const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+  function sanitizeHexColor(raw?: string): string | null {
+    if (!raw) return null;
+    const trimmed = raw.trim();
+    if (trimmed === "transparent") return "transparent";
+    return HEX_COLOR_RE.test(trimmed) ? trimmed : null;
+  }
+
+  function sanitizeAlign(raw?: string): "left" | "center" | "right" {
+    return raw === "center" || raw === "right" ? raw : "left";
+  }
+
+  function sanitizeFontSize(raw: number | undefined, fallback: number): number {
+    if (typeof raw !== "number" || !Number.isFinite(raw)) return fallback;
+    return Math.max(8, Math.min(96, raw));
+  }
+
   function toCssTextStyle(s?: TextStyle, fallbackSize = 14, fallbackBold = false): string {
     const family =
       s?.font_family === "serif"
@@ -148,11 +167,11 @@
         : s?.font_family === "mono"
           ? "var(--font-mono)"
           : "var(--font-sans)";
-    const size = s?.font_size ?? fallbackSize;
+    const size = sanitizeFontSize(s?.font_size, fallbackSize);
     const weight = (s?.bold ?? fallbackBold) ? 600 : 400;
     const style = s?.italic ? "italic" : "normal";
-    const color = s?.color ?? "var(--text-primary)";
-    const align = s?.align ?? "left";
+    const color = sanitizeHexColor(s?.color) ?? "var(--text-primary)";
+    const align = sanitizeAlign(s?.align);
     return `font-family:${family};font-size:${size}px;font-weight:${weight};font-style:${style};color:${color};text-align:${align};`;
   }
   const DASH_TABLE_PAGE_SIZE = 50;
@@ -1239,7 +1258,7 @@
   {/if}
 
   <!-- Main Dashboard Canvas -->
-  <div class="dash-scroll" style="background:{dashBgColor};" bind:this={scrollEl}>
+  <div class="dash-scroll" style={safeDashBg ? `background:${safeDashBg};` : ""} bind:this={scrollEl}>
     <div class="dash-stage" style={canvasStyle} bind:this={canvasEl}>
       {#if crossFilter}
         <div class="dash-header-bar" bind:this={headerEl}>
@@ -1272,6 +1291,8 @@
       >
         {#each widgets as w (w.id)}
           {@const sh = w.kind === "sheet" ? getSheet(w.sheetId) : null}
+          {@const safeBg = sanitizeHexColor(w.bgColor)}
+          {@const safeBorder = sanitizeHexColor(w.borderColor)}
           <article
             class="dash-card"
             class:selected={!fullscreen && selectedId === w.id}
@@ -1281,11 +1302,11 @@
               layoutMode === "floating"
                 ? `left:${w.x}px; top:${w.y}px; width:${w.w}px; height:${w.h}px;`
                 : `grid-column: span ${w.colSpan}; height:${w.heightPx}px;`
-            }${w.bgColor ? `background:${w.bgColor};` : ""}${
+            }${safeBg ? `background:${safeBg};` : ""}${
               w.showBorder === false
                 ? "border-color:transparent;"
-                : w.borderColor
-                  ? `border-color:${w.borderColor};`
+                : safeBorder
+                  ? `border-color:${safeBorder};`
                   : ""
             }`}
             onpointerdown={() => {

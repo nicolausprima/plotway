@@ -1114,23 +1114,45 @@
     const nextCsvOptions: Record<string, CsvImportOptions> = {};
     const warnings: string[] = [];
 
+    const dbRefsToLoad = proj.datasets.filter((ref) => {
+      const fmt = (ref.driver || ref.format || "").toLowerCase();
+      if (fmt === "sqlite") return Boolean(ref.query);
+      if (fmt === "postgres" || fmt === "mysql") {
+        return !ref.path.includes("***") && Boolean(ref.query);
+      }
+      return false;
+    });
+    let allowDbConnections = true;
+    if (dbRefsToLoad.length > 0) {
+      const targets = dbRefsToLoad
+        .map((r) => `- ${(r.driver || r.format || "db").toUpperCase()}: ${r.path}`)
+        .join("\n");
+      allowDbConnections = await requestConfirm(
+        "Run Saved Database Queries?",
+        `This project wants to connect and run saved queries on:\n${targets}\n\nAllow running these queries?`
+      );
+      if (!allowDbConnections) {
+        warnings.push("Database dataset(s) skipped by user confirmation.");
+      }
+    }
+
     for (const ref of proj.datasets) {
       const fmt = (ref.driver || ref.format || "").toLowerCase();
       try {
         if (fmt === "sqlite") {
-          if (ref.query) {
+          if (!ref.query) {
+            warnings.push("SQLite dataset skipped (saved query missing): reconnect via Database modal.");
+          } else if (allowDbConnections) {
             const meta = await loadDbQuery("sqlite", ref.path, ref.query);
             idMap.set(ref.id, meta.id);
             loaded.push(meta);
             nextQueries[meta.id] = ref.query;
-          } else {
-            warnings.push("SQLite dataset skipped (saved query missing): reconnect via Database modal.");
           }
         } else if (fmt === "postgres" || fmt === "mysql") {
           if (ref.path.includes("***") || !ref.query) {
             const reason = !ref.query ? "saved query missing" : "password redacted";
             warnings.push(`DB dataset (${fmt}) skipped (${reason}): reconnect via Database modal.`);
-          } else {
+          } else if (allowDbConnections) {
             const meta = await loadDbQuery(fmt, ref.path, ref.query);
             idMap.set(ref.id, meta.id);
             loaded.push(meta);
@@ -1973,6 +1995,14 @@
                   onclick={async () => {
                     const p = pendingAiProjectPath ?? agentLive?.active_project_path;
                     if (!p) return;
+                    if (!p.toLowerCase().endsWith(".plotway")) {
+                      queryError = {
+                        message: "Blocked invalid AI project path",
+                        detail: "Only .plotway project files can be opened from AI live state.",
+                      };
+                      showAgentLog = false;
+                      return;
+                    }
                     const hasActiveWorkspace =
                       datasets.length > 0 ||
                       sheets.some(
@@ -1981,13 +2011,13 @@
                           s.spec.rows.length > 0 ||
                           !!s.spec.marks.color
                       );
-                    if (hasActiveWorkspace) {
-                      const confirmed = await requestConfirm(
-                        "Replace Workspace",
-                        "Load the AI project and replace the current workspace?"
-                      );
-                      if (!confirmed) return;
-                    }
+                    const confirmed = await requestConfirm(
+                      hasActiveWorkspace ? "Replace Workspace?" : "Open AI Project?",
+                      hasActiveWorkspace
+                        ? `Load this AI project and replace the current workspace?\n\n${p}`
+                        : `Load this AI project?\n\n${p}`
+                    );
+                    if (!confirmed) return;
                     showAgentLog = false;
                     try {
                       const proj = await loadProject(p);

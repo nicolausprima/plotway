@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -37,7 +39,7 @@ jobs:
       - name: Build built-in plotway-mcp sidecar binary
         shell: pwsh
         run: |
-          cargo build --release -p tabrust-mcp --bin plotway-mcp
+          cargo build --locked --release -p tabrust-mcp --bin plotway-mcp
           New-Item -ItemType Directory -Force -Path "src-tauri/bin" | Out-Null
           Copy-Item "target/release/plotway-mcp.exe" "src-tauri/bin/plotway-mcp.exe" -Force
           '{"bundle":{"resources":["bin/plotway-mcp.exe"]}}' | Set-Content -Encoding utf8 "src-tauri/tauri.release.json"

@@ -101,6 +101,14 @@ impl SqlDialect {
     fn allows_hash_comment(self) -> bool {
         matches!(self, Self::Mysql)
     }
+
+    fn allows_nested_block_comments(self) -> bool {
+        matches!(self, Self::Postgres)
+    }
+
+    fn allows_escape_string_literal(self) -> bool {
+        matches!(self, Self::Postgres | Self::Generic)
+    }
 }
 
 /// Lightweight SQL tokenizer that skips whitespace, comments, string literals,
@@ -137,7 +145,7 @@ fn tokenize_sql(sql: &str, dialect: SqlDialect) -> Result<Vec<SqlToken<'_>>, Cor
             continue;
         }
 
-        // Block comment: /* ... */ (supports nesting).
+        // Block comment: /* ... */ (nesting only for PostgreSQL dialect).
         // Reject MySQL executable comments /*! ... */ in all dialects.
         if b == b'/' && bytes.get(i + 1) == Some(&b'*') {
             if bytes.get(i + 2) == Some(&b'!') {
@@ -148,7 +156,10 @@ fn tokenize_sql(sql: &str, dialect: SqlDialect) -> Result<Vec<SqlToken<'_>>, Cor
             i += 2;
             let mut depth = 1usize;
             while i < len && depth > 0 {
-                if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') {
+                if dialect.allows_nested_block_comments()
+                    && bytes[i] == b'/'
+                    && bytes.get(i + 1) == Some(&b'*')
+                {
                     depth += 1;
                     i += 2;
                 } else if bytes[i] == b'*' && bytes.get(i + 1) == Some(&b'/') {
@@ -163,6 +174,42 @@ fn tokenize_sql(sql: &str, dialect: SqlDialect) -> Result<Vec<SqlToken<'_>>, Cor
                     "Unterminated block comment in SQL query.",
                 ));
             }
+            continue;
+        }
+
+        // PostgreSQL escape string literal: E'...' or e'...' with backslash and '' escapes.
+        if (b == b'E' || b == b'e')
+            && bytes.get(i + 1) == Some(&b'\'')
+            && dialect.allows_escape_string_literal()
+        {
+            i += 2;
+            let mut closed = false;
+            while i < len {
+                let c = bytes[i];
+                if c == b'\\' {
+                    if i + 1 < len {
+                        i += 2;
+                    } else {
+                        i += 1;
+                    }
+                } else if c == b'\'' {
+                    if bytes.get(i + 1) == Some(&b'\'') {
+                        i += 2;
+                    } else {
+                        i += 1;
+                        closed = true;
+                        break;
+                    }
+                } else {
+                    i += 1;
+                }
+            }
+            if !closed {
+                return Err(CoreError::validation(
+                    "Unterminated string literal in SQL query.",
+                ));
+            }
+            tokens.push(SqlToken::Other);
             continue;
         }
 
@@ -385,12 +432,16 @@ pub fn enabled_db_drivers() -> Vec<&'static str> {
     out
 }
 
+fn is_secret_param(key: &str) -> bool {
+    key.eq_ignore_ascii_case("password") || key.eq_ignore_ascii_case("sslpassword")
+}
+
 fn sanitize_url_query(query: &str) -> String {
     query
         .split('&')
         .map(|part| {
             if let Some((k, _)) = part.split_once('=') {
-                if k.eq_ignore_ascii_case("password") {
+                if is_secret_param(k) {
                     return format!("{k}=***");
                 }
             }
@@ -472,7 +523,7 @@ fn sanitize_kv_dsn(input: &str) -> String {
             }
         }
 
-        if key.eq_ignore_ascii_case("password") {
+        if is_secret_param(key) {
             out.push_str("***");
         } else {
             out.push_str(&input[val_start..val_end]);
@@ -657,6 +708,41 @@ mod tests {
     }
 
     #[test]
+    fn sanitize_redacts_sslpassword() {
+        let url = sanitize_connection_url(
+            "postgres://alice@localhost:5432/analytics?sslmode=disable&sslpassword=keypass#frag",
+        );
+        assert_eq!(
+            url,
+            "postgres://alice@localhost:5432/analytics?sslmode=disable&sslpassword=***#frag"
+        );
+
+        let url_mixed = sanitize_connection_url(
+            "postgres://localhost:5432/analytics?SSLPassword=secret",
+        );
+        assert_eq!(
+            url_mixed,
+            "postgres://localhost:5432/analytics?SSLPassword=***"
+        );
+
+        let dsn = sanitize_connection_url(
+            "host=localhost user=alice sslpassword = 'key pass' dbname=analytics",
+        );
+        assert_eq!(
+            dsn,
+            "host=localhost user=alice sslpassword = *** dbname=analytics"
+        );
+
+        let dsn_double = sanitize_connection_url(
+            r#"host=localhost SSLPASSWORD="secret value" dbname=analytics"#,
+        );
+        assert_eq!(
+            dsn_double,
+            "host=localhost SSLPASSWORD=*** dbname=analytics"
+        );
+    }
+
+    #[test]
     fn sanitize_keeps_sqlite_path() {
         let path = r"C:\data\analytics.db";
         assert_eq!(sanitize_connection_url(path), path);
@@ -679,7 +765,7 @@ mod tests {
         assert!(validate_readonly_sql("SELECT * FROM orders").is_ok());
         assert!(validate_readonly_sql("WITH cte AS (SELECT 1 AS a) SELECT a FROM cte").is_ok());
         assert!(validate_readonly_sql("  -- leading comment\nSELECT 1").is_ok());
-        assert!(validate_readonly_sql("/* block /* nested */ comment */ SELECT 1").is_ok());
+        assert!(validate_readonly_sql_for_dialect("/* block /* nested */ comment */ SELECT 1", SqlDialect::Postgres).is_ok());
         assert!(validate_readonly_sql("(SELECT 1)").is_ok());
         assert!(validate_readonly_sql("/* c */ ((SELECT 1) UNION (SELECT 2))").is_ok());
         assert!(validate_readonly_sql("SELECT 1;").is_ok());
@@ -772,7 +858,7 @@ mod tests {
         assert!(validate_readonly_sql("SELECT $$unterminated").is_err());
         assert!(validate_readonly_sql("SELECT $tag$unterminated").is_err());
         assert!(validate_readonly_sql("SELECT /* unterminated").is_err());
-        assert!(validate_readonly_sql("SELECT /* outer /* inner */").is_err());
+        assert!(validate_readonly_sql_for_dialect("SELECT /* outer /* inner */", SqlDialect::Postgres).is_err());
     }
 
     #[test]
@@ -830,5 +916,25 @@ mod tests {
                 "expected leading executable comment rejection for {dialect:?}"
             );
         }
+
+        // Nested block comments are only supported in PostgreSQL.
+        assert!(validate_readonly_sql_for_dialect("SELECT /* /* */ DELETE FROM users */ 1", SqlDialect::Postgres).is_ok());
+        assert!(validate_readonly_sql_for_dialect("SELECT /* /* */ DELETE FROM users */ 1", SqlDialect::Sqlite).is_err());
+        assert!(validate_readonly_sql_for_dialect("SELECT /* /* */ DELETE FROM users */ 1", SqlDialect::Mysql).is_err());
+        assert!(validate_readonly_sql_for_dialect("SELECT /* /* */ DELETE FROM users */ 1", SqlDialect::Generic).is_err());
+
+        // Without nesting, first */ closes the comment in SQLite/MySQL/Generic.
+        assert!(validate_readonly_sql_for_dialect("SELECT /* outer /* inner */ 1", SqlDialect::Sqlite).is_ok());
+        assert!(validate_readonly_sql_for_dialect("SELECT /* outer /* inner */ 1", SqlDialect::Mysql).is_ok());
+        assert!(validate_readonly_sql_for_dialect("SELECT /* outer /* inner */ 1", SqlDialect::Generic).is_ok());
+
+        // PostgreSQL E'...' / e'...' escape string literals.
+        assert!(validate_readonly_sql_for_dialect(r"SELECT E'it\'s ok' AS s", SqlDialect::Postgres).is_ok());
+        assert!(validate_readonly_sql_for_dialect(r"SELECT e'ok \\' AS s", SqlDialect::Postgres).is_ok());
+        assert!(validate_readonly_sql_for_dialect(r"SELECT E'it\'s ok' AS s", SqlDialect::Generic).is_ok());
+        assert!(validate_readonly_sql_for_dialect(r"SELECT E'a\' AS s; DELETE FROM users", SqlDialect::Postgres).is_err());
+        assert!(validate_readonly_sql_for_dialect(r"SELECT E'a\\'; DELETE FROM users", SqlDialect::Postgres).is_err());
+        assert!(validate_readonly_sql_for_dialect(r"SELECT E'a\' AS s", SqlDialect::Postgres).is_err());
+        assert!(validate_readonly_sql_for_dialect(r"SELECT E'a\' AS s", SqlDialect::Generic).is_err());
     }
 }
