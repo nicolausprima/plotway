@@ -1326,3 +1326,35 @@ html, body, .pw-page {
     flex-wrap: wrap;
   }
 }
+
+/* Giant fading footer wordmark */
+.pw-footer {
+  overflow: hidden;
+}
+
+.pw-footer-wordmark {
+  display: block;
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 12px 16px 0;
+  box-sizing: border-box;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-display);
+  font-size: clamp(68px, 20vw, 240px);
+  line-height: 0.82;
+  letter-spacing: -0.045em;
+  background: linear-gradient(
+    180deg,
+    rgba(23, 23, 26, 0.24) 0%,
+    rgba(23, 23, 26, 0.1) 58%,
+    rgba(23, 23, 26, 0) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  user-select: none;
+  pointer-events: none;
+  transform: translateY(10%);
+}
