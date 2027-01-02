@@ -12,8 +12,8 @@
     <a href="https://github.com/nicolausprima/plotway/releases/download/v0.5.0/Plotway_0.5.0_x64-setup.exe">
       <img src="https://img.shields.io/badge/Download%20for%20Windows-v0.5.0%20(x64)-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Download Plotway for Windows" />
     </a>
-    <a href="https://plotway.vercel.app/">
-      <img src="https://img.shields.io/badge/Website-plotway.vercel.app-16A34A?style=for-the-badge" alt="Visit Plotway Website" />
+    <a href="https://plotway.indo.dev/">
+      <img src="https://img.shields.io/badge/Website-plotway.indo.dev-16A34A?style=for-the-badge" alt="Visit Plotway Website" />
     </a>
     <a href="https://github.com/nicolausprima/plotway/releases">
       <img src="https://img.shields.io/badge/Releases-All%20Versions-18181B?style=for-the-badge&logo=github&logoColor=white" alt="All Releases" />
