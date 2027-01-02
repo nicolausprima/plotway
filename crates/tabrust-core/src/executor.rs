@@ -310,8 +310,16 @@ pub fn get_field_values(
     Ok(out)
 }
 
+fn needs_csv_formula_prefix(s: &str) -> bool {
+    if s.starts_with(['=', '+', '-', '@', '|', '\t', '\r', '\n']) {
+        return true;
+    }
+    let trimmed = s.trim_start_matches(|c: char| c.is_ascii_whitespace() || c.is_ascii_control());
+    trimmed.starts_with(['=', '+', '-', '@', '|'])
+}
+
 fn sanitize_csv_cell(s: &str) -> Cow<'_, str> {
-    if s.starts_with(['=', '+', '-', '@']) {
+    if needs_csv_formula_prefix(s) {
         Cow::Owned(format!("'{s}"))
     } else {
         Cow::Borrowed(s)
@@ -343,6 +351,23 @@ fn sanitize_csv_formulas(df: &mut DataFrame) -> Result<(), CoreError> {
         new_series.rename(name.into());
         df.replace_column(idx, new_series)
             .map_err(|e| CoreError::io("Failed to sanitize CSV column.", Some(e.to_string())))?;
+    }
+    let header_renames: Vec<(String, String)> = df
+        .get_columns()
+        .iter()
+        .filter_map(|c| {
+            let name = c.name().as_str();
+            if needs_csv_formula_prefix(name) {
+                Some((name.to_string(), format!("'{name}")))
+            } else {
+                None
+            }
+        })
+        .collect();
+    for (old, new) in header_renames {
+        df.rename(&old, new.into()).map_err(|e| {
+            CoreError::io("Failed to sanitize CSV column header.", Some(e.to_string()))
+        })?;
     }
     Ok(())
 }
@@ -491,5 +516,26 @@ mod tests {
             .into_no_null_iter()
             .collect();
         assert_eq!(amounts, vec![-42.5, 10.0, 0.0, -0.1, 5.5]);
+    }
+
+    #[test]
+    fn sanitize_csv_formulas_handles_headers_pipes_and_whitespace() {
+        let mut df = df![
+            "=hdr" => ["  =SUM(A1)", "\t+1", "|cmd", "\r-2", "ok"],
+            "val" => [1_i64, 2, 3, 4, 5]
+        ]
+        .expect("build df");
+        sanitize_csv_formulas(&mut df).expect("sanitize");
+
+        assert!(df.column("'=hdr").is_ok());
+        assert!(df.column("val").is_ok());
+        let col_vals: Vec<&str> = df
+            .column("'=hdr")
+            .unwrap()
+            .str()
+            .unwrap()
+            .into_no_null_iter()
+            .collect();
+        assert_eq!(col_vals, vec!["'  =SUM(A1)", "'\t+1", "'|cmd", "'\r-2", "ok"]);
     }
 }

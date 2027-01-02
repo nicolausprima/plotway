@@ -172,11 +172,99 @@ impl<'a> FromSql<'a> for PgNumeric {
     }
 }
 
+fn is_enforced_sslmode_value(val: &str) -> bool {
+    let v = val.trim();
+    v.eq_ignore_ascii_case("require")
+        || v.eq_ignore_ascii_case("verify-ca")
+        || v.eq_ignore_ascii_case("verify-full")
+}
+
 fn has_enforced_sslmode(conn_str: &str) -> bool {
-    let lower = conn_str.to_ascii_lowercase();
-    lower.contains("sslmode=require")
-        || lower.contains("sslmode=verify-ca")
-        || lower.contains("sslmode=verify-full")
+    let trimmed = conn_str.trim();
+
+    // URI form: scheme://authority/path?k=v&...#fragment
+    if let Some(scheme_idx) = trimmed.find("://") {
+        let rest = &trimmed[scheme_idx + 3..];
+        let before_hash = rest.split('#').next().unwrap_or(rest);
+        if let Some(q_idx) = before_hash.find('?') {
+            let query = &before_hash[q_idx + 1..];
+            for part in query.split('&') {
+                if let Some((k, v)) = part.split_once('=') {
+                    if k.trim().eq_ignore_ascii_case("sslmode") && is_enforced_sslmode_value(v) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    // libpq key=value DSN form (handles whitespace around '=', quotes, and backslash escapes).
+    let bytes = trimmed.as_bytes();
+    let len = bytes.len();
+    let mut i = 0;
+
+    while i < len {
+        while i < len && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= len {
+            break;
+        }
+
+        let key_start = i;
+        while i < len && !bytes[i].is_ascii_whitespace() && bytes[i] != b'=' {
+            i += 1;
+        }
+        let key = &trimmed[key_start..i];
+
+        while i < len && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= len || bytes[i] != b'=' {
+            continue;
+        }
+        i += 1; // skip '='
+
+        while i < len && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+
+        let mut val = String::new();
+        if i < len && (bytes[i] == b'\'' || bytes[i] == b'"') {
+            let quote = bytes[i];
+            i += 1;
+            while i < len {
+                let c = bytes[i];
+                if c == b'\\' && i + 1 < len {
+                    val.push(bytes[i + 1] as char);
+                    i += 2;
+                } else if c == quote {
+                    i += 1;
+                    break;
+                } else {
+                    val.push(c as char);
+                    i += 1;
+                }
+            }
+        } else {
+            while i < len && !bytes[i].is_ascii_whitespace() {
+                if bytes[i] == b'\\' && i + 1 < len {
+                    val.push(bytes[i + 1] as char);
+                    i += 2;
+                } else {
+                    val.push(bytes[i] as char);
+                    i += 1;
+                }
+            }
+        }
+
+        if key.eq_ignore_ascii_case("sslmode") && is_enforced_sslmode_value(&val) {
+            return true;
+        }
+    }
+
+    false
 }
 
 fn tls_unavailable_hint(detail: &str) -> String {
@@ -473,9 +561,18 @@ mod tests {
     #[test]
     fn sslmode_detection_catches_enforced_tls() {
         assert!(has_enforced_sslmode("postgres://u:p@host/db?sslmode=require"));
+        assert!(has_enforced_sslmode("postgres://u:p@host/db?sslmode=verify-ca#frag"));
+        assert!(has_enforced_sslmode("postgres://u:p@host/db?connect_timeout=5&SSLMODE=verify-full"));
         assert!(has_enforced_sslmode("host=db sslmode=verify-full"));
         assert!(has_enforced_sslmode("host=db SSLMODE=VERIFY-CA"));
+        assert!(has_enforced_sslmode("host=db sslmode = require"));
+        assert!(has_enforced_sslmode("host=db sslmode='require'"));
+        assert!(has_enforced_sslmode(r#"host=db sslmode = "VERIFY-FULL""#));
+        assert!(has_enforced_sslmode("host=db sslmode='verify-ca'"));
         assert!(!has_enforced_sslmode("postgres://u:p@localhost/db?sslmode=disable"));
+        assert!(!has_enforced_sslmode("host=db sslmode = prefer"));
+        assert!(!has_enforced_sslmode("host=localhost dbname=require"));
+        assert!(!has_enforced_sslmode("host=localhost mysslmode=require"));
         assert!(!has_enforced_sslmode("host=localhost dbname=test"));
     }
 }

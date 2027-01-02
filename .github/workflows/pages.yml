@@ -23,12 +23,18 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Prepare static site bundle
         run: |
           rm -rf _site
-          mkdir -p _site
-          cp -r website/. _site/
+          mkdir -p _site _site/design-systems/tilework
+          for f in index.html quick-start.html architecture.html theme.css robots.txt sitemap.xml google5eac82b718a02c95.html; do
+            cp "website/$f" "_site/$f"
+          done
+          cp -r website/assets _site/assets
+          cp -r website/design-systems/tilework/fonts _site/design-systems/tilework/fonts
           touch _site/.nojekyll
           echo "plotway.indo.dev" > _site/CNAME
           if [ -f _site/quick-start.html ]; then

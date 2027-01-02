@@ -53,6 +53,26 @@
     return candidates[0]?.agg ?? "sum";
   }
 
+  function minOf(values: number[]): number {
+    let min = values[0];
+    for (let i = 1; i < values.length; i++) {
+      if (values[i] < min) min = values[i];
+    }
+    return min;
+  }
+
+  function maxOf(values: number[]): number {
+    let max = values[0];
+    for (let i = 1; i < values.length; i++) {
+      if (values[i] > max) max = values[i];
+    }
+    return max;
+  }
+
+  function cellKey(rk: string, ck: string): string {
+    return JSON.stringify([rk, ck]);
+  }
+
   function combineCellValues(values: number[], mode: Aggregation): number | null {
     if (values.length === 0) {
       return mode === "sum" || mode === "count" ? 0 : null;
@@ -65,9 +85,9 @@
       case "avg":
         return values.reduce((a, b) => a + b, 0) / values.length;
       case "min":
-        return Math.min(...values);
+        return minOf(values);
       case "max":
-        return Math.max(...values);
+        return maxOf(values);
       case "median": {
         const sorted = [...values].sort((a, b) => a - b);
         const mid = Math.floor(sorted.length / 2);
@@ -91,9 +111,9 @@
       case "count":
         return nums.reduce((a, b) => a + b, 0);
       case "min":
-        return Math.min(...nums);
+        return minOf(nums);
       case "max":
-        return Math.max(...nums);
+        return maxOf(nums);
       case "avg":
       case "median":
       case "count_distinct":
@@ -158,7 +178,7 @@
       if (raw !== null && raw !== undefined && raw !== "") {
         const v = typeof raw === "number" ? raw : Number(raw);
         if (Number.isFinite(v)) {
-          const key = `${rk}\u0000${ck}`;
+          const key = cellKey(rk, ck);
           const bucket = cellBuckets.get(key);
           if (bucket) {
             bucket.push(v);
@@ -172,27 +192,27 @@
     const matrix = new Map<string, number | null>();
     for (const rk of rowKeys) {
       for (const ck of colKeys) {
-        const key = `${rk}\u0000${ck}`;
+        const key = cellKey(rk, ck);
         matrix.set(key, combineCellValues(cellBuckets.get(key) ?? [], aggMode));
       }
     }
 
     const rowTotals = rowKeys.map((rk) =>
       computeTotal(
-        colKeys.map((ck) => matrix.get(`${rk}\u0000${ck}`) ?? null),
+        colKeys.map((ck) => matrix.get(cellKey(rk, ck)) ?? null),
         aggMode
       )
     );
     const colTotals = colKeys.map((ck) =>
       computeTotal(
-        rowKeys.map((rk) => matrix.get(`${rk}\u0000${ck}`) ?? null),
+        rowKeys.map((rk) => matrix.get(cellKey(rk, ck)) ?? null),
         aggMode
       )
     );
     const allCells: (number | null)[] = [];
     for (const rk of rowKeys) {
       for (const ck of colKeys) {
-        allCells.push(matrix.get(`${rk}\u0000${ck}`) ?? null);
+        allCells.push(matrix.get(cellKey(rk, ck)) ?? null);
       }
     }
     const grandTotal = computeTotal(allCells, aggMode);
@@ -233,7 +253,7 @@
           <tr>
             <td class="sticky-col row-hdr">{rk}</td>
             {#each pivot.colKeys as ck (ck)}
-              {@const cellVal = pivot.matrix.get(`${rk}\u0000${ck}`) ?? null}
+              {@const cellVal = pivot.matrix.get(cellKey(rk, ck)) ?? null}
               <td
                 class="num tabular-nums"
                 title={cellVal === null && (pivot.aggMode === "count_distinct" || pivot.aggMode === "none")

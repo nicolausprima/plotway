@@ -1,8 +1,11 @@
 use std::collections::HashMap;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -137,10 +140,7 @@ impl McpServer {
             let _ = fs::create_dir_all(parent);
         }
         if let Ok(json) = serde_json::to_string_pretty(&self.live_state) {
-            let tmp = target.with_extension("json.tmp");
-            if fs::write(&tmp, json).is_ok() {
-                let _ = fs::rename(&tmp, &target);
-            }
+            let _ = write_atomic_unique(&target, json.as_bytes());
         }
     }
 
@@ -549,7 +549,14 @@ impl McpServer {
 
         let content = serde_json::to_string_pretty(&project)
             .map_err(|e| format!("Failed to serialize project: {e}"))?;
-        fs::write(&target, content).map_err(|e| {
+        if let Ok(meta) = fs::symlink_metadata(&target) {
+            if meta.file_type().is_symlink() {
+                let msg = format!("Access denied: refusing to overwrite symlink '{clean_target}'.");
+                self.emit_live("error", "Project save failed", Some(msg.clone()), None);
+                return Err(msg);
+            }
+        }
+        write_atomic_unique(&target, content.as_bytes()).map_err(|e| {
             let msg = format!("Failed to write '{}': {e}", clean_target);
             self.emit_live("error", "Project save failed", Some(msg.clone()), None);
             msg
@@ -586,6 +593,46 @@ fn now_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
+}
+
+fn write_atomic_unique(target: &Path, content: &[u8]) -> std::io::Result<()> {
+    let parent = target.parent().unwrap_or_else(|| Path::new("."));
+    let file_name = target
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("tmp");
+    let pid = std::process::id();
+    let mut last_err = None;
+    for _ in 0..8 {
+        let seq = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let ts = now_ms();
+        let tmp = parent.join(format!(".{file_name}.{pid}.{ts}.{seq}.tmp"));
+        match fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
+            Ok(mut file) => {
+                let res = (|| {
+                    file.write_all(content)?;
+                    file.sync_all()?;
+                    drop(file);
+                    fs::rename(&tmp, target)
+                })();
+                if let Err(e) = res {
+                    let _ = fs::remove_file(&tmp);
+                    return Err(e);
+                }
+                return Ok(());
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                last_err = Some(e);
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Err(last_err.unwrap_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "Failed to create unique temp file",
+        )
+    }))
 }
 
 fn live_state_path() -> PathBuf {

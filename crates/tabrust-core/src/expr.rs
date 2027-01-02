@@ -3,6 +3,10 @@ use polars::prelude::*;
 use crate::error::CoreError;
 use crate::schema::DatasetMeta;
 
+const MAX_EXPR_CHARS: usize = 4096;
+const MAX_EXPR_TOKENS: usize = 512;
+const MAX_EXPR_DEPTH: usize = 64;
+
 #[derive(Debug, Clone, PartialEq)]
 enum Token {
     Number(f64),
@@ -97,6 +101,11 @@ fn tokenize(input: &str) -> Result<Vec<Token>, CoreError> {
                 )));
             }
         }
+        if tokens.len() > MAX_EXPR_TOKENS {
+            return Err(CoreError::validation(format!(
+                "Expression exceeds maximum token limit ({MAX_EXPR_TOKENS})."
+            )));
+        }
     }
 
     tokens.push(Token::Eof);
@@ -106,10 +115,24 @@ fn tokenize(input: &str) -> Result<Vec<Token>, CoreError> {
 struct Parser<'a> {
     tokens: Vec<Token>,
     pos: usize,
+    depth: usize,
     meta: &'a DatasetMeta,
 }
 
 impl<'a> Parser<'a> {
+    fn enter_depth(&mut self) -> Result<(), CoreError> {
+        self.depth += 1;
+        if self.depth > MAX_EXPR_DEPTH {
+            return Err(CoreError::validation(format!(
+                "Expression nesting exceeds maximum depth ({MAX_EXPR_DEPTH})."
+            )));
+        }
+        Ok(())
+    }
+
+    fn exit_depth(&mut self) {
+        self.depth = self.depth.saturating_sub(1);
+    }
     fn peek(&self) -> &Token {
         self.tokens.get(self.pos).unwrap_or(&Token::Eof)
     }
@@ -165,12 +188,17 @@ impl<'a> Parser<'a> {
     fn parse_unary(&mut self) -> Result<Expr, CoreError> {
         if matches!(self.peek(), Token::Minus) {
             self.bump();
-            let inner = self.parse_unary()?;
-            return Ok(lit(0.0) - inner);
+            self.enter_depth()?;
+            let res = self.parse_unary();
+            self.exit_depth();
+            return Ok(lit(0.0) - res?);
         }
         if matches!(self.peek(), Token::Plus) {
             self.bump();
-            return self.parse_unary();
+            self.enter_depth()?;
+            let res = self.parse_unary();
+            self.exit_depth();
+            return res;
         }
         self.parse_primary()
     }
@@ -179,7 +207,10 @@ impl<'a> Parser<'a> {
         match self.bump() {
             Token::Number(n) => Ok(lit(n)),
             Token::LParen => {
-                let inner = self.parse_expr()?;
+                self.enter_depth()?;
+                let inner = self.parse_expr();
+                self.exit_depth();
+                let inner = inner?;
                 if !matches!(self.bump(), Token::RParen) {
                     return Err(CoreError::validation("Unclosed '(' parenthesis."));
                 }
@@ -193,7 +224,10 @@ impl<'a> Parser<'a> {
                     if !matches!(self.peek(), Token::RParen) {
                         loop {
                             let start = self.pos;
-                            args.push(self.parse_expr()?);
+                            self.enter_depth()?;
+                            let arg = self.parse_expr();
+                            self.exit_depth();
+                            args.push(arg?);
                             let end = self.pos;
                             arg_spans.push((start, end));
                             if matches!(self.peek(), Token::Comma) {
@@ -299,6 +333,11 @@ pub fn compile_calc_expr(
     if trimmed.is_empty() {
         return Err(CoreError::validation("Expression cannot be empty."));
     }
+    if trimmed.chars().count() > MAX_EXPR_CHARS {
+        return Err(CoreError::validation(format!(
+            "Expression exceeds maximum length ({MAX_EXPR_CHARS} characters)."
+        )));
+    }
     let name = alias.trim();
     if name.is_empty() {
         return Err(CoreError::validation("Calculated field name cannot be empty."));
@@ -307,6 +346,7 @@ pub fn compile_calc_expr(
     let mut parser = Parser {
         tokens,
         pos: 0,
+        depth: 0,
         meta,
     };
     let expr = parser.parse_expr()?;
@@ -383,5 +423,19 @@ mod tests {
                 "unexpected message for {bad}: {msg}"
             );
         }
+    }
+
+    #[test]
+    fn expr_enforces_length_token_and_depth_limits() {
+        let meta = test_meta();
+        let long_expr = format!("val{}", " + 1".repeat(1100));
+        assert!(compile_calc_expr(&long_expr, "out", &meta).is_err());
+
+        let many_tokens = format!("1{}", "+1".repeat(300));
+        assert!(compile_calc_expr(&many_tokens, "out", &meta).is_err());
+
+        let deep_parens = format!("{}val{}", "(".repeat(80), ")".repeat(80));
+        let err = compile_calc_expr(&deep_parens, "out", &meta).expect_err("deep nesting should fail");
+        assert!(err.to_string().contains("maximum depth"));
     }
 }

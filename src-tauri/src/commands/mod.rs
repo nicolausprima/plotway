@@ -170,13 +170,86 @@ pub fn poll_agent_live_state() -> Result<Option<AgentLiveState>, IpcError> {
     }
 }
 
+fn validate_github_url(
+    url: &str,
+    required_prefix: &str,
+    allow_query_or_fragment: bool,
+) -> Result<(), CoreError> {
+    if !url.starts_with(required_prefix) {
+        return Err(CoreError::validation(
+            "URL does not match the official Plotway GitHub origin.",
+        ));
+    }
+    if url.contains('\\') || url.chars().any(|c| c.is_ascii_control() || c.is_whitespace()) {
+        return Err(CoreError::validation("URL contains disallowed characters."));
+    }
+    let lower = url.to_ascii_lowercase();
+    if lower.contains("%2e") || lower.contains("%2f") || lower.contains("%5c") {
+        return Err(CoreError::validation(
+            "URL contains disallowed percent-encoded path characters.",
+        ));
+    }
+    let after_scheme = url
+        .strip_prefix("https://")
+        .ok_or_else(|| CoreError::validation("URL must use https://."))?;
+    let authority_end = after_scheme
+        .find(|c| matches!(c, '/' | '?' | '#'))
+        .unwrap_or(after_scheme.len());
+    let authority = &after_scheme[..authority_end];
+    if authority.contains('@') || authority != "github.com" {
+        return Err(CoreError::validation(
+            "URL authority must be github.com with no userinfo.",
+        ));
+    }
+    let rest = &after_scheme[authority_end..];
+    if !allow_query_or_fragment && (rest.contains('?') || rest.contains('#')) {
+        return Err(CoreError::validation(
+            "URL must not contain query parameters or fragments.",
+        ));
+    }
+    let path_only = rest.split(['?', '#']).next().unwrap_or("");
+    if path_only.contains("..") {
+        return Err(CoreError::validation(
+            "URL path must not contain '..' traversal.",
+        ));
+    }
+    for seg in path_only.split('/') {
+        if seg == "." || seg == ".." {
+            return Err(CoreError::validation(
+                "URL path must not contain dot segments.",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_open_external_url(url: &str) -> Result<(), CoreError> {
+    validate_github_url(url, "https://github.com/nicolausprima/plotway/", true)
+}
+
+fn validate_download_url(url: &str) -> Result<(), CoreError> {
+    const PREFIX: &str = "https://github.com/nicolausprima/plotway/releases/download/";
+    validate_github_url(url, PREFIX, false)?;
+    let tail = url.strip_prefix(PREFIX).unwrap_or("");
+    let mut parts = tail.split('/');
+    let tag = parts.next().unwrap_or("");
+    let file = parts.next().unwrap_or("");
+    if tag.is_empty() || file.is_empty() || parts.next().is_some() {
+        return Err(CoreError::validation(
+            "Installer URL must match /nicolausprima/plotway/releases/download/<tag>/<file>.exe.",
+        ));
+    }
+    if !file.ends_with(".exe") || file == ".exe" {
+        return Err(CoreError::validation(
+            "Installer URL must end with a valid .exe filename.",
+        ));
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn open_external_url(url: String) -> Result<(), IpcError> {
-    if !url.starts_with("https://github.com/nicolausprima/plotway/") {
-        return Err(IpcError::from(CoreError::validation(
-            "Only official Plotway GitHub URLs can be opened.",
-        )));
-    }
+    validate_open_external_url(&url).map_err(IpcError::from)?;
 
     #[cfg(target_os = "windows")]
     let status = std::process::Command::new("explorer").arg(&url).spawn();
@@ -336,13 +409,7 @@ pub async fn download_and_install_update(
     expected_sha256: Option<String>,
     app: tauri::AppHandle,
 ) -> Result<(), IpcError> {
-    if !url.starts_with("https://github.com/nicolausprima/plotway/releases/download/")
-        || !url.ends_with(".exe")
-    {
-        return Err(IpcError::from(CoreError::validation(
-            "Invalid Plotway installer URL.",
-        )));
-    }
+    validate_download_url(&url).map_err(IpcError::from)?;
 
     let normalized_expected = match expected_sha256.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(hex) => {
@@ -352,9 +419,13 @@ pub async fn download_and_install_update(
                     "Invalid expected_sha256: must be 64 hex characters.",
                 )));
             }
-            Some(lower)
+            lower
         }
-        None => None,
+        None => {
+            return Err(IpcError::from(CoreError::validation(
+                "Missing expected_sha256: update verification requires a 64-character hex SHA-256 digest.",
+            )));
+        }
     };
 
     #[cfg(target_os = "windows")]
@@ -401,7 +472,7 @@ pub async fn download_and_install_update(
             let mut buf = [0u8; 32 * 1024];
             let mut downloaded: u64 = 0;
             let mut last_pct: u64 = 0;
-            let mut hasher = normalized_expected.as_ref().map(|_| Sha256::new());
+            let mut hasher = Sha256::new();
 
             let write_res: Result<(), CoreError> = (|| {
                 loop {
@@ -417,9 +488,7 @@ pub async fn download_and_install_update(
                             "Update installer exceeds maximum allowed size ({MAX_UPDATE_BYTES} bytes)."
                         )));
                     }
-                    if let Some(h) = hasher.as_mut() {
-                        h.update(&buf[..n]);
-                    }
+                    hasher.update(&buf[..n]);
                     file.write_all(&buf[..n]).map_err(|e| {
                         CoreError::io("Failed to write installer chunk.", Some(e.to_string()))
                     })?;
@@ -449,13 +518,11 @@ pub async fn download_and_install_update(
                     ));
                 }
 
-                if let (Some(expected), Some(h)) = (normalized_expected, hasher) {
-                    let actual = h.finalize_hex();
-                    if actual != expected {
-                        return Err(CoreError::validation(format!(
-                            "Installer SHA-256 mismatch (expected {expected}, got {actual})."
-                        )));
-                    }
+                let actual = hasher.finalize_hex();
+                if actual != normalized_expected {
+                    return Err(CoreError::validation(format!(
+                        "Installer SHA-256 mismatch (expected {normalized_expected}, got {actual})."
+                    )));
                 }
                 Ok(())
             })();
@@ -520,5 +587,41 @@ mod tests {
         }"#;
         let parsed: AgentLiveState = serde_json::from_str(raw).expect("deserialize");
         assert_eq!(parsed.session_id, "");
+    }
+
+    #[test]
+    fn url_validators_reject_traversal_encoding_userinfo_and_query() {
+        assert!(validate_open_external_url("https://github.com/nicolausprima/plotway/releases/tag/v0.4.1").is_ok());
+        assert!(validate_open_external_url("https://github.com/nicolausprima/plotway/../other").is_err());
+        assert!(validate_open_external_url("https://github.com/nicolausprima/plotway/%2e%2e/other").is_err());
+        assert!(validate_open_external_url("https://github.com/nicolausprima/plotway/./foo").is_err());
+        assert!(validate_open_external_url("https://github.com/nicolausprima/plotway/a%2fb").is_err());
+        assert!(validate_open_external_url("https://github.com/nicolausprima/plotway/a\\b").is_err());
+        assert!(validate_open_external_url("https://user@github.com/nicolausprima/plotway/releases").is_err());
+
+        assert!(validate_download_url(
+            "https://github.com/nicolausprima/plotway/releases/download/v0.4.1/Plotway_0.4.1_x64-setup.exe"
+        )
+        .is_ok());
+        assert!(validate_download_url(
+            "https://github.com/nicolausprima/plotway/releases/download/v0.4.1/Plotway.exe?foo=1"
+        )
+        .is_err());
+        assert!(validate_download_url(
+            "https://github.com/nicolausprima/plotway/releases/download/v0.4.1/Plotway.exe#frag"
+        )
+        .is_err());
+        assert!(validate_download_url(
+            "https://github.com/nicolausprima/plotway/releases/download/v0.4.1/sub/Plotway.exe"
+        )
+        .is_err());
+        assert!(validate_download_url(
+            "https://github.com/nicolausprima/plotway/releases/download/v0.4.1/../evil.exe"
+        )
+        .is_err());
+        assert!(validate_download_url(
+            "https://github.com/nicolausprima/plotway/releases/download/v0.4.1/.exe"
+        )
+        .is_err());
     }
 }
